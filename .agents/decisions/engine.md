@@ -55,6 +55,9 @@ Ferrostar is the reference for the behavior (`common/ferrostar` in
   nothing for them. An app would otherwise have to do that for each OSRM server.
 - **A saved trip doesn't include the route**, which can have megabytes and never
   changes. The app saves the response of the routing service once.
+- **The last instruction is spoken at the arrival at the latest.** The trip ends 30 m
+  before the destination, and the distance of that instruction can be shorter, as in
+  the example of Mapbox.
 - **Spoken instructions have no id.** The state returns the same object until the
   next one, and that also works after a new route.
 - **Distances use a sphere everywhere.** Ferrostar also uses an ellipsoid for the

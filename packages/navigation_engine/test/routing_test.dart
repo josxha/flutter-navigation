@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -197,10 +198,40 @@ void main() {
         'exclude': 'toll',
         'alternatives': 'true',
       });
-      // Mapbox has no speed limits there.
-      expect(await send('walking'), containsPair('annotations', 'duration'));
+      // Mapbox has no speed limits and alternatives there.
+      final walking = await send('walking');
+      expect(walking, containsPair('annotations', 'duration'));
+      expect(walking, isNot(contains('alternatives')));
     },
   );
+
+  test('MapboxService reads the example of its documentation', () async {
+    answer = () => http.Response.bytes(
+      File('test/mapbox.json').readAsBytesSync(),
+      200,
+    );
+    final route = (await MapboxService(
+      accessToken: 'token',
+      client: client,
+    ).requestRoutes(const [start, via, destination])).single;
+    expect(route.distance, closeTo(176.7, 2));
+    expect(
+      [for (final w in route.waypoints) (w.index, w.isStop)],
+      [(0, true), (3, false), (route.geometry.length - 1, true)],
+    );
+    expect(
+      route.annotations.first.speedLimit,
+      const MaximumSpeed(50, .kilometersPerHour),
+    );
+    expect(route.annotations.last.speedLimit, isNull);
+    final [first, second, _] = route.steps;
+    expect(first.visualInstructions.single.primary.text, 'Engeldamm');
+    expect(first.spokenInstructions, hasLength(2));
+    expect(
+      second.spokenInstructions.single.text,
+      'You have arrived at your destination',
+    );
+  });
 
   group('MapTilerService', () {
     final routing = MapTilerService(key: 'key', language: 'de', client: client);
@@ -253,10 +284,10 @@ void main() {
         [for (final spoken in first.spokenInstructions) spoken.text],
         ['Drive south on Tišnovská.', 'Turn left onto Venhudova.'],
       );
-      // 8 seconds at 4.4 m/s.
+      // 7.6 seconds at 4.4 m/s.
       expect(
         first.spokenInstructions.last.distanceBeforeManeuver,
-        closeTo(35.1, 0.1),
+        closeTo(33.5, 0.5),
       );
       expect(second.spokenInstructions.single.distanceBeforeManeuver, 40);
       expect(last.maneuverType, ManeuverType.arrive);
@@ -285,6 +316,84 @@ void main() {
       expect(routes.last.geometry, hasLength(5));
       expect([for (final w in routes.last.waypoints) w.index], [0, 3, 4]);
       expect(routes.last.steps.last.startIndex, 3);
+    });
+
+    test('keeps its response options', () async {
+      answer = () => http.Response.bytes(utf8.encode(_mapTilerResponse), 200);
+      await MapTilerService(
+        key: 'key',
+        options: const {
+          'response': {'units': 'mi', 'encodePoints': true},
+        },
+        client: client,
+      ).requestRoutes(const [start, destination], alternatives: 5);
+      expect((body()! as Map)['response'], {
+        'language': 'en',
+        'alternates': 3,
+        'units': 'mi',
+        'encodePoints': false,
+      });
+    });
+
+    test('shows the way through a roundabout', () async {
+      Future<RouteStep> stepBefore(List<(double, double)> line) async {
+        Object step(int end, String? type) => {
+          'time': 10,
+          'endIndex': end,
+          'maneuver': {'instruction': 'Go', 'type': ?type},
+        };
+        answer = () => http.Response(
+          jsonEncode({
+            'route': {
+              'legs': [
+                {
+                  'geometry': [
+                    for (final (east, north) in line)
+                      [east / 10000, north / 10000],
+                  ],
+                  'steps': [
+                    step(1, 'start'),
+                    step(line.length - 2, 'roundaboutEnter'),
+                    step(line.length - 1, null),
+                    step(line.length - 1, 'destination'),
+                  ],
+                },
+              ],
+            },
+          }),
+          200,
+        );
+        final route = await routing.requestRoutes(const [start, destination]);
+        // A maneuver without a type is spoken too.
+        expect(route.single.steps[1].spokenInstructions.single.text, 'Go');
+        return route.single.steps.first;
+      }
+
+      // To the north, around counterclockwise, and out to the west.
+      var step = await stepBefore([
+        (0, -5),
+        (0, -1),
+        (1, 0),
+        (0, 1),
+        (-1, 0),
+        (-5, 0),
+      ]);
+      var content = step.visualInstructions.single.primary;
+      expect(content.maneuverType, ManeuverType.roundabout);
+      expect(content.roundaboutDegrees, closeTo(270, 0.1));
+      expect(step.drivingSide, DrivingSide.right);
+
+      // Around clockwise, and out to the west.
+      step = await stepBefore([
+        (0, -5),
+        (0, -1),
+        (-0.7, -0.7),
+        (-1, 0),
+        (-5, 0),
+      ]);
+      content = step.visualInstructions.single.primary;
+      expect(content.roundaboutDegrees, closeTo(90, 0.1));
+      expect(step.drivingSide, DrivingSide.left);
     });
 
     test('reads errors', () async {

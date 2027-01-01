@@ -55,9 +55,16 @@ ValhallaService(
 )
 ```
 
-`MapboxService` has no cache, because the
-[terms of Mapbox](https://www.mapbox.com/legal/tos) don't allow to store the routes.
-Don't save them for later either.
+The [terms of Mapbox](https://www.mapbox.com/legal/product-terms) limit what you can do
+with its routes. As we read them:
+
+- You can't store the routes. So `MapboxService` has no cache. Don't save the routes
+  for later either.
+- Mobile apps have to use the SDKs of Mapbox instead of the API that `MapboxService`
+  calls.
+- Apps for use in vehicles need another license.
+
+Ask Mapbox before you use it in an app.
 
 The free plan of GraphHopper can't start a route in the direction of travel. Pass
 `sendsCourse: false` there, or each new route during a trip fails.

@@ -1,13 +1,15 @@
-import 'package:http/http.dart' as http;
 import 'package:navigation_engine/src/distance_units.dart';
-import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/osrm_service.dart';
 
 /// Requests routes from the
 /// [Directions API](https://docs.mapbox.com/api/navigation/directions/) of
 /// Mapbox.
 ///
-/// It has no cache, as the terms of Mapbox don't allow to store the routes.
+/// It has no cache, as the
+/// [terms of Mapbox](https://www.mapbox.com/legal/product-terms) don't allow to
+/// store the routes. As we read them, they also want mobile apps to use the
+/// SDKs of Mapbox, and apps for vehicles to have another license. Ask Mapbox
+/// before you use it in an app.
 class MapboxService extends OsrmService {
   /// Creates the service with an [accessToken] of Mapbox.
   ///
@@ -26,7 +28,8 @@ class MapboxService extends OsrmService {
     super.headers,
     super.timeout,
     super.client,
-  }) : super(
+  }) : _hasAlternatives = profile != 'walking',
+       super(
          url: Uri.https('api.mapbox.com', '/directions/v5/mapbox/$profile', {
            'access_token': accessToken,
          }),
@@ -45,25 +48,10 @@ class MapboxService extends OsrmService {
          },
        );
 
+  final bool _hasAlternatives;
+
+  // Mapbox takes no number, and returns two at most.
   @override
-  http.Request createRequest(
-    List<RoutePoint> points, {
-    required int? course,
-    required int alternatives,
-  }) {
-    final request = super.createRequest(
-      points,
-      course: course,
-      alternatives: 0,
-    );
-    if (alternatives == 0) return request;
-    // Mapbox takes no number, and returns two at most.
-    final url = request.url;
-    return http.Request(
-      request.method,
-      url.replace(
-        queryParameters: {...url.queryParameters, 'alternatives': 'true'},
-      ),
-    );
-  }
+  String? alternativesParameter(int alternatives) =>
+      alternatives > 0 && _hasAlternatives ? 'true' : null;
 }

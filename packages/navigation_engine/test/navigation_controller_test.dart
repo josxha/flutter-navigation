@@ -60,7 +60,11 @@ void main() {
       send(east, 1000);
     }
     expect(controller.state!.status, TripStatus.arrived);
-    expect(spoken, ['Go north on North Road.', 'Turn right.']);
+    expect(spoken, [
+      'Go north on North Road.',
+      'Turn right.',
+      'You have arrived.',
+    ]);
     expect(locations.hasListener, isFalse);
     expect(controller.route, northAndEast);
 

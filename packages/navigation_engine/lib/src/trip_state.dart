@@ -104,13 +104,21 @@ final class const TripState({
 
   /// What to say now.
   ///
-  /// It is the same object until the next instruction. Say it only if it is not
-  /// [identical] to the one before.
-  SpokenInstruction? get spokenInstruction => status == .onRoute
-      ? step.spokenInstructions
-            .where((e) => _isReached(e.distanceBeforeManeuver))
-            .lastOrNull
-      : null;
+  /// It is the same object until the next instruction. Say it only if it is
+  /// not [identical] to the one before. After the arrival, it is the last one
+  /// of the route, as the trip can end before its distance is reached.
+  SpokenInstruction? get spokenInstruction => switch (status) {
+    .onRoute =>
+      step.spokenInstructions
+          .where((e) => _isReached(e.distanceBeforeManeuver))
+          .lastOrNull,
+    .offRoute => null,
+    .arrived =>
+      route.steps
+          .where((step) => step.endIndex == route.geometry.length - 1)
+          .expand((step) => step.spokenInstructions)
+          .lastOrNull,
+  };
 
   /// A bit early, as services measure the distances differently. Otherwise, the
   /// first instruction of a step could be missing at its start.

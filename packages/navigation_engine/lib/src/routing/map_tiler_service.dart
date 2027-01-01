@@ -34,7 +34,7 @@ class MapTilerService extends RoutingService {
   final String language;
 
   /// Further options of the request, such as `profileOptions`. They replace
-  /// those of this class.
+  /// those of this class, except for `encodePoints` in `response`.
   final Map<String, Object?> options;
 
   @override
@@ -59,13 +59,14 @@ class MapTilerService extends RoutingService {
                 if (!point.isStop) 'waypoint': false,
               },
           ],
+          ...options,
           'response': {
             'language': language,
+            if (alternatives > 0) 'alternates': alternatives.clamp(1, 3),
+            ...?options['response'] as Map<String, Object?>?,
             // The documentation has two orders for the encoded coordinates.
             'encodePoints': false,
-            if (alternatives > 0) 'alternates': alternatives.clamp(1, 3),
           },
-          ...options,
         });
 
   @override

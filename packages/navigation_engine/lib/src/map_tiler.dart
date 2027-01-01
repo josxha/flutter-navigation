@@ -52,8 +52,13 @@ NavigationRoute _readRoute(_Json json, List<RoutePoint> points) {
         _readStep(
           step,
           startIndex: steps.lastOrNull?.endIndex ?? 0,
-          endIndex: start + (step['endIndex']! as num).toInt(),
+          endIndex: start + _indexOf(step),
           next: legSteps.elementAtOrNull(i + 1),
+          geometry: geometry,
+          nextEndIndex: switch (legSteps.elementAtOrNull(i + 1)) {
+            null => null,
+            final next => start + _indexOf(next),
+          },
           isFirst: steps.isEmpty,
         ),
       );
@@ -73,17 +78,27 @@ NavigationRoute _readRoute(_Json json, List<RoutePoint> points) {
   );
 }
 
+int _indexOf(_Json step) => (step['endIndex']! as num).toInt();
+
 RouteStep _readStep(
   _Json json, {
   required int startIndex,
   required int endIndex,
   required _Json? next,
+  required int? nextEndIndex,
+  required List<GeoPoint> geometry,
   required bool isFirst,
 }) {
   final maneuver = json['maneuver'] as _Json? ?? const {};
   final (type, modifier) = _readType(maneuver['type']);
   final duration = (json['time']! as num).toDouble();
   final instruction = maneuver['instruction'] as String?;
+  final nextManeuver = next?['maneuver'] as _Json? ?? const {};
+  final (nextType, nextModifier) = _readType(nextManeuver['type']);
+  final nextInstruction = nextManeuver['instruction'] as String?;
+  final roundabout = nextType == .roundabout && nextEndIndex != null
+      ? _readRoundabout(geometry, endIndex, nextEndIndex)
+      : null;
   return RouteStep(
     startIndex: startIndex,
     endIndex: endIndex,
@@ -93,10 +108,16 @@ RouteStep _readStep(
     maneuverModifier: modifier,
     roundaboutExit: (maneuver['exitNumber'] as num?)?.toInt(),
     roadName: json['streetName'] as String?,
+    drivingSide: roundabout?.side,
     visualInstructions: [
       if (next != null)
         VisualInstruction(
-          primary: _readContent(next),
+          primary: InstructionContent(
+            text: nextInstruction ?? next['streetName'] as String? ?? '',
+            maneuverType: nextType,
+            maneuverModifier: nextModifier,
+            roundaboutDegrees: roundabout?.degrees,
+          ),
           distanceBeforeManeuver: double.infinity,
         ),
     ],
@@ -107,39 +128,60 @@ RouteStep _readStep(
           text: instruction,
           distanceBeforeManeuver: double.infinity,
         ),
-      if (next?['maneuver']
-          case {
-            'instruction': final String text,
-            'type': final Object? type,
-          }
-          when text.isNotEmpty)
+      if (nextInstruction != null && nextInstruction.isNotEmpty)
         SpokenInstruction(
-          text: text,
-          distanceBeforeManeuver: type == 'destination'
+          text: nextInstruction,
+          distanceBeforeManeuver: nextType == .arrive
               ? _arrivalDistance
-              : _speakingDistance((json['length']! as num) * 1000, duration),
+              : _speakingDistance(geometry, startIndex, endIndex, duration),
         ),
     ],
   );
 }
 
-/// How far before the destination to say that the user is there.
+/// How far before the destination to say that the user is there. If the trip
+/// ends before that, the engine says it then.
 const _arrivalDistance = 40.0;
 
-/// Eight seconds before the maneuver, at the average speed of the step.
-double _speakingDistance(double distance, double seconds) =>
-    seconds > 0 ? (distance / seconds * 8).clamp(30, 300) : 30;
+/// How far before the maneuver to speak, at the average speed of a step that
+/// takes some [seconds].
+double _speakingDistance(
+  List<GeoPoint> geometry,
+  int start,
+  int end,
+  double seconds,
+) {
+  var distance = 0.0;
+  for (var i = start; i < end; i++) {
+    distance += geometry[i].distanceTo(geometry[i + 1]);
+  }
+  final speed = seconds > 0 ? distance / seconds : 0.0;
+  // 7 seconds on foot, 10 in a city and 14 on a highway, which needs more time
+  // to change the lane.
+  return (speed * (6.5 + speed / 4)).clamp(30, 500);
+}
 
-InstructionContent _readContent(_Json step) {
-  final maneuver = step['maneuver'] as _Json? ?? const {};
-  final (type, modifier) = _readType(maneuver['type']);
-  return InstructionContent(
-    text:
-        maneuver['instruction'] as String? ??
-        step['streetName'] as String? ??
-        '',
-    maneuverType: type,
-    maneuverModifier: modifier,
+/// How the line goes around the roundabout between the points [start] and
+/// [end]. Null if it has no direction before or after it.
+({double degrees, DrivingSide side})? _readRoundabout(
+  List<GeoPoint> geometry,
+  int start,
+  int end,
+) {
+  if (start == 0 || end + 1 >= geometry.length) return null;
+  final before = geometry[start - 1].courseTo(geometry[start]);
+  final after = geometry[end].courseTo(geometry[end + 1]);
+  // Left-hand traffic goes around clockwise.
+  var turned = 0.0;
+  for (var i = start + 1; i < end; i++) {
+    final from = geometry[i - 1].courseTo(geometry[i]);
+    final to = geometry[i].courseTo(geometry[i + 1]);
+    turned += (to - from + 540) % 360 - 180;
+  }
+  final isLeft = turned > 0;
+  return (
+    degrees: (isLeft ? 180 + after - before : 180 - after + before) % 360,
+    side: isLeft ? .left : .right,
   );
 }
 
@@ -151,9 +193,11 @@ InstructionContent _readContent(_Json step) {
   'rightTurn' => (.turn, .right),
   'sharpLeftTurn' => (.turn, .sharpLeft),
   'sharpRightTurn' => (.turn, .sharpRight),
+  // The icon always shows the side that is usual for the traffic.
   'leftUTurn' || 'rightUTurn' => (.turn, .uTurn),
   'roundaboutEnter' => (.roundabout, null),
-  'roundaboutExit' => (.exitRoundabout, null),
+  // No icon of a roundabout, as the direction is not known.
+  'roundaboutExit' => (null, null),
   'start' => (.depart, null),
   'destination' => (.arrive, null),
   _ => (null, null),

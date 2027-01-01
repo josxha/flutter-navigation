@@ -28,10 +28,13 @@
   text tells that there is no route.
 - **Stadia Maps has no class**, as `ValhallaService` only needs its address and the
   content type of JSON, which the docs of Stadia Maps use.
-- **`MapboxService` takes no cache.** The terms of Mapbox forbid to store results.
-- **MapTiler gets one spoken instruction for each maneuver**, 8 seconds before it. It
+- **`MapboxService` takes no cache.** The Product Terms of Mapbox forbid to store
+  results (2.10.1). They also limit mobile apps (2.9.1) and apps for vehicles (1.2.2),
+  which the docs tell, as the class looks ready to use in exactly these apps.
+- **MapTiler gets one spoken instruction for each maneuver**, 7 to 15 seconds
+  before it, depending on the speed. It
   sends the texts, but no voice instructions. We don't add the distance to the text,
   as that needs a translation for each language.
 - **`GraphHopperService`, `MapboxService`, `MapTilerService` and the address of Stadia
-  Maps are not tested against a server**, as that needs a key. Their tests use the
-  examples of the documentation.
+  Maps are not tested against a server**, as that needs a key. The tests of
+  Mapbox and MapTiler read the examples of their documentation.
