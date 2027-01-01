@@ -1,9 +1,9 @@
 import 'dart:math';
 
+import 'package:navigation_engine/src/device_location.dart';
 import 'package:navigation_engine/src/off_route_rule.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/trip_state.dart';
-import 'package:navigation_engine/src/user_location.dart';
 
 /// Follows the user along a route.
 ///
@@ -77,7 +77,7 @@ final class NavigationSession {
   }
 
   /// Moves the user to [location], and returns the new state.
-  TripState update(UserLocation location) {
+  TripState update(DeviceLocation location) {
     final trip = _trip;
     if (trip == null) {
       return _stateOf(
@@ -116,7 +116,7 @@ final class NavigationSession {
   }
 
   _Trip _start(
-    UserLocation location, {
+    DeviceLocation location, {
     required DateTime startedAt,
     required double traveled,
   }) {
@@ -164,7 +164,7 @@ final class NavigationSession {
 
   /// A place around [distance], after the user [moved] some meters.
   RouteMatch _matchNear(
-    UserLocation location,
+    DeviceLocation location,
     double? course, {
     required double distance,
     required double moved,
@@ -180,7 +180,7 @@ final class NavigationSession {
 
   /// A place on a longer part of the route.
   RouteMatch _matchFar(
-    UserLocation location,
+    DeviceLocation location,
     double? course, {
     required double from,
     required double to,
@@ -207,7 +207,7 @@ final class NavigationSession {
     return isOff(other) ? match : other;
   }
 
-  _Trip _move(_Trip trip, UserLocation location) {
+  _Trip _move(_Trip trip, DeviceLocation location) {
     final moved = trip.location.position.distanceTo(location.position);
     final course = _courseOf(location, trip);
     bool isOff(RouteMatch match) => offRouteRule.isOffRoute(
@@ -270,7 +270,7 @@ final class NavigationSession {
   }
 
   /// The direction of travel, which is unknown while the user hardly moves.
-  double? _courseOf(UserLocation location, _Trip? trip) {
+  double? _courseOf(DeviceLocation location, _Trip? trip) {
     final course = location.knownCourse;
     if (course != null && (location.knownSpeed ?? 0) > 2) return course;
     final last = trip?.location.position;
@@ -348,7 +348,7 @@ final class NavigationSession {
 
 /// What the session knows. Everything else follows from it and the route.
 final class const _Trip({
-  required final UserLocation location,
+  required final DeviceLocation location,
   required final double distance,
   required final double distanceToRoute,
   required final bool isOffRoute,

@@ -49,7 +49,8 @@ NavigationRoute _readRoute(_Json json, List<_Json> waypoints, int precision) {
       _ => const <SegmentAnnotation>[],
     };
     var legSegment = 0;
-    for (final step in leg.objects('steps')) {
+    final legSteps = leg.objects('steps');
+    for (final (i, step) in legSteps.indexed) {
       final points = decodePolyline(step['geometry']! as String, precision);
       final start = max(0, geometry.length - 1);
       for (final (i, point) in points.indexed) {
@@ -62,7 +63,15 @@ NavigationRoute _readRoute(_Json json, List<_Json> waypoints, int precision) {
               const SegmentAnnotation({}),
         );
       }
-      steps.add(_readStep(step, start, geometry.length - 1));
+      steps.add(
+        _readStep(
+          step,
+          start,
+          geometry.length - 1,
+          next: legSteps.elementAtOrNull(i + 1),
+          afterNext: legSteps.elementAtOrNull(i + 2),
+        ),
+      );
     }
     final last = geometry.length - 1;
     for (final via in leg.objects('via_waypoints')) {
@@ -96,7 +105,13 @@ NavigationRoute _readRoute(_Json json, List<_Json> waypoints, int precision) {
   );
 }
 
-RouteStep _readStep(_Json json, int startIndex, int endIndex) {
+RouteStep _readStep(
+  _Json json,
+  int startIndex,
+  int endIndex, {
+  required _Json? next,
+  required _Json? afterNext,
+}) {
   final maneuver = json['maneuver']! as _Json;
   return RouteStep(
     startIndex: startIndex,
@@ -106,7 +121,7 @@ RouteStep _readStep(_Json json, int startIndex, int endIndex) {
     maneuverType: _readType(maneuver['type']),
     maneuverModifier: _readModifier(maneuver['modifier']),
     roundaboutExit: (maneuver['exit'] as num?)?.toInt(),
-    roadName: json.text('name'),
+    roadName: json.text('name') ?? json.text('ref'),
     exits: [
       for (final exit in json.text('exits')?.split(';') ?? const <String>[])
         exit.trim(),
@@ -127,6 +142,9 @@ RouteStep _readStep(_Json json, int startIndex, int endIndex) {
           distanceBeforeManeuver: (banner['distanceAlongGeometry']! as num)
               .toDouble(),
         ),
+      // OSRM itself sends none.
+      if (next != null && json['bannerInstructions'] == null)
+        _createBanner(next, afterNext),
     ],
     spokenInstructions: [
       for (final voice in json.objects('voiceInstructions'))
@@ -137,6 +155,37 @@ RouteStep _readStep(_Json json, int startIndex, int endIndex) {
               .toDouble(),
         ),
     ],
+  );
+}
+
+/// The instruction for the maneuver of [step], with the name of the road.
+VisualInstruction _createBanner(_Json step, _Json? next) {
+  final maneuver = step['maneuver']! as _Json;
+  final type = _readType(maneuver['type']);
+  return VisualInstruction(
+    primary: InstructionContent(
+      text:
+          maneuver.text('instruction') ??
+          step.text('name') ??
+          step.text('ref') ??
+          '',
+      maneuverType: type,
+      maneuverModifier: _readModifier(maneuver['modifier']),
+      roundaboutDegrees: switch ((
+        maneuver['bearing_before'],
+        // The next step leaves the roundabout.
+        (next?['maneuver'] as _Json?)?['bearing_after'],
+      )) {
+        (final num before, final num after)
+            when type == .roundabout || type == .rotary =>
+          (step['driving_side'] == 'left'
+                  ? 180 + after - before
+                  : 180 - after + before) %
+              360,
+        _ => null,
+      }?.toDouble(),
+    ),
+    distanceBeforeManeuver: double.infinity,
   );
 }
 

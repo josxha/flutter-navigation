@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import 'package:navigation_engine/src/device_location.dart';
 import 'package:navigation_engine/src/route.dart';
-import 'package:navigation_engine/src/user_location.dart';
 
 /// A drive along [route], for demos and tests.
 final class const SimulatedDrive(
@@ -18,7 +18,7 @@ final class const SimulatedDrive(
   final double startDistance = 0,
 }) {
   /// All locations of the drive. The time of the first one is [start].
-  Iterable<UserLocation> locations({required DateTime start}) sync* {
+  Iterable<DeviceLocation> locations({required DateTime start}) sync* {
     if (interval <= Duration.zero || !(speedFactor > 0)) {
       throw StateError('The interval and the speed factor must be positive');
     }
@@ -29,7 +29,7 @@ final class const SimulatedDrive(
       final isEnd = driven >= route.duration;
       final distance = isEnd ? route.distance : route.distanceAfter(driven);
       final next = route.distanceAfter(driven + seconds * speedFactor);
-      yield UserLocation(
+      yield DeviceLocation(
         position: route.positionAt(distance),
         accuracy: 5,
         time: start.add(interval * i),
@@ -41,9 +41,9 @@ final class const SimulatedDrive(
   }
 
   /// The [locations] in real time, one every [interval].
-  Stream<UserLocation> play() {
+  Stream<DeviceLocation> play() {
     final drive = locations(start: DateTime.now()).iterator;
-    final controller = StreamController<UserLocation>();
+    final controller = StreamController<DeviceLocation>();
     Timer? timer;
     void next() {
       if (drive.moveNext()) {

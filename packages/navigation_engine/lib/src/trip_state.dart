@@ -1,8 +1,8 @@
+import 'package:navigation_engine/src/device_location.dart';
 import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
-import 'package:navigation_engine/src/user_location.dart';
 
 /// Whether the user follows the route.
 enum TripStatus {
@@ -25,7 +25,7 @@ final class const TripState({
   required final TripStatus status,
 
   /// The last location of the device that was accurate enough.
-  required final UserLocation location,
+  required final DeviceLocation location,
 
   /// Where to show the user: on the route, or at the reported location if the
   /// user is off the route.
@@ -62,6 +62,9 @@ final class const TripState({
 }) {
   /// The current step.
   RouteStep get step => route.steps[stepIndex];
+
+  /// The step after the current one, which starts with the next maneuver.
+  RouteStep? get nextStep => route.steps.elementAtOrNull(stepIndex + 1);
 
   /// The waypoints that are left. Use them to request a new route.
   List<Waypoint> get remainingWaypoints =>

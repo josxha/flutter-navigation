@@ -2,3 +2,5 @@
 
 - First version with routes in the OSRM format, progress, instructions, off-route,
   an estimated position without GPS, saved trips and simulated drives.
+- `NavigationController` with new routes, voice instructions and estimates.
+- Widgets for the instructions, lanes, speed limit and progress of a trip.

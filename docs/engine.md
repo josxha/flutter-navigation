@@ -1,7 +1,8 @@
-# Navigation engine
+# Engine
 
-`navigation_engine` follows the user along a route. It needs a route, and the
-locations of the device.
+`NavigationSession` follows the user along a route. It needs a route, and the
+locations of the device. [NavigationController](widgets.md#controller) runs one for
+your widgets, so use a session directly only for something of your own.
 
 ## Get a route
 
@@ -13,7 +14,8 @@ final route = NavigationRoute.parseOsrm(response).first;
 ```
 
 Ask the service for the steps, and for banner and voice instructions. OSRM itself
-has no texts, only the kind and the direction of each maneuver.
+sends neither, so the engine writes the banners for it from the maneuvers and the
+names of the roads. There is no voice then.
 
 ## Follow the user
 
@@ -23,7 +25,7 @@ Create a session, and give it each location:
 final session = NavigationSession(route);
 
 final state = session.update(
-  UserLocation(
+  DeviceLocation(
     position: GeoPoint(lat: 47.8, lon: 13.04),
     accuracy: 5,
     time: DateTime.now(),

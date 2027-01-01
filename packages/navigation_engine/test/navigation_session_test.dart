@@ -425,7 +425,7 @@ void main() {
 final class const _Never() extends OffRouteRule {
   @override
   bool isOffRoute(
-    UserLocation location, {
+    DeviceLocation location, {
     required double distanceToRoute,
     required bool wasOffRoute,
   }) => false;

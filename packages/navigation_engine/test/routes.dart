@@ -66,13 +66,13 @@ NavigationRoute routeOf(
 final DateTime start = DateTime.utc(2027);
 
 /// A location of a good GPS, [seconds] after the [start].
-UserLocation location(
+DeviceLocation location(
   GeoPoint position, {
   double seconds = 0,
   double accuracy = 5,
   double? course,
   double? speed,
-}) => UserLocation(
+}) => DeviceLocation(
   position: position,
   accuracy: accuracy,
   time: start.add(Duration(milliseconds: (seconds * 1000).round())),
@@ -82,7 +82,7 @@ UserLocation location(
 
 /// One location every [every] meters along [route], with the error of a GPS and
 /// without course and speed, next to the true distance from the start.
-Iterable<(double, UserLocation)> drive(
+Iterable<(double, DeviceLocation)> drive(
   NavigationRoute route, {
   double every = 14,
   double error = 7,
@@ -105,3 +105,70 @@ Iterable<(double, UserLocation)> drive(
     );
   }
 }
+
+/// A route that goes 1 km north and then 1 km east, as a routing service
+/// returns it: with the arrival as its last step.
+final NavigationRoute northAndEast = NavigationRoute(
+  geometry: [at(0, 0), at(0, 1000), at(1000, 1000)],
+  annotations: const [
+    SegmentAnnotation({
+      'maxspeed': {'speed': 50, 'unit': 'km/h'},
+    }),
+    SegmentAnnotation({}),
+  ],
+  waypoints: [
+    Waypoint(position: at(0, 0), index: 0),
+    Waypoint(position: at(1000, 1000), index: 2),
+  ],
+  steps: const [
+    RouteStep(
+      startIndex: 0,
+      endIndex: 1,
+      duration: 100,
+      instruction: 'Go north',
+      roadName: 'North Road',
+      visualInstructions: [
+        VisualInstruction(
+          primary: InstructionContent(
+            text: 'East Road',
+            maneuverType: .turn,
+            maneuverModifier: .right,
+          ),
+          sub: InstructionContent(
+            text: '',
+            lanes: [
+              Lane(isActive: false, directions: ['left', 'straight']),
+              Lane(
+                isActive: true,
+                directions: ['straight', 'right'],
+                activeDirection: 'right',
+              ),
+            ],
+          ),
+          distanceBeforeManeuver: 1000,
+        ),
+      ],
+      spokenInstructions: [
+        SpokenInstruction(
+          text: 'Go north on North Road.',
+          distanceBeforeManeuver: 1000,
+        ),
+        SpokenInstruction(text: 'Turn right.', distanceBeforeManeuver: 100),
+      ],
+    ),
+    RouteStep(
+      startIndex: 1,
+      endIndex: 2,
+      duration: 100,
+      instruction: 'Turn right',
+      roadName: 'East Road',
+    ),
+    RouteStep(
+      startIndex: 2,
+      endIndex: 2,
+      duration: 0,
+      instruction: 'Arrive',
+      maneuverType: .arrive,
+    ),
+  ],
+);

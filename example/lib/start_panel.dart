@@ -1,0 +1,273 @@
+import 'dart:async';
+
+import 'package:maplibre_navigation/maplibre_navigation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:navigation_example/trip_options.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// The options of the start page, above a button that starts the navigation.
+class const StartPanel({
+  required final TripSettings settings,
+  required final ValueChanged<TripSettings> onChanged,
+
+  /// Called to set a point to the location of the device.
+  required final ValueChanged<TripPoint> onUseDeviceLocation,
+
+  /// The route, or null if there is none or while it is loading.
+  required final NavigationRoute? route,
+  required final bool isLoading,
+  required final VoidCallback onStart,
+  super.key,
+}) extends StatelessWidget {
+  static const _labels = NavigationLabels();
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const .all(16),
+            children: [
+              _Section(title: 'Route', child: _buildRoute(context)),
+              _Section(
+                title: 'Travel by',
+                child: _Choice(
+                  values: TravelMode.values,
+                  selected: settings.mode,
+                  label: (mode) => mode.label,
+                  onChanged: (mode) => onChanged(settings.copyWith(mode: mode)),
+                ),
+              ),
+              _Section(
+                title: 'Location',
+                child: _Choice(
+                  values: const [true, false],
+                  selected: settings.isSimulated,
+                  label: (isSimulated) => isSimulated ? 'Simulated' : 'GPS',
+                  onChanged: (isSimulated) =>
+                      onChanged(settings.copyWith(isSimulated: isSimulated)),
+                ),
+              ),
+              if (settings.isSimulated)
+                _Section(
+                  title: 'Speed of the simulation',
+                  child: _Choice(
+                    values: TripSettings.speeds,
+                    selected: settings.speed,
+                    label: (speed) => '$speed×',
+                    onChanged: (speed) =>
+                        onChanged(settings.copyWith(speed: speed)),
+                  ),
+                ),
+              _Section(
+                title: 'Map',
+                child: _Menu(
+                  values: MapChoice.values,
+                  selected: settings.map!,
+                  label: (map) => map.label,
+                  onChanged: (map) => onChanged(settings.copyWith(map: map)),
+                ),
+              ),
+              _Section(title: 'Routing service', child: _buildService(context)),
+              _Section(
+                title: 'Language of the instructions',
+                child: settings.service.hasVoice
+                    ? _Menu(
+                        values: VoiceLanguage.values,
+                        selected: settings.language,
+                        label: (language) => language.label,
+                        onChanged: (language) =>
+                            onChanged(settings.copyWith(language: language)),
+                      )
+                    : Text(
+                        '${settings.service.label} has no voice instructions.',
+                      ),
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Padding(padding: const .all(16), child: _buildStart(context)),
+      ],
+    ),
+  );
+
+  Widget _buildRoute(BuildContext context) => Column(
+    crossAxisAlignment: .stretch,
+    children: [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final example in [...ExampleRoute.values, null])
+            ChoiceChip(
+              label: Text(example?.label ?? 'My own'),
+              selected: example == settings.example,
+              onSelected: (_) => onChanged(settings.withExample(example)),
+            ),
+        ],
+      ),
+      if (settings.example == null)
+        for (final point in TripPoint.values) _buildPoint(point)
+      else
+        const Padding(
+          padding: .only(top: 8),
+          child: Text('Or tap the map to choose your own start.'),
+        ),
+    ],
+  );
+
+  Widget _buildPoint(TripPoint point) {
+    final coordinate = switch (point) {
+      .start => settings.start,
+      .destination => settings.destination,
+    };
+    final isNext = point == settings.nextPoint;
+    return ListTile(
+      contentPadding: const .only(left: 8),
+      leading: Icon(point == .start ? Icons.trip_origin : Icons.place),
+      title: Text(point.label),
+      subtitle: Text(
+        switch (coordinate) {
+          _ when isNext => 'Tap the map',
+          final c? =>
+            '${c.lat.toStringAsFixed(5)}, ${c.lon.toStringAsFixed(5)}',
+          null => 'Not chosen',
+        },
+      ),
+      selected: isNext,
+      onTap: () => onChanged(settings.copyWith(nextPoint: point)),
+      trailing: IconButton(
+        onPressed: () => onUseDeviceLocation(point),
+        icon: const Icon(Icons.my_location),
+        tooltip: 'Use my location',
+      ),
+    );
+  }
+
+  Widget _buildService(BuildContext context) => Column(
+    crossAxisAlignment: .stretch,
+    spacing: 8,
+    children: [
+      _Choice(
+        values: RoutingService.values,
+        selected: settings.service,
+        label: (service) => service.label,
+        onChanged: (service) => onChanged(settings.copyWith(service: service)),
+      ),
+      Text(
+        'A server with OpenStreetMap data that volunteers of FOSSGIS run for '
+        'light use. Use your own or a paid service in your app.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const Wrap(
+        children: [
+          _Link(
+            'Terms',
+            'https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/',
+          ),
+          _Link('© OpenStreetMap', 'https://www.openstreetmap.org/copyright'),
+          _Link('Fix the map', 'https://www.openstreetmap.org/fixthemap'),
+        ],
+      ),
+    ],
+  );
+
+  Widget _buildStart(BuildContext context) {
+    final route = this.route;
+    return Row(
+      spacing: 16,
+      children: [
+        Expanded(
+          child: Text(
+            switch (route) {
+              _ when isLoading => 'Loading the route…',
+              final route? =>
+                '${_labels.duration(.new(seconds: route.duration.round()))} · '
+                    '${_labels.distance(route.distance)}',
+              null when settings.points == null =>
+                'Choose a start and a destination',
+              null => 'No route',
+            },
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        FilledButton.icon(
+          onPressed: route == null ? null : onStart,
+          icon: const Icon(Icons.navigation),
+          label: const Text('Start'),
+        ),
+      ],
+    );
+  }
+}
+
+class const _Section({
+  required final String title,
+  required final Widget child,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const .only(bottom: 20),
+    child: Column(
+      crossAxisAlignment: .stretch,
+      spacing: 8,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleSmall),
+        child,
+      ],
+    ),
+  );
+}
+
+/// A few values side by side.
+class const _Choice<T extends Object>({
+  required final List<T> values,
+  required final T selected,
+  required final String Function(T) label,
+  required final ValueChanged<T> onChanged,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => SegmentedButton<T>(
+    showSelectedIcon: false,
+    segments: [
+      for (final value in values)
+        ButtonSegment(value: value, label: Text(label(value))),
+    ],
+    selected: {selected},
+    onSelectionChanged: (selection) => onChanged(selection.single),
+  );
+}
+
+/// Many values in a menu.
+class const _Menu<T extends Object>({
+  required final List<T> values,
+  required final T selected,
+  required final String Function(T) label,
+  required final ValueChanged<T> onChanged,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => DropdownMenu<T>(
+    expandedInsets: .zero,
+    requestFocusOnTap: false,
+    initialSelection: selected,
+    dropdownMenuEntries: [
+      for (final value in values)
+        DropdownMenuEntry(value: value, label: label(value)),
+    ],
+    onSelected: (value) {
+      if (value != null) onChanged(value);
+    },
+  );
+}
+
+class const _Link(final String text, final String url) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => TextButton(
+    style: const ButtonStyle(visualDensity: .compact),
+    onPressed: () => unawaited(launchUrl(.parse(url))),
+    child: Text(text),
+  );
+}

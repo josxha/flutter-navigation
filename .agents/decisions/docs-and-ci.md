@@ -7,4 +7,6 @@
   app at `/flutter-navigation/demo/`. Pull requests only build both.
 - **The demo is a WebAssembly build** without the headers for threads, which GitHub
   Pages can't send. Flutter then renders on one thread.
-- **CI checks with the minimum and the latest stable Flutter.**
+- **CI checks with the minimum and the latest stable Flutter**, and runs the
+  integration test on a real map on Linux, which needs no emulator.
+- **CI builds the example for Android and iOS**, as no test runs there.
