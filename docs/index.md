@@ -22,4 +22,6 @@ Windows, Linux and web.
 
 [Ferrostar](https://github.com/stadiamaps/ferrostar) by Stadia Maps is an open
 source navigation SDK with a core in Rust. This project learned a lot from it. It
-is not made by the authors of Ferrostar.
+is not made by the authors of Ferrostar. Some code is ported from it, under the
+[license](https://github.com/josxha/flutter-navigation/blob/main/packages/navigation_engine/LICENSE)
+of Ferrostar.

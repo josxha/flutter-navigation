@@ -28,4 +28,6 @@ jobs:
         if: matrix.flutter
       - run: dart analyze --fatal-infos
       - run: flutter test
+        working-directory: packages/navigation_engine
+      - run: flutter test
         working-directory: example

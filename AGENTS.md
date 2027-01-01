@@ -28,7 +28,8 @@ Read the file of an area before you change it.
 flutter pub get
 dart format .
 dart analyze --fatal-infos
-cd example && flutter test                  # or in a package with tests
+cd packages/navigation_engine && flutter test
+cd example && flutter test
 cd example && flutter build web --wasm
 pip install zensical && zensical serve      # the docs site
 ```

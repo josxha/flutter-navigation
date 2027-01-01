@@ -1,0 +1,245 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:navigation_engine/navigation_engine.dart';
+
+import 'routes.dart';
+
+void main() {
+  group('parseOsrm', () {
+    test('reads a response of Valhalla', () {
+      final json = File('test/salzburg.json').readAsStringSync();
+      final route = NavigationRoute.parseOsrm(json).first;
+      final response = jsonDecode(json) as Map<String, Object?>;
+      final expected = (response['routes']! as List).first as Map;
+      expect(route.distance, closeTo(expected['distance'] as num, 30));
+      expect(route.duration, closeTo(expected['duration'] as num, 1));
+      expect(route.steps.first.maneuverType, ManeuverType.depart);
+      expect(route.steps.last.maneuverType, ManeuverType.arrive);
+      expect(route.steps.first.instruction, isNotEmpty);
+      expect(route.steps.first.visualInstructions, isNotEmpty);
+      expect(route.steps.first.spokenInstructions, isNotEmpty);
+      expect(route.waypoints.first.index, 0);
+      expect(route.waypoints.last.index, route.geometry.length - 1);
+      expect(
+        route.waypoints.last.position.distanceTo(route.geometry.last),
+        lessThan(20),
+      );
+    });
+
+    test('reads legs, waypoints, annotations, incidents and lanes', () {
+      // Two legs with two segments each, with a waypoint in the first one.
+      Map<String, Object?> leg(String line, {bool hasVia = false}) => {
+        'annotation': {
+          'duration': [1, 2],
+          'maxspeed': [
+            {'none': true},
+            {'unknown': true},
+          ],
+        },
+        'via_waypoints': [
+          if (hasVia) {'waypoint_index': 1, 'geometry_index': 1},
+        ],
+        'incidents': [
+          {
+            'id': 'a',
+            'type': 'road_closure',
+            'closed': true,
+            'geometry_index_start': 1,
+            'geometry_index_end': 2,
+          },
+        ],
+        'steps': [
+          {
+            'geometry': line,
+            'duration': 3,
+            'name': '',
+            'exits': '1; 2',
+            'driving_side': 'left',
+            'maneuver': {
+              'type': 'roundabout',
+              'modifier': 'slight left',
+              'exit': 2,
+            },
+            'bannerInstructions': [
+              {
+                'distanceAlongGeometry': 50,
+                'primary': {
+                  'type': 'new type',
+                  'text': 'A',
+                  'components': <Object>[],
+                },
+                'sub': {
+                  'text': '',
+                  'components': [
+                    {
+                      'type': 'lane',
+                      'active': true,
+                      'directions': ['left', 'straight'],
+                      'active_direction': 'left',
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      };
+      final route = NavigationRoute.parseOsrm(
+        jsonEncode({
+          'code': 'Ok',
+          'waypoints': [
+            for (var i = 0; i < 4; i++)
+              {
+                'location': [i, 0],
+                'name': 'W$i',
+              },
+          ],
+          'routes': [
+            {
+              'legs': [
+                // (0, 0), (0, 1), (0, 2) and (0, 2), (0, 3), (0, 4).
+                leg('???_ibE?_ibE', hasVia: true),
+                leg('?_seK?_ibE?_ibE'),
+              ],
+            },
+          ],
+        }),
+        polylinePrecision: 5,
+      ).single;
+      expect(
+        [for (final point in route.geometry) point.lon],
+        [0, 1, 2, 3, 4],
+      );
+      expect(
+        [for (final waypoint in route.waypoints) waypoint.index],
+        [0, 1, 2, 4],
+      );
+      expect(
+        [for (final waypoint in route.waypoints) waypoint.isStop],
+        [true, false, true, true],
+      );
+      expect(route.waypoints.last.name, 'W3');
+      expect(
+        [for (final annotation in route.annotations) annotation.duration],
+        [1, 2, 1, 2],
+      );
+      expect(route.annotations.first.speedLimit, const NoSpeedLimit());
+      expect(route.annotations[1].speedLimit, isNull);
+      expect(route.durationTo(route.distanceAt(1)), closeTo(1, 0.001));
+      expect(route.incidents.last.startIndex, 3);
+      expect(route.incidents.last.endIndex, 4);
+      expect(route.incidents.last.isClosed, isTrue);
+      final step = route.steps.last;
+      expect((step.startIndex, step.endIndex), (2, 4));
+      expect(step.instruction, isNull);
+      expect(step.roadName, isNull);
+      expect(step.exits, ['1', '2']);
+      expect(step.drivingSide, DrivingSide.left);
+      expect(step.maneuverType, ManeuverType.roundabout);
+      expect(step.maneuverModifier, ManeuverModifier.slightLeft);
+      expect(step.roundaboutExit, 2);
+      final banner = step.visualInstructions.single;
+      expect(banner.primary.maneuverType, isNull);
+      expect(banner.sub!.lanes.single.isActive, isTrue);
+      expect(banner.sub!.lanes.single.activeDirection, 'left');
+    });
+
+    test('throws a FormatException for anything else', () {
+      for (final response in [
+        'no json',
+        '[]',
+        '{"code": "NoRoute", "message": "Impossible route"}',
+        '{"code": "Ok", "routes": [{}]}',
+        '{"code": "Ok", "routes": [{"legs": [{"steps": [{}]}]}]}',
+        '{"code": "Ok", "routes": [{"legs": []}]}',
+      ]) {
+        expect(
+          () => NavigationRoute.parseOsrm(response),
+          throwsFormatException,
+          reason: response,
+        );
+      }
+    });
+  });
+
+  test('does not accept a broken polyline', () {
+    for (final geometry in ['_', '?', ' ?']) {
+      final response = jsonEncode({
+        'code': 'Ok',
+        'routes': [
+          {
+            'legs': [
+              {
+                'steps': [
+                  {'geometry': geometry},
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      expect(
+        () => NavigationRoute.parseOsrm(response),
+        throwsFormatException,
+      );
+    }
+  });
+
+  test('needs steps that cover the line', () {
+    RouteStep step(int start, int end) =>
+        RouteStep(startIndex: start, endIndex: end, duration: 1);
+    for (final steps in [
+      <RouteStep>[],
+      [step(0, 1)],
+      [step(0, 1), step(0, 2)],
+      [step(1, 2)],
+    ]) {
+      expect(
+        () => NavigationRoute(
+          geometry: [at(0, 0), at(0, 1), at(0, 2)],
+          steps: steps,
+        ),
+        throwsArgumentError,
+      );
+    }
+  });
+
+  test('has a smooth direction', () {
+    final route = routeOf([
+      [at(0, 0), at(0, 100), at(100, 100), at(0, 100)],
+    ]);
+    expect(route.courseAt(0), closeTo(0, 0.1));
+    expect(route.courseAt(95), inExclusiveRange(30, 60));
+    expect(route.courseAt(150), closeTo(90, 0.1));
+    expect(route.courseAt(300), closeTo(270, 0.1));
+    // Where both points of the direction are at the same place.
+    expect(route.courseAt(195).isFinite, isTrue);
+  });
+
+  test('simulates a drive', () async {
+    final route = routeOf([
+      [at(0, 0), at(0, 100)],
+    ]);
+    final locations = SimulatedDrive(
+      route,
+      speedFactor: 2,
+      startDistance: 50,
+    ).locations(start: start).toList();
+    expect(
+      [for (final l in locations) l.position.distanceTo(at(0, 0)).round()],
+      [50, 70, 90, 100],
+    );
+    expect(locations[1].time, start.add(const Duration(seconds: 1)));
+    expect(locations.first.speed, closeTo(20, 0.1));
+    expect(
+      await SimulatedDrive(
+        route,
+        interval: const Duration(milliseconds: 1),
+        speedFactor: 2100,
+      ).play().length,
+      6,
+    );
+  });
+}

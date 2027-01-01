@@ -16,12 +16,11 @@ Ferrostar is the reference for the behavior (`common/ferrostar` in
 - **No instructions while the user is off the route.** The distance to the next
   maneuver means nothing there.
 - **Off the route from 50 m**, and not with a location that is less accurate than
-  15 m. Both can be changed.
-- **An app can replace the rule for off-route** with its own Dart class.
-- **A trip can be saved and resumed** after a restart of the app. Its state is
-  immutable and converts to JSON.
+  15 m. An app can change both, or replace the rule.
 - **Off-route and rerouting are separate.** The engine reports the first, and the
   app decides on the second.
+- **The direction of the road goes from 5 m behind to 15 m ahead**, as in the
+  Android SDK. It turns smoothly in curves. The arrow and the camera use it.
 
 ## Different from Ferrostar
 
@@ -30,12 +29,31 @@ Ferrostar is the reference for the behavior (`common/ferrostar` in
   decide when it ends. If no location arrives near a maneuver, the step never
   ends: with a gap of 40 m around one, it stayed on that step until the
   destination. A trip can also start in the middle of the route this way.
-- **Each location is matched near the last place first**, and the rest of the
-  route comes second. The expected distance and the direction of travel count
-  too. Without them, the progress jumps where the route overlaps itself, for
-  example after a U-turn.
+- **Steps, waypoints, incidents and annotations refer to points of that line** by
+  index, instead of each having a line of its own.
+- **Each location is matched near the last place first.** If the user is off the
+  route there, the rest of the route comes next. The expected distance and the
+  direction of travel count too. Without them, the progress jumps where the route
+  overlaps itself, for example after a U-turn.
+- **A place past an unvisited stop is off the route**, so that the next route still
+  leads to the stop.
+- **A location at the start of a round trip doesn't count as the destination**,
+  even if it fits better there.
+- **A step only comes back if the user goes back 30 m.** Otherwise, the
+  instructions change back and forth at a maneuver.
 - **Off-route is checked with the new location.** Ferrostar checks the one before.
+- **Without GPS, the position moves on with the last speed**, for 2 minutes at
+  most and marked as estimated. Locations that are less accurate than 50 m count
+  as no GPS, as phones report such ones in tunnels. The app calls for an estimate,
+  so the engine has no timer.
+- **An estimate never changes the trip.** The next location continues from the
+  last measured place.
 - **The time left comes from the durations of the road segments** if the routing
-  service sends them. Ferrostar spreads the duration of a step evenly.
+  service sends them, scaled to the duration of the step. Ferrostar spreads the
+  duration of a step evenly.
+- **A saved trip doesn't include the route**, which can have megabytes and never
+  changes. The app saves the response of the routing service once.
+- **Spoken instructions have no id.** The state returns the same object until the
+  next one, and that also works after a new route.
 - **Distances use a sphere everywhere.** Ferrostar also uses an ellipsoid for the
   direction of the road, which needs much more code for less than half a degree.

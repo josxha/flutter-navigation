@@ -14,7 +14,9 @@
   to routing services would add plugins that not every app wants. The packages
   take streams and callbacks, and the example shows an implementation.
 - **Dart 3.13 and Flutter 3.47 are the minimum**, the same as `maplibre`.
-- **BSD-3-Clause.** Ferrostar has the same license. The first code that is ported
-  from it adds its copyright notice to the `LICENSE` of the package, because the
-  license asks for that. Ideas need no notice.
+- **BSD-3-Clause.** Ferrostar has the same license, which asks for its copyright
+  notice with ported code. So it is in the `LICENSE` of `navigation_engine`, and
+  each ported file names Ferrostar at the top. Port code into another package only
+  with the same two notices. Ideas need none. The lines of hyphens in the file
+  separate the licenses for the license page of Flutter.
 - **No code from `turn_by_turn` on pub.dev**, which is GPLv3.
