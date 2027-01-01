@@ -216,6 +216,16 @@ class const NavigationLabels({
     return '$number ${units.largeSymbol}';
   }
 
+  /// How much longer another route takes. Negative if it is faster.
+  String timeDifference(Duration difference) {
+    final minutes = (difference.inSeconds / 60).round();
+    if (minutes == 0) return sameTime;
+    return '${minutes > 0 ? '+' : '−'}${minutes.abs()} min';
+  }
+
+  /// Shown for another route that takes about the same time.
+  String get sameTime => 'Same time';
+
   /// An elevation, or a change of it, of [meters].
   String elevation(double meters) => units.isImperial
       ? '${(meters / 0.3048).round()} ft'

@@ -22,6 +22,7 @@ class _StartPageState extends State<StartPage> {
   var _settings = const TripSettings();
 
   NavigationRoute? _route;
+  List<NavigationRoute> _alternatives = const [];
   ElevationProfile? _elevations;
   bool _isLoading = true;
 
@@ -70,16 +71,16 @@ class _StartPageState extends State<StartPage> {
     if (points != null) {
       final routing = createRouting(settings.options);
       // The servers take one request per second.
-      if (!settings.isBundled && !routing.isCached(points)) {
+      if (!settings.isBundled && !routing.isCached(points, alternatives: 2)) {
         await Future<void>.delayed(const .new(seconds: 1));
       }
       if (!mounted || request != _requests) return;
-      NavigationRoute? route;
+      var routes = const <NavigationRoute>[];
       String? error;
       try {
-        route = settings.isBundled
-            ? await loadExampleRoute()
-            : (await routing.requestRoutes(points)).first;
+        routes = settings.isBundled
+            ? [await loadExampleRoute()]
+            : await routing.requestRoutes(points, alternatives: 2);
       } on RoutingException catch (e) {
         error = e.isNoRoute
             ? 'There is no route between these points.'
@@ -88,9 +89,11 @@ class _StartPageState extends State<StartPage> {
         error = 'The route could not be loaded: $e';
       }
       if (!mounted || request != _requests) return;
+      final route = routes.firstOrNull;
       setState(() {
         _isLoading = false;
         _route = route;
+        _alternatives = routes.skip(1).toList();
       });
       if (error != null) _showMessage(error);
       if (route != null && !settings.isBundled) {
@@ -152,6 +155,7 @@ class _StartPageState extends State<StartPage> {
 
   Future<void> _navigate(NavigationRoute route) async {
     final settings = _settings;
+    final alternatives = _alternatives;
     final Stream<DeviceLocation>? locations;
     try {
       locations = settings.isSimulated
@@ -169,6 +173,7 @@ class _StartPageState extends State<StartPage> {
       MaterialPageRoute<void>(
         builder: (_) => NavigationPage(
           route: route,
+          alternatives: alternatives,
           locations: locations!,
           options: settings.options,
           map: settings.map!,

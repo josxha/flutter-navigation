@@ -21,6 +21,10 @@ final class const SegmentAnnotation(
     _ => null,
   };
 
+  /// How much traffic there is, or null if it is unknown.
+  Congestion? get congestion =>
+      Congestion.values.asNameMap()[json['congestion']];
+
   /// The expected speed in meters per second.
   double? get speed => (json['speed'] as num?)?.toDouble();
 
@@ -29,6 +33,21 @@ final class const SegmentAnnotation(
 
   /// The expected time in seconds.
   double? get duration => (json['duration'] as num?)?.toDouble();
+}
+
+/// How much traffic there is on a road.
+enum Congestion {
+  /// No delay.
+  low,
+
+  /// A small delay.
+  moderate,
+
+  /// A large delay.
+  heavy,
+
+  /// Hardly moving.
+  severe,
 }
 
 /// How fast traffic may go.

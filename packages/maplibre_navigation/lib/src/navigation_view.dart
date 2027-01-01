@@ -111,6 +111,7 @@ class _NavigationViewState extends State<NavigationView> {
                 camera: _camera,
                 onCameraChanged: _setCamera,
                 style: widget.style,
+                labels: widget.labels,
                 zoom: widget.zoom.closerBy(_zoomed),
                 pitch: widget.pitch,
                 alignment: widget.alignment,

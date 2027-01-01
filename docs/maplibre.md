@@ -28,6 +28,13 @@ next maneuver while it comes closer:
 `min` and `max` limit the dynamic zoom, and `lookAhead` is the time of the road ahead
 that it shows.
 
+### Alternatives and traffic
+
+The map shows the [alternatives](widgets.md#alternatives) with the difference of their
+time. A tap on one changes to it.
+
+With [Mapbox](routing.md), the route also shows the traffic in other colors.
+
 ## Your own map
 
 `NavigationLayer` adds the navigation to a `MapLibreMap` of yours:

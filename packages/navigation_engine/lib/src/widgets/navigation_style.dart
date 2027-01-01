@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/widgets/speed_limit_sign.dart';
 
 /// The colors and text styles of the navigation widgets.
@@ -18,6 +19,18 @@ class const NavigationStyle({
 
   /// The line of the route.
   final Color routeColor = const Color(0xFF2F7DF6),
+
+  /// The parts of the route with [Congestion.moderate].
+  final Color moderateTrafficColor = const Color(0xFFF5A623),
+
+  /// The parts of the route with [Congestion.heavy].
+  final Color heavyTrafficColor = const Color(0xFFE5532D),
+
+  /// The parts of the route with [Congestion.severe].
+  final Color severeTrafficColor = const Color(0xFF9B1C1C),
+
+  /// The lines of the other routes.
+  final Color alternativeColor = const Color(0xFF8FA9C9),
 
   /// The name of the road, on [routeColor].
   final Color onRouteColor = const Color(0xFFFFFFFF),
@@ -63,6 +76,10 @@ class const NavigationStyle({
     Color? surfaceColor,
     Color? onSurfaceColor,
     Color? routeColor,
+    Color? moderateTrafficColor,
+    Color? heavyTrafficColor,
+    Color? severeTrafficColor,
+    Color? alternativeColor,
     Color? onRouteColor,
     Color? routeBorderColor,
     Color? traveledColor,
@@ -78,6 +95,10 @@ class const NavigationStyle({
     surfaceColor: surfaceColor ?? this.surfaceColor,
     onSurfaceColor: onSurfaceColor ?? this.onSurfaceColor,
     routeColor: routeColor ?? this.routeColor,
+    moderateTrafficColor: moderateTrafficColor ?? this.moderateTrafficColor,
+    heavyTrafficColor: heavyTrafficColor ?? this.heavyTrafficColor,
+    severeTrafficColor: severeTrafficColor ?? this.severeTrafficColor,
+    alternativeColor: alternativeColor ?? this.alternativeColor,
     onRouteColor: onRouteColor ?? this.onRouteColor,
     routeBorderColor: routeBorderColor ?? this.routeBorderColor,
     traveledColor: traveledColor ?? this.traveledColor,

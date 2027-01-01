@@ -9,6 +9,7 @@ import 'package:navigation_example/voice.dart';
 /// Navigates along a route.
 class const NavigationPage({
   required final NavigationRoute route,
+  required final List<NavigationRoute> alternatives,
   required final Stream<DeviceLocation> locations,
   required final RouteOptions options,
   required final MapChoice map,
@@ -21,7 +22,9 @@ class const NavigationPage({
 class _NavigationPageState extends State<NavigationPage> {
   late final _voice = Voice(widget.options.language.tag);
   late final NavigationController _controller = NavigationController(
-    requestRoute: createRouting(widget.options).reroute,
+    requestRoute: (from, waypoints) => createRouting(
+      widget.options,
+    ).reroute(from, waypoints, alternatives: 2),
     onSpokenInstruction: (instruction) =>
         unawaited(_voice.speak(instruction.text)),
     onError: (error, _) => _showError(error),
@@ -36,6 +39,7 @@ class _NavigationPageState extends State<NavigationPage> {
     _controller.start(
       widget.options.mode.createSession(widget.route),
       widget.locations,
+      alternatives: widget.alternatives,
     );
   }
 

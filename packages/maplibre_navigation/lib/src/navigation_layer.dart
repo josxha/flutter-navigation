@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
+import 'package:maplibre_navigation/src/alternative_labels.dart';
 import 'package:maplibre_navigation/src/camera_zoom.dart';
 import 'package:maplibre_navigation/src/conversions.dart';
+import 'package:maplibre_navigation/src/traffic_lines.dart';
 import 'package:maplibre_navigation/src/turn_arrow.dart';
 import 'package:maplibre_navigation/src/user_arrow.dart';
 import 'package:maplibre_navigation/src/user_motion.dart';
@@ -51,6 +53,9 @@ class const NavigationLayer({
   /// Where the user is in the visible area of the map while following.
   final Alignment alignment = const Alignment(0, 0.6),
 
+  /// The texts on the map.
+  final NavigationLabels labels = const NavigationLabels(),
+
   /// The parts to leave out. Only those on the map count here.
   final Set<NavigationPart> hidden = const {},
 }) extends StatefulWidget {
@@ -76,6 +81,7 @@ class _NavigationLayerState extends State<NavigationLayer>
   NavigationRoute? _route;
   List<Feature<LineString>> _line = const [];
   List<Feature<Point>> _destination = const [];
+  Map<Congestion, List<Feature<LineString>>> _traffic = const {};
 
   /// The line that the user has done. It can be long, so only its end changes
   /// with each location.
@@ -88,6 +94,10 @@ class _NavigationLayerState extends State<NavigationLayer>
   /// The arrow at the next maneuver, and the step that it is for.
   List<Feature<LineString>> _turnArrow = const [];
   int? _turnArrowStep;
+
+  /// The other routes, and their lines.
+  List<RouteAlternative> _alternatives = const [];
+  List<Feature<LineString>> _alternativeLines = const [];
 
   TripState? _current;
 
@@ -183,9 +193,25 @@ class _NavigationLayerState extends State<NavigationLayer>
       _turnArrow = const [];
       _turnArrowStep = null;
       _line = route == null ? const [] : [_feature(route.geometry)];
+      _traffic = {
+        for (final congestion in Congestion.values)
+          congestion: [
+            if (route != null)
+              for (final line in createTrafficLines(route, congestion))
+                _feature(line),
+          ],
+      };
       _destination = [
         if (route?.geometry.last case final end?)
           Feature(geometry: Point(end.toGeographic())),
+      ];
+    }
+    final alternatives = controller.alternatives;
+    if (!listEquals(alternatives, _alternatives)) {
+      _alternatives = alternatives;
+      _alternativeLines = [
+        for (final alternative in alternatives)
+          _feature(alternative.lineFromFork),
       ];
     }
     final state = controller.state;
@@ -380,15 +406,38 @@ class _NavigationLayerState extends State<NavigationLayer>
     final turnArrow = widget.hidden.contains(NavigationPart.turnArrow)
         ? const <Feature<LineString>>[]
         : _turnArrow;
+    final showsTraffic = !widget.hidden.contains(NavigationPart.traffic);
+    final showsAlternatives = !widget.hidden.contains(
+      NavigationPart.alternatives,
+    );
     return MapChild(
       onCameraMoveStart: _onCameraMoveStart,
       layers: [
+        _RouteLineLayer(
+          list: showsAlternatives ? _alternativeLines : const [],
+          color: style.alternativeColor,
+          onClick: (event) {
+            final alternative = _alternatives.elementAtOrNull(event.index);
+            if (alternative == null) return;
+            event.stopPropagation();
+            widget.controller.chooseAlternative(alternative);
+          },
+        ),
         _RouteLineLayer(
           list: _line,
           color: style.routeBorderColor,
           scale: 1.4,
         ),
         _RouteLineLayer(list: _line, color: style.routeColor),
+        for (final (congestion, color) in [
+          (Congestion.moderate, style.moderateTrafficColor),
+          (Congestion.heavy, style.heavyTrafficColor),
+          (Congestion.severe, style.severeTrafficColor),
+        ])
+          _RouteLineLayer(
+            list: showsTraffic ? _traffic[congestion] ?? const [] : const [],
+            color: color,
+          ),
         _RouteLineLayer(
           list: showsTraveled ? _traveled : const [],
           color: style.traveledColor,
@@ -418,10 +467,18 @@ class _NavigationLayerState extends State<NavigationLayer>
           strokeColor: .literal(style.routeBorderColor),
         ),
       ],
-      child: switch (_arrow) {
-        null => null,
-        final arrow => UserArrow(user: _shown, image: arrow),
-      },
+      child: Stack(
+        children: [
+          if (_arrow case final arrow?) UserArrow(user: _shown, image: arrow),
+          if (showsAlternatives && _alternatives.isNotEmpty)
+            AlternativeLabels(
+              alternatives: _alternatives,
+              onTap: widget.controller.chooseAlternative,
+              style: style,
+              labels: widget.labels,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -449,6 +506,7 @@ class const _RouteLineLayer({
   /// Scales the width.
   final double scale = 1,
   super.minZoom,
+  super.onClick,
 }) extends Layer<Feature<LineString>> {
   this : super(anchor: _belowLabelsAndUser);
 

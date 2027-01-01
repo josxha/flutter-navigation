@@ -12,6 +12,11 @@
   can move the time. The package comes with `flutter_test` and has no dependencies.
 - **Rerouting needs 10 seconds and 50 meters between two requests.** From the same
   place, the answer would be the same. Public servers also limit requests.
+- **The user can take an alternative by driving along it.** The controller compares the
+  location with the alternatives before it requests a new route. It doesn't change back
+  from one that doesn't fit, but requests a route then.
+- **An alternative starts where it is more than 15 m away from the route.** Two answers
+  of a service can have slightly different lines for the same road.
 - **The location type is called `DeviceLocation`.** `maplibre` exports a
   `UserLocation`, and an app would have to hide one of them in each import.
 

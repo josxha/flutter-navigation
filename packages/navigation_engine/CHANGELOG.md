@@ -3,7 +3,7 @@
 - First version with routes in the OSRM format, progress, instructions, off-route,
   an estimated position without GPS, saved trips and simulated drives.
 - Requests to Valhalla, OSRM, GraphHopper, Mapbox and MapTiler, with an optional cache.
-- `NavigationController` with new routes, voice instructions and estimates.
+- `NavigationController` with new routes, alternatives, voice instructions and estimates.
 - Widgets for the instructions, lanes, speed, speed limit and progress of a trip. Each
   part can be hidden.
 - Elevations along a route from Valhalla, and a chart for them.

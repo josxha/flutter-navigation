@@ -31,9 +31,34 @@ own, for example to let the user choose a route.
 
 It waits at least 10 seconds and 50 meters between two requests, and gives up a
 request after 30 seconds. Change that with `rerouteInterval`, `rerouteDistance` and
-`rerouteTimeout`. Return null to keep the current route.
+`rerouteTimeout`. Return an empty list to keep the
+current route.
 
 `replaceRoute` changes the route at any time, for example to add a stop.
+
+### Alternatives
+
+Pass other routes to the same destination, and the user can change to them:
+
+```dart
+final controller = NavigationController(
+  requestRoute: (from, waypoints) =>
+      routing.reroute(from, waypoints, alternatives: 2),
+  alternativesInterval: const Duration(minutes: 5),
+);
+
+controller.start(
+  NavigationSession(routes.first),
+  locations,
+  alternatives: routes.skip(1).toList(),
+);
+```
+
+`controller.alternatives` are those that the user can still take, with their
+`timeDifference`. `chooseAlternative` changes to one of them. If the user just drives
+along one, the controller follows it without a request.
+
+With `alternativesInterval`, the controller also asks for new ones during the trip.
 
 ### Voice
 

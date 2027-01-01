@@ -107,21 +107,29 @@ abstract class RoutingService {
       ) ??
       false;
 
-  /// Requests the best route from the location [from] over the [waypoints] that
-  /// are left, or returns null if the service finds none. Pass it as the
-  /// `requestRoute` of a `NavigationController`. It doesn't use the [cache].
-  Future<NavigationRoute?> reroute(
+  /// Requests routes from the location [from] over the [waypoints] that are
+  /// left, with the best one first. The list is empty if the service finds
+  /// none.
+  ///
+  /// Pass it as the `requestRoute` of a `NavigationController`. It doesn't use
+  /// the [cache]. [alternatives] is the same as in [requestRoutes].
+  Future<List<NavigationRoute>> reroute(
     DeviceLocation from,
-    List<Waypoint> waypoints,
-  ) async {
+    List<Waypoint> waypoints, {
+    int alternatives = 0,
+  }) async {
     // The GPS only knows the direction of a user who moves.
     final isMoving = (from.knownSpeed ?? _movingSpeed) >= _movingSpeed;
     final points = [RoutePoint(position: from.position), ...waypoints];
     try {
-      final request = _request(points, isMoving ? from.course : null, 0);
-      return (await _send(request, points)).first;
+      final request = _request(
+        points,
+        isMoving ? from.course : null,
+        alternatives,
+      );
+      return await _send(request, points);
     } on RoutingException catch (error) {
-      if (error.isNoRoute) return null;
+      if (error.isNoRoute) return const [];
       rethrow;
     }
   }

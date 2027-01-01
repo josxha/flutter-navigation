@@ -242,6 +242,7 @@ void main() {
       labels.hideSteps,
       labels.speedLimit,
       labels.yourSpeed,
+      labels.sameTime,
       labels.elevationSummary(ascent: '1 m', descent: '2 m'),
     ];
     final english = textsOf(const NavigationLabels());
@@ -297,6 +298,10 @@ void main() {
       '650 ft',
       '1.0 mi',
     ]);
+    expect(
+      [20, 90, -130].map((s) => metric.timeDifference(Duration(seconds: s))),
+      ['Same time', '+2 min', '−2 min'],
+    );
     const yards = NavigationLabels(units: .imperialYards);
     expect(<double>[91.44, 1609.344].map(yards.distance), ['100 yd', '1.0 mi']);
     const nautical = NavigationLabels(units: .nautical);

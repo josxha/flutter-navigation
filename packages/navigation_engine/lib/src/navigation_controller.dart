@@ -10,11 +10,13 @@ import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/navigation_session.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/route_alternative.dart';
 import 'package:navigation_engine/src/trip_state.dart';
 
-/// Requests a route from the location [from] over the [waypoints] that are
-/// left, or returns null if there is none.
-typedef RouteRequest = Future<NavigationRoute?> Function(
+/// Requests routes from the location [from] over the [waypoints] that are left,
+/// with the one to follow first and alternatives after it. Returns an empty
+/// list if there is none.
+typedef RouteRequest = Future<List<NavigationRoute>> Function(
   DeviceLocation from,
   List<Waypoint> waypoints,
 );
@@ -33,11 +35,13 @@ class NavigationController extends ChangeNotifier {
     this.rerouteInterval = const Duration(seconds: 10),
     this.rerouteDistance = 50,
     this.rerouteTimeout = const Duration(seconds: 30),
+    this.alternativesInterval,
   });
 
   /// Requests a new route while the user is off the current one, such as
   /// [RoutingService.reroute]. Without it, the controller keeps the route. To
-  /// offer a choice of routes, let the user choose one in here.
+  /// offer a choice of routes, let the user choose one in here, or return
+  /// [alternatives] after the best one.
   final RouteRequest? requestRoute;
 
   /// Called once for each instruction to speak, unless [isMuted].
@@ -58,6 +62,11 @@ class NavigationController extends ChangeNotifier {
   /// How long to wait for [requestRoute], which may never complete without a
   /// connection. [onError] gets a [TimeoutException] then.
   final Duration rerouteTimeout;
+
+  /// How often to ask [requestRoute] for other routes during the trip, for
+  /// example because the traffic changes. Null to not ask. The current route
+  /// stays until the user takes another one.
+  final Duration? alternativesInterval;
 
   /// How long to wait for a location before the controller estimates.
   static const _patience = Duration(seconds: 3);
@@ -92,6 +101,17 @@ class NavigationController extends ChangeNotifier {
   /// so that only the latest one changes the route.
   int _request = 0;
 
+  /// All alternatives, also those that the user just passed.
+  List<RouteAlternative> _alternatives = const [];
+
+  /// The time since the last request for alternatives, or the start.
+  final Stopwatch _sinceAlternatives = clock.stopwatch();
+  bool _isRequestingAlternatives = false;
+
+  /// Whether the last change was to an alternative that the user took. If the
+  /// user is off that one too, a new route is better than changing back.
+  bool _tookAlternative = false;
+
   /// The trip, or null if there is none. Use [NavigationSession.toJson] to save
   /// it.
   NavigationSession? get session => _session;
@@ -102,6 +122,21 @@ class NavigationController extends ChangeNotifier {
 
   /// The route, or null while there is no trip.
   NavigationRoute? get route => _session?.route;
+
+  /// The other routes that the user can still take. See [chooseAlternative].
+  ///
+  /// The controller also changes to one of them if the user just takes it.
+  List<RouteAlternative> get alternatives {
+    final state = _state;
+    if (state?.status == .offRoute || state?.status == .arrived) {
+      return const [];
+    }
+    final distance = state?.distanceOnRoute ?? 0;
+    return [
+      for (final alternative in _alternatives)
+        if (alternative.forkDistance > distance) alternative,
+    ];
+  }
 
   /// Whether a new route is on its way, because the user left the current one.
   bool get isRerouting => _isRerouting;
@@ -117,10 +152,21 @@ class NavigationController extends ChangeNotifier {
 
   /// Navigates with [session] and the [locations] of the device, until the user
   /// arrives or [stop] is called. It ends the current trip, if there is one.
-  void start(NavigationSession session, Stream<DeviceLocation> locations) {
+  ///
+  /// The [alternatives] are other routes to the same destination, which the
+  /// user can change to.
+  void start(
+    NavigationSession session,
+    Stream<DeviceLocation> locations, {
+    List<NavigationRoute> alternatives = const [],
+  }) {
     stop();
     _session = session;
     _state = session.state;
+    _compare(alternatives);
+    _sinceAlternatives
+      ..reset()
+      ..start();
     _subscription = locations.listen(
       _onLocation,
       onError: _reportError,
@@ -131,16 +177,54 @@ class NavigationController extends ChangeNotifier {
   }
 
   /// Goes on with [route] from the current location, for example after the user
-  /// added a stop. It also replaces a route that is on its way.
+  /// added a stop. It also replaces a route that is on its way, and the
+  /// [alternatives].
   ///
   /// Throws a [StateError] if there is no trip, or if the user has arrived.
   /// Call [start] then.
-  void replaceRoute(NavigationRoute route) {
+  void replaceRoute(
+    NavigationRoute route, {
+    List<NavigationRoute> alternatives = const [],
+  }) {
     final session = _session;
     if (session == null) throw StateError('There is no trip.');
     if (_state?.status == .arrived) throw StateError('The trip has ended.');
     _cancelRequest();
-    _setState(session.changeRoute(route));
+    _changeRoute(route, alternatives);
+  }
+
+  /// Changes to one of the [alternatives]. The current route becomes one of
+  /// them.
+  ///
+  /// Throws as [replaceRoute] does.
+  void chooseAlternative(RouteAlternative alternative) => replaceRoute(
+    alternative.route,
+    alternatives: [
+      ?route,
+      for (final other in _alternatives)
+        if (other.route != alternative.route) other.route,
+    ],
+  );
+
+  void _changeRoute(NavigationRoute route, List<NavigationRoute> alternatives) {
+    final state = _session?.changeRoute(route);
+    // Compare from the place of the user on the new route.
+    _state = state;
+    _compare(alternatives);
+    _setState(state);
+  }
+
+  void _compare(List<NavigationRoute> routes) {
+    final current = route;
+    _alternatives = [
+      if (current != null)
+        for (final other in routes)
+          ?RouteAlternative.compare(
+            current,
+            other,
+            distance: _state?.distanceOnRoute ?? 0,
+          ),
+    ];
   }
 
   /// Ends the trip and forgets its [state] and [route].
@@ -150,6 +234,9 @@ class NavigationController extends ChangeNotifier {
     _sinceReroute = null;
     _reroutedAt = null;
     _spoken.clear();
+    _alternatives = const [];
+    _tookAlternative = false;
+    _sinceAlternatives.stop();
     if (_session == null) return;
     _session = null;
     _state = null;
@@ -216,11 +303,14 @@ class NavigationController extends ChangeNotifier {
         // There was no answer yet, so ask again from the same place.
         if (_isRerouting) _reroutedAt = null;
         _cancelRequest();
+        _tookAlternative = false;
         _speak(state!.spokenInstruction);
+        unawaited(_requestAlternatives(state));
       case .offRoute:
         // The user needs them again after coming back.
         _spoken.clear();
-        unawaited(_reroute(state!));
+        if (_takeAlternative(state!)) return;
+        unawaited(_reroute(state));
       case .arrived:
         _speak(state!.spokenInstruction);
         _cancelRequest();
@@ -234,6 +324,47 @@ class NavigationController extends ChangeNotifier {
   void _speak(SpokenInstruction? instruction) {
     if (instruction == null || !_spoken.add(instruction)) return;
     if (!_isMuted) onSpokenInstruction?.call(instruction);
+  }
+
+  /// Changes to the alternative that the user took, if there is one.
+  bool _takeAlternative(TripState state) {
+    if (_tookAlternative) return false;
+    final rule = _session!.offRouteRule;
+    for (final alternative in _alternatives) {
+      if ((alternative.forkDistance - state.distanceOnRoute).abs() < 500 &&
+          alternative.isTakenAt(state.location, rule)) {
+        _tookAlternative = true;
+        chooseAlternative(alternative);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _requestAlternatives(TripState state) async {
+    final requestRoute = this.requestRoute;
+    final interval = alternativesInterval;
+    if (requestRoute == null || interval == null || state.isEstimated) return;
+    if (_isRequestingAlternatives || _sinceAlternatives.elapsed < interval) {
+      return;
+    }
+    _sinceAlternatives.reset();
+    _isRequestingAlternatives = true;
+    final route = state.route;
+    try {
+      final routes = await requestRoute(
+        state.location,
+        state.remainingWaypoints,
+      ).timeout(rerouteTimeout);
+      // The answer is for another route if it changed.
+      if (route != this.route || _state?.status != .onRoute) return;
+      _compare(routes);
+      notifyListeners();
+    } on Object catch (error, stackTrace) {
+      if (route == this.route) _reportError(error, stackTrace);
+    } finally {
+      _isRequestingAlternatives = false;
+    }
   }
 
   Future<void> _reroute(TripState state) async {
@@ -260,9 +391,9 @@ class NavigationController extends ChangeNotifier {
         StackTrace.current,
       );
     });
-    NavigationRoute? route;
+    var routes = const <NavigationRoute>[];
     try {
-      route = await requestRoute(state.location, state.remainingWaypoints);
+      routes = await requestRoute(state.location, state.remainingWaypoints);
     } on Object catch (error, stackTrace) {
       if (request != _request) return;
       _reroutedAt = null;
@@ -270,8 +401,8 @@ class NavigationController extends ChangeNotifier {
     }
     if (request != _request) return;
     _cancelRequest();
-    if (route == null) return notifyListeners();
-    _setState(_session?.changeRoute(route));
+    if (routes.isEmpty) return notifyListeners();
+    _changeRoute(routes.first, routes.sublist(1));
   }
 
   void _reportError(Object error, StackTrace stackTrace) {

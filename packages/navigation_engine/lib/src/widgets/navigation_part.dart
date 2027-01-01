@@ -35,4 +35,10 @@ enum NavigationPart {
 
   /// The other color of the route behind the user.
   traveledRoute,
+
+  /// The traffic on the route, if the routing service sends it.
+  traffic,
+
+  /// The other routes on the map.
+  alternatives,
 }

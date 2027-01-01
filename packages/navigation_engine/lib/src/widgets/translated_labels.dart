@@ -90,6 +90,9 @@ class const GermanLabels({
   @override
   String elevationSummary({required String ascent, required String descent}) =>
       '$ascent bergauf, $descent bergab';
+
+  @override
+  String get sameTime => 'Gleiche Zeit';
 }
 
 /// The texts of the widgets in Spanish.
@@ -181,6 +184,9 @@ class const SpanishLabels({
   @override
   String elevationSummary({required String ascent, required String descent}) =>
       '$ascent de subida, $descent de bajada';
+
+  @override
+  String get sameTime => 'Mismo tiempo';
 }
 
 /// The texts of the widgets in French.
@@ -272,6 +278,9 @@ class const FrenchLabels({
   @override
   String elevationSummary({required String ascent, required String descent}) =>
       '$ascent de montée, $descent de descente';
+
+  @override
+  String get sameTime => 'Même durée';
 }
 
 /// The texts of the widgets in Italian.
@@ -363,6 +372,9 @@ class const ItalianLabels({
   @override
   String elevationSummary({required String ascent, required String descent}) =>
       '$ascent in salita, $descent in discesa';
+
+  @override
+  String get sameTime => 'Stesso tempo';
 }
 
 /// The texts of the widgets in Dutch.
@@ -454,6 +466,9 @@ class const DutchLabels({
   @override
   String elevationSummary({required String ascent, required String descent}) =>
       '$ascent omhoog, $descent omlaag';
+
+  @override
+  String get sameTime => 'Even lang';
 }
 
 /// The texts of the widgets in Polish.
@@ -545,6 +560,9 @@ class const PolishLabels({
   @override
   String elevationSummary({required String ascent, required String descent}) =>
       '$ascent pod górę, $descent w dół';
+
+  @override
+  String get sameTime => 'Ten sam czas';
 }
 
 /// The texts of the widgets in Portuguese.
@@ -636,4 +654,7 @@ class const PortugueseLabels({
   @override
   String elevationSummary({required String ascent, required String descent}) =>
       '$ascent a subir, $descent a descer';
+
+  @override
+  String get sameTime => 'Mesmo tempo';
 }

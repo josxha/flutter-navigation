@@ -39,6 +39,7 @@ class MapboxService extends OsrmService {
            'annotations': [
              'duration',
              if (profile.startsWith('driving')) 'maxspeed',
+             if (profile == 'driving-traffic') 'congestion',
            ].join(','),
            'language': language,
            'banner_instructions': 'true',
