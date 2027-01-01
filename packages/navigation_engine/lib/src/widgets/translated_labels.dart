@@ -6,6 +6,7 @@ class const GermanLabels({
   super.units,
   super.speedUnit,
   super.decimalSeparator = ',',
+  super.uses24HourFormat = true,
 }) extends NavigationLabels {
   @override
   String get arrived => 'Ziel erreicht';
@@ -109,6 +110,7 @@ class const SpanishLabels({
   super.units,
   super.speedUnit,
   super.decimalSeparator = ',',
+  super.uses24HourFormat = true,
 }) extends NavigationLabels {
   @override
   String get arrived => 'Has llegado';
@@ -212,6 +214,7 @@ class const FrenchLabels({
   super.units,
   super.speedUnit,
   super.decimalSeparator = ',',
+  super.uses24HourFormat = true,
 }) extends NavigationLabels {
   @override
   String get arrived => 'Vous êtes arrivé';
@@ -315,6 +318,7 @@ class const ItalianLabels({
   super.units,
   super.speedUnit,
   super.decimalSeparator = ',',
+  super.uses24HourFormat = true,
 }) extends NavigationLabels {
   @override
   String get arrived => 'Sei arrivato';
@@ -418,6 +422,7 @@ class const DutchLabels({
   super.units,
   super.speedUnit,
   super.decimalSeparator = ',',
+  super.uses24HourFormat = true,
 }) extends NavigationLabels {
   @override
   String get arrived => 'Je bent er';
@@ -521,6 +526,7 @@ class const PolishLabels({
   super.units,
   super.speedUnit,
   super.decimalSeparator = ',',
+  super.uses24HourFormat = true,
 }) extends NavigationLabels {
   @override
   String get arrived => 'Jesteś na miejscu';
@@ -624,6 +630,7 @@ class const PortugueseLabels({
   super.units,
   super.speedUnit,
   super.decimalSeparator = ',',
+  super.uses24HourFormat = true,
 }) extends NavigationLabels {
   @override
   String get arrived => 'Chegou ao destino';
@@ -727,6 +734,7 @@ class const BrazilianLabels({
   super.units,
   super.speedUnit,
   super.decimalSeparator,
+  super.uses24HourFormat,
 }) extends PortugueseLabels {
   @override
   String get arrived => 'Você chegou';

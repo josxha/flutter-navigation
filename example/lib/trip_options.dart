@@ -1,5 +1,4 @@
-import 'dart:ui' show Locale;
-
+import 'package:flutter/widgets.dart' show Locale, WidgetsApp;
 import 'package:maplibre/maplibre.dart' show MapStyle;
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 
@@ -7,7 +6,7 @@ import 'package:maplibre_navigation/maplibre_navigation.dart';
 typedef RouteOptions = ({
   RoutingServer service,
   TravelMode mode,
-  VoiceLanguage language,
+  AppLanguage language,
   DistanceUnits units,
 });
 
@@ -29,19 +28,17 @@ enum RoutingServer {
 
   final String label;
 
-  /// Whether the service writes instructions to speak, in [VoiceLanguage]s.
+  /// Whether the service writes instructions to speak, in [AppLanguage]s.
   final bool hasVoice;
 }
 
 /// How the user travels.
 enum TravelMode {
-  car('Car', valhalla: 'auto', osrm: 'car'),
-  bicycle('Bicycle', valhalla: 'bicycle', osrm: 'bike'),
-  walking('Walk', valhalla: 'pedestrian', osrm: 'foot');
+  car(valhalla: 'auto', osrm: 'car'),
+  bicycle(valhalla: 'bicycle', osrm: 'bike'),
+  walking(valhalla: 'pedestrian', osrm: 'foot');
 
-  const new(this.label, {required this.valhalla, required this.osrm});
-
-  final String label;
+  const new({required this.valhalla, required this.osrm});
 
   /// The names of the routing services.
   final String valhalla;
@@ -63,8 +60,8 @@ enum TravelMode {
   };
 }
 
-/// The languages of the instructions, out of those of Valhalla.
-enum VoiceLanguage {
+/// The languages of the app and its voice. Valhalla has all of them.
+enum AppLanguage {
   english('English', 'en-US'),
   german('Deutsch', 'de-DE'),
   spanish('Español', 'es-ES'),
@@ -72,18 +69,31 @@ enum VoiceLanguage {
   italian('Italiano', 'it-IT'),
   dutch('Nederlands', 'nl-NL'),
   polish('Polski', 'pl-PL'),
-  portuguese('Português', 'pt-PT');
+  portuguese('Português', 'pt-PT'),
+  brazilian('Português (Brasil)', 'pt-BR');
 
   const new(this.label, this.tag);
 
   final String label;
   final String tag;
 
-  /// The texts of the widgets, with the same units as the voice.
-  NavigationLabels labels(DistanceUnits units) {
+  /// The language of [locale], which is one of the [locales].
+  static AppLanguage of(Locale locale) =>
+      values.firstWhere((language) => language.locale == locale);
+
+  /// For [WidgetsApp.supportedLocales].
+  static List<Locale> get locales => [
+    for (final language in values) language.locale,
+  ];
+
+  Locale get locale {
     final [language, country] = tag.split('-');
-    return .forLocale(Locale(language, country), units: units);
+    return Locale(language, country);
   }
+
+  /// The texts of the navigation, with the same units as the voice.
+  NavigationLabels labels(DistanceUnits units) =>
+      .forLocale(locale, units: units);
 }
 
 /// The routes to try without choosing points.
@@ -106,7 +116,7 @@ enum ExampleRoute {
     GeoPoint(lat: 52.5074, lon: 13.4390),
   ),
   maloja(
-    'Maloja Pass',
+    'Maloja',
     GeoPoint(lat: 46.39115, lon: 9.6664),
     GeoPoint(lat: 46.40305, lon: 9.6956),
   );
@@ -128,13 +138,12 @@ enum ExampleRoute {
 
 /// Where the locations of the trip come from.
 enum LocationSource {
-  simulation('Simulated'),
-  drive('Drive yourself'),
-  gps('GPS');
+  /// Follows the route.
+  simulation,
 
-  const new(this.label);
-
-  final String label;
+  /// The user drives a car on the map.
+  drive,
+  gps,
 }
 
 /// The maps of the app, which need no key.
@@ -157,7 +166,7 @@ enum MapChoice {
     MapStyle.url('https://tiles.openfreemap.org/styles/liberty'),
   ),
   imagery(
-    'Mapterhorn imagery in 3D',
+    'Mapterhorn',
     MapStyle.json(_imagery),
     // Farther away, as the images are only sharp in and around Switzerland.
     zoom: .dynamic(max: 16),
@@ -231,14 +240,7 @@ const _imagery = '''
 ''';
 
 /// One end of the route.
-enum TripPoint {
-  start('Start'),
-  destination('Destination');
-
-  const new(this.label);
-
-  final String label;
-}
+enum TripPoint { start, destination }
 
 /// Everything that the user chooses before the navigation.
 class const TripSettings({
@@ -251,7 +253,7 @@ class const TripSettings({
   final TripPoint nextPoint = .start,
   final RoutingServer service = .valhalla,
   final TravelMode mode = .car,
-  final VoiceLanguage language = .english,
+  final AppLanguage language = .english,
 
   final LocationSource locationSource = .simulation,
 
@@ -316,7 +318,7 @@ class const TripSettings({
     TripPoint? nextPoint,
     RoutingServer? service,
     TravelMode? mode,
-    VoiceLanguage? language,
+    AppLanguage? language,
     LocationSource? locationSource,
     int? speed,
     MapChoice? map,
@@ -340,7 +342,7 @@ class const TripSettings({
     TripPoint? nextPoint,
     RoutingServer? service,
     TravelMode? mode,
-    VoiceLanguage? language,
+    AppLanguage? language,
     LocationSource? locationSource,
     int? speed,
     MapChoice? map,

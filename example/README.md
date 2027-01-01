@@ -12,7 +12,7 @@ Plans a route and navigates along it. Before the start, choose:
 - the map: VersaTiles Colorful or Dark, OpenFreeMap Liberty, or the imagery of
   Mapterhorn on 3D terrain
 - the routing service: Valhalla or OSRM
-- the language of the instructions and the voice, with Valhalla
+- the language of the app and the voice. By default, it is the one of your device.
 
 [Try it in your browser](https://josxha.github.io/flutter-navigation/demo/), or run
 `flutter run` in this folder.

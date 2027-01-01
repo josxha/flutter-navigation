@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:navigation_example/app_texts.dart';
 import 'package:navigation_example/trip_options.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 class const StartPanel({
   required final TripSettings settings,
   required final ValueChanged<TripSettings> onChanged,
+  required final ValueChanged<AppLanguage> onLanguageChanged,
 
   /// Called to set a point to the location of the device.
   required final ValueChanged<TripPoint> onUseDeviceLocation,
@@ -23,104 +25,109 @@ class const StartPanel({
   super.key,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    child: Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const .all(16),
-            children: [
-              _Section(title: 'Route', child: _buildRoute(context)),
-              if (elevations case final elevations?)
-                _Section(
-                  title: 'Elevations',
-                  child: ElevationChart(
-                    profile: elevations,
-                    style: Theme.of(context).brightness == .dark
-                        ? NavigationStyle.dark
-                        : const NavigationStyle(),
-                    labels: settings.labels,
-                  ),
-                ),
-              _Section(
-                title: 'Travel by',
-                child: _Choice(
-                  values: TravelMode.values,
-                  selected: settings.mode,
-                  label: (mode) => mode.label,
-                  onChanged: (mode) => onChanged(settings.copyWith(mode: mode)),
-                ),
-              ),
-              _Section(
-                title: 'Location',
-                child: _Choice(
-                  values: LocationSource.values,
-                  selected: settings.locationSource,
-                  label: (source) => source.label,
-                  onChanged: (source) =>
-                      onChanged(settings.copyWith(locationSource: source)),
-                ),
-              ),
-              if (settings.locationSource == .drive)
-                const _Section(
-                  title: 'Drive a car anywhere',
-                  child: Text(
-                    'Steer with the joystick, or use the arrow keys. Leave the '
-                    'route to get a new one.',
-                  ),
-                ),
-              if (settings.locationSource == .simulation)
-                _Section(
-                  title: 'Speed of the simulation',
-                  child: _Choice(
-                    values: TripSettings.speeds,
-                    selected: settings.speed,
-                    label: (speed) => '$speed×',
-                    onChanged: (speed) =>
-                        onChanged(settings.copyWith(speed: speed)),
-                  ),
-                ),
-              _Section(
-                title: 'Map',
-                child: _Menu(
-                  values: MapChoice.values,
-                  selected: settings.map!,
-                  label: (map) => map.label,
-                  onChanged: (map) => onChanged(settings.copyWith(map: map)),
-                ),
-              ),
-              _Section(title: 'Routing service', child: _buildService(context)),
-              _Section(
-                title: 'Language of the navigation',
-                child: Column(
-                  crossAxisAlignment: .stretch,
-                  spacing: 8,
-                  children: [
-                    _Menu(
-                      values: VoiceLanguage.values,
-                      selected: settings.language,
-                      label: (language) => language.label,
-                      onChanged: (language) =>
-                          onChanged(settings.copyWith(language: language)),
+  Widget build(BuildContext context) {
+    final texts = AppTexts.of(context);
+    return SafeArea(
+      top: false,
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const .all(16),
+              children: [
+                _Section(title: texts.route, child: _buildRoute(texts)),
+                if (elevations case final elevations?)
+                  _Section(
+                    title: texts.elevations,
+                    child: ElevationChart(
+                      profile: elevations,
+                      style: Theme.of(context).brightness == .dark
+                          ? NavigationStyle.dark
+                          : const NavigationStyle(),
+                      labels: settings.labels,
                     ),
-                    if (!settings.service.hasVoice)
-                      Text(
-                        '${settings.service.label} has no voice instructions.',
-                      ),
-                  ],
+                  ),
+                _Section(
+                  title: texts.travelBy,
+                  child: _Choice(
+                    values: TravelMode.values,
+                    selected: settings.mode,
+                    label: texts.mode,
+                    onChanged: (mode) =>
+                        onChanged(settings.copyWith(mode: mode)),
+                  ),
                 ),
-              ),
-            ],
+                _Section(
+                  title: texts.location,
+                  child: _Choice(
+                    values: LocationSource.values,
+                    selected: settings.locationSource,
+                    label: texts.source,
+                    onChanged: (source) =>
+                        onChanged(settings.copyWith(locationSource: source)),
+                  ),
+                ),
+                if (settings.locationSource == .drive)
+                  _Section(
+                    title: texts.driveAnywhere,
+                    child: Text(
+                      texts.driveHint,
+                    ),
+                  ),
+                if (settings.locationSource == .simulation)
+                  _Section(
+                    title: texts.simulationSpeed,
+                    child: _Choice(
+                      values: TripSettings.speeds,
+                      selected: settings.speed,
+                      label: (speed) => '$speed×',
+                      onChanged: (speed) =>
+                          onChanged(settings.copyWith(speed: speed)),
+                    ),
+                  ),
+                _Section(
+                  title: texts.map,
+                  child: _Menu(
+                    values: MapChoice.values,
+                    selected: settings.map!,
+                    label: texts.mapName,
+                    onChanged: (map) => onChanged(settings.copyWith(map: map)),
+                  ),
+                ),
+                _Section(
+                  title: texts.routingService,
+                  child: _buildService(context, texts),
+                ),
+                _Section(
+                  title: texts.language,
+                  child: Column(
+                    crossAxisAlignment: .stretch,
+                    spacing: 8,
+                    children: [
+                      _Menu(
+                        values: AppLanguage.values,
+                        selected: settings.language,
+                        label: (language) => language.label,
+                        onChanged: onLanguageChanged,
+                      ),
+                      if (!settings.service.hasVoice)
+                        Text(
+                          '${settings.service.label} ${texts.noVoice}',
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const Divider(height: 1),
-        Padding(padding: const .all(16), child: _buildStart(context)),
-      ],
-    ),
-  );
+          const Divider(height: 1),
+          Padding(padding: const .all(16), child: _buildStart(context)),
+        ],
+      ),
+    );
+  }
 
-  Widget _buildRoute(BuildContext context) => Column(
+  Widget _buildRoute(AppTexts texts) => Column(
     crossAxisAlignment: .stretch,
     children: [
       Wrap(
@@ -129,23 +136,23 @@ class const StartPanel({
         children: [
           for (final example in [...ExampleRoute.values, null])
             ChoiceChip(
-              label: Text(example?.label ?? 'My own'),
+              label: Text(example?.label ?? texts.myOwn),
               selected: example == settings.example,
               onSelected: (_) => onChanged(settings.withExample(example)),
             ),
         ],
       ),
       if (settings.example == null)
-        for (final point in TripPoint.values) _buildPoint(point)
+        for (final point in TripPoint.values) _buildPoint(texts, point)
       else
-        const Padding(
-          padding: .only(top: 8),
-          child: Text('Or tap the map to choose your own start.'),
+        Padding(
+          padding: const .only(top: 8),
+          child: Text(texts.tapMap),
         ),
     ],
   );
 
-  Widget _buildPoint(TripPoint point) {
+  Widget _buildPoint(AppTexts texts, TripPoint point) {
     final coordinate = switch (point) {
       .start => settings.start,
       .destination => settings.destination,
@@ -154,13 +161,13 @@ class const StartPanel({
     return ListTile(
       contentPadding: const .only(left: 8),
       leading: Icon(point == .start ? Icons.trip_origin : Icons.place),
-      title: Text(point.label),
+      title: Text(texts.point(point)),
       subtitle: Text(
         switch (coordinate) {
-          _ when isNext => 'Tap the map',
+          _ when isNext => texts.tapHere,
           final c? =>
             '${c.lat.toStringAsFixed(5)}, ${c.lon.toStringAsFixed(5)}',
-          null => 'Not chosen',
+          null => texts.notChosen,
         },
       ),
       selected: isNext,
@@ -168,12 +175,12 @@ class const StartPanel({
       trailing: IconButton(
         onPressed: () => onUseDeviceLocation(point),
         icon: const Icon(Icons.my_location),
-        tooltip: 'Use my location',
+        tooltip: texts.useMyLocation,
       ),
     );
   }
 
-  Widget _buildService(BuildContext context) => Column(
+  Widget _buildService(BuildContext context, AppTexts texts) => Column(
     crossAxisAlignment: .stretch,
     spacing: 8,
     children: [
@@ -184,18 +191,20 @@ class const StartPanel({
         onChanged: (service) => onChanged(settings.copyWith(service: service)),
       ),
       Text(
-        'A server with OpenStreetMap data that volunteers of FOSSGIS run for '
-        'light use. Use your own or a paid service in your app.',
+        texts.serviceNotice,
         style: Theme.of(context).textTheme.bodySmall,
       ),
-      const Wrap(
+      Wrap(
         children: [
           _Link(
-            'Terms',
+            texts.terms,
             'https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/',
           ),
-          _Link('© OpenStreetMap', 'https://www.openstreetmap.org/copyright'),
-          _Link('Fix the map', 'https://www.openstreetmap.org/fixthemap'),
+          const _Link(
+            '© OpenStreetMap',
+            'https://www.openstreetmap.org/copyright',
+          ),
+          _Link(texts.fixTheMap, 'https://www.openstreetmap.org/fixthemap'),
         ],
       ),
     ],
@@ -203,6 +212,7 @@ class const StartPanel({
 
   Widget _buildStart(BuildContext context) {
     final route = this.route;
+    final texts = AppTexts.of(context);
     final labels = settings.labels;
     return Row(
       spacing: 16,
@@ -210,13 +220,12 @@ class const StartPanel({
         Expanded(
           child: Text(
             switch (route) {
-              _ when isLoading => 'Loading the route…',
+              _ when isLoading => texts.loadingRoute,
               final route? =>
                 '${labels.duration(.new(seconds: route.duration.round()))} · '
                     '${labels.distance(route.distance)}',
-              null when settings.points == null =>
-                'Choose a start and a destination',
-              null => 'No route',
+              null when settings.points == null => texts.choosePoints,
+              null => texts.noRoute,
             },
             style: Theme.of(context).textTheme.titleMedium,
           ),
@@ -224,7 +233,7 @@ class const StartPanel({
         FilledButton.icon(
           onPressed: route == null ? null : onStart,
           icon: const Icon(Icons.navigation),
-          label: const Text('Start'),
+          label: Text(texts.start),
         ),
       ],
     );

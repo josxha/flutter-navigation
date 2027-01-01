@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:navigation_example/app_texts.dart';
 import 'package:navigation_example/drive/car.dart';
 
 /// A joystick to steer, and the pedals of the car.
@@ -7,33 +8,36 @@ class const CarControlsView({
   super.key,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: .spaceBetween,
-    crossAxisAlignment: .end,
-    textDirection: .ltr,
-    children: [
-      _Joystick(onChanged: (steering) => controls.steering = steering),
-      Row(
-        mainAxisSize: .min,
-        crossAxisAlignment: .end,
-        spacing: 12,
-        children: [
-          _Pedal(
-            label: 'Brake',
-            color: const Color(0xFFC62828),
-            size: const Size(64, 72),
-            onChanged: (isPressed) => controls.isBrakePressed = isPressed,
-          ),
-          _Pedal(
-            label: 'Gas',
-            color: const Color(0xFF2E7D32),
-            size: const Size(64, 104),
-            onChanged: (isPressed) => controls.isGasPressed = isPressed,
-          ),
-        ],
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final texts = AppTexts.of(context);
+    return Row(
+      mainAxisAlignment: .spaceBetween,
+      crossAxisAlignment: .end,
+      textDirection: .ltr,
+      children: [
+        _Joystick(onChanged: (steering) => controls.steering = steering),
+        Row(
+          mainAxisSize: .min,
+          crossAxisAlignment: .end,
+          spacing: 12,
+          children: [
+            _Pedal(
+              label: texts.brake,
+              color: const Color(0xFFC62828),
+              size: const Size(64, 72),
+              onChanged: (isPressed) => controls.isBrakePressed = isPressed,
+            ),
+            _Pedal(
+              label: texts.gas,
+              color: const Color(0xFF2E7D32),
+              size: const Size(64, 104),
+              onChanged: (isPressed) => controls.isGasPressed = isPressed,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class const _Joystick({
@@ -70,7 +74,7 @@ class _JoystickState extends State<_Joystick> {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Steering',
+    label: AppTexts.of(context).joystick,
     child: Listener(
       behavior: .opaque,
       onPointerDown: (event) {
@@ -152,6 +156,7 @@ class _PedalState extends State<_Pedal> {
           width: widget.size.width,
           height: widget.size.height,
           alignment: .center,
+          padding: const .symmetric(horizontal: 4),
           transform: isPressed
               ? Matrix4.translationValues(0, 3, 0)
               : Matrix4.identity(),
@@ -160,9 +165,13 @@ class _PedalState extends State<_Pedal> {
             borderRadius: .circular(16),
             border: Border.all(color: Colors.white, width: 2),
           ),
-          child: Text(
-            widget.label,
-            style: const TextStyle(color: Colors.white, fontWeight: .w600),
+          // The pedals are as wide in every language.
+          child: FittedBox(
+            fit: .scaleDown,
+            child: Text(
+              widget.label,
+              style: const TextStyle(color: Colors.white, fontWeight: .w600),
+            ),
           ),
         ),
       ),

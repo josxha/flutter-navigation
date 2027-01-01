@@ -334,5 +334,20 @@ void main() {
     final time = DateTime(2027, 1, 1, 0, 5);
     expect(metric.time(time, use24HourFormat: true), '0:05');
     expect(metric.time(time, use24HourFormat: false), '12:05 AM');
+    expect(
+      [
+        for (final locale in const [
+          Locale('de'),
+          Locale('en', 'US'),
+          Locale('en', 'GB'),
+          Locale('es', 'MX'),
+          Locale('es', 'US'),
+          Locale('pt'),
+          Locale('ja'),
+        ])
+          NavigationLabels.forLocale(locale).uses24HourFormat,
+      ],
+      [true, false, true, true, false, true, false],
+    );
   });
 }

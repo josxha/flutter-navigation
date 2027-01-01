@@ -23,6 +23,10 @@ class const NavigationLabels({
 
   /// What separates the decimals of a number.
   final String decimalSeparator = '.',
+
+  /// Whether times are usually written as `14:05` instead of `2:05 PM`. The
+  /// widgets also do that if the user set it on the device.
+  final bool uses24HourFormat = false,
 }) {
   /// The texts in the language of [locale], with its format of numbers and the
   /// units that are usual in its country. In English if there is no
@@ -64,6 +68,12 @@ class const NavigationLabels({
         ('de' || 'es' || 'fr' || 'it' || 'nl' || 'pl' || 'pt', _) => ',',
         _ => '.',
       },
+      uses24HourFormat: switch (languageCode) {
+        'en' => _englishCountriesWith24Hours.contains(countryCode),
+        'es' => !_spanishCountriesWith12Hours.contains(countryCode),
+        'de' || 'fr' || 'it' || 'nl' || 'pl' || 'pt' => true,
+        _ => false,
+      },
     );
   }
 
@@ -93,6 +103,20 @@ class const NavigationLabels({
     ...{'AT', 'BE', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GE', 'HU'},
     ...{'ID', 'IT', 'LT', 'LV', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI'},
     ...{'SK', 'UA', 'ZA'},
+  };
+
+  /// The countries where English has times with 24 hours, out of those with
+  /// many speakers.
+  static const _englishCountriesWith24Hours = {'GB', 'IE', 'ZA'};
+
+  /// The countries where Spanish has times with 12 hours.
+  static const _spanishCountriesWith12Hours = {
+    'CO',
+    'DO',
+    'PA',
+    'PR',
+    'US',
+    'VE',
   };
 
   /// Shown in place of the instruction after the arrival.

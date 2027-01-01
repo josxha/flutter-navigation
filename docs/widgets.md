@@ -109,8 +109,9 @@ NavigationOverlay(
 ```
 
 `forLocale` has German, English, Spanish, French, Italian, Dutch, Polish, and the
-Portuguese of Portugal and Brazil. It also uses the format of numbers and the units of the country, such as
-`1,2 km` in Germany and `0.7 mi` in the United States.
+Portuguese of Portugal and Brazil. It also uses the units of the country, and its format
+of numbers and times, such as `1,2 km` and `14:05` in Germany, and `0.7 mi` and
+`2:05 PM` in the United States.
 
 Extend `NavigationLabels` for another language, or a translation such as
 `GermanLabels` to change single texts:

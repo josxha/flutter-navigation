@@ -73,6 +73,9 @@
   allow 10 requests per minute on average over all users. So the app keeps routes in
   memory, and the first route is an asset. The app shows no email
   address of the operator.
+- **The app and the voice have one language**, the one of the device until the user
+  chooses another. `MaterialApp.locale` is the only place that has it. A missing
+  translation is a compile error, as each language is an `AppTexts` with all texts.
 - **The first example is in an English speaking country**, as the app starts in English.
   Each example uses the units of its country, also for the voice.
 - **The car to drive is made of `fill-extrusion` blocks.** The map draws them with the

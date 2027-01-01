@@ -60,7 +60,10 @@ class const TripProgressBar({
     final left = Duration(seconds: state.durationRemaining.round());
     final arrival = labels.time(
       .now().add(left),
-      use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+      // Browsers and computers don't tell what the user set.
+      use24HourFormat:
+          labels.uses24HourFormat ||
+          MediaQuery.alwaysUse24HourFormatOf(context),
     );
     return Column(
       mainAxisSize: .min,
