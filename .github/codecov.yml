@@ -1,0 +1,15 @@
+comment:
+  # No comment if the coverage stays the same.
+  require_changes: true
+
+ignore:
+  - example/**
+
+github_checks:
+  annotations: false
+
+# The coverage is information, and never fails a pull request.
+coverage:
+  status:
+    project: off
+    patch: off
