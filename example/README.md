@@ -1,6 +1,6 @@
 # Example app
 
-[![GitHub stars](https://img.shields.io/github/stars/josxha/flutter-navigation?logo=github)](https://github.com/josxha/flutter-navigation)
+[![GitHub stars](https://img.shields.io/github/stars/josxha/flutter-navigation?style=flat)](https://github.com/josxha/flutter-navigation)
 
 Plans a route and navigates along it. Before the start, choose:
 
