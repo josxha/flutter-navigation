@@ -56,6 +56,10 @@ class const NavigationLayer({
   /// The texts on the map.
   final NavigationLabels labels = const NavigationLabels(),
 
+  /// Called with the alternative that the user taps, for example to ask before
+  /// the change. By default, it is [NavigationController.chooseAlternative].
+  final ValueChanged<RouteAlternative>? onAlternativeTap,
+
   /// The parts to leave out. Only those on the map count here.
   final Set<NavigationPart> hidden = const {},
 }) extends StatefulWidget {
@@ -194,12 +198,11 @@ class _NavigationLayerState extends State<NavigationLayer>
       _turnArrowStep = null;
       _line = route == null ? const [] : [_feature(route.geometry)];
       _traffic = {
-        for (final congestion in Congestion.values)
-          congestion: [
-            if (route != null)
-              for (final line in createTrafficLines(route, congestion))
-                _feature(line),
-          ],
+        if (route != null)
+          for (final MapEntry(:key, :value) in createTrafficLines(
+            route,
+          ).entries)
+            key: [for (final line in value) _feature(line)],
       };
       _destination = [
         if (route?.geometry.last case final end?)
@@ -393,6 +396,11 @@ class _NavigationLayerState extends State<NavigationLayer>
     widget.onCameraChanged?.call(.free);
   }
 
+  void _onAlternativeTap(RouteAlternative alternative) =>
+      (widget.onAlternativeTap ?? widget.controller.chooseAlternative)(
+        alternative,
+      );
+
   Future<void> _loadArrow() async {
     final color = _arrowColor = widget.style.routeColor;
     final arrow = await drawArrow(color);
@@ -420,7 +428,7 @@ class _NavigationLayerState extends State<NavigationLayer>
             final alternative = _alternatives.elementAtOrNull(event.index);
             if (alternative == null) return;
             event.stopPropagation();
-            widget.controller.chooseAlternative(alternative);
+            _onAlternativeTap(alternative);
           },
         ),
         _RouteLineLayer(
@@ -473,7 +481,7 @@ class _NavigationLayerState extends State<NavigationLayer>
           if (showsAlternatives && _alternatives.isNotEmpty)
             AlternativeLabels(
               alternatives: _alternatives,
-              onTap: widget.controller.chooseAlternative,
+              onTap: _onAlternativeTap,
               style: style,
               labels: widget.labels,
             ),

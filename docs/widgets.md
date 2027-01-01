@@ -27,7 +27,7 @@ NavigationController(requestRoute: routing.reroute)
 ```
 
 `routing` is a [routing service](routing.md). You can also pass a function of your
-own, for example to let the user choose a route.
+own.
 
 It waits at least 10 seconds and 50 meters between two requests, and gives up a
 request after 30 seconds. Change that with `rerouteInterval`, `rerouteDistance` and
@@ -56,7 +56,8 @@ controller.start(
 
 `controller.alternatives` are those that the user can still take, with their
 `timeDifference`. `chooseAlternative` changes to one of them. If the user just drives
-along one, the controller follows it without a request.
+along one, the controller follows it without a request. `followsAlternatives: false`
+turns that off.
 
 With `alternativesInterval`, the controller also asks for new ones during the trip.
 
@@ -107,8 +108,8 @@ NavigationOverlay(
 )
 ```
 
-`forLocale` has German, English, Spanish, French, Italian, Dutch, Polish and
-Portuguese. It also uses the format of numbers and the units of the country, such as
+`forLocale` has German, English, Spanish, French, Italian, Dutch, Polish, and the
+Portuguese of Portugal and Brazil. It also uses the format of numbers and the units of the country, such as
 `1,2 km` in Germany and `0.7 mi` in the United States.
 
 Extend `NavigationLabels` for another language, or a translation such as
@@ -131,8 +132,8 @@ class MyLabels extends GermanLabels {
 | `.nautical`      | Meters, nautical miles | kn     |
 
 `speedUnit` sets another unit for speeds, such as `.metersPerSecond`. Pass the same
-`units` to the [routing service](routing.md) for the voice. Services only know metric
-and imperial units, so they use the closest ones.
+`units` to the [routing service](routing.md) for the voice. Most services only know
+metric and imperial units, so they use the closest ones.
 
 ### Speed
 

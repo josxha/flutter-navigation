@@ -102,6 +102,8 @@ class _NavigationPageState extends State<NavigationPage> {
         pitch: map.pitch,
         labels: widget.options.language.labels,
         style: map.isDark ? NavigationStyle.dark : const NavigationStyle(),
+        // The limits are for cars.
+        hidden: widget.options.mode == .car ? const {} : const {.speedLimit},
         onEnd: () => Navigator.of(context).pop(),
       ),
     );

@@ -15,6 +15,9 @@
 - **The user can take an alternative by driving along it.** The controller compares the
   location with the alternatives before it requests a new route. It doesn't change back
   from one that doesn't fit, but requests a route then.
+- **The time of an alternative is compared with the current route of the same answer**, if
+  it has that one, as the traffic can be different by now. The trip itself keeps its
+  route and its times.
 - **An alternative starts where it is more than 15 m away from the route.** Two answers
   of a service can have slightly different lines for the same road.
 - **The location type is called `DeviceLocation`.** `maplibre` exports a
@@ -56,8 +59,9 @@
   lies on the road at each pitch, and needs no image.
 - **The camera shows 12 seconds of the road ahead, or up to the next maneuver if that
   is closer.** A phone shows about 150 m at the zoom 17. By default, the speed is the
-  one of the road, as the zoom would change at each traffic light with the one of the
-  user.
+  expected one of the road, as the zoom would change at each traffic light with the one
+  of the user. The speed limit only lowers it. It is for cars, and Valhalla also sends it
+  to pedestrians.
 - **The arrow of the user is half transparent while the position is estimated.**
 
 ## Example app

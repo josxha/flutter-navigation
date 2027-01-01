@@ -10,6 +10,9 @@ import 'package:navigation_engine/src/play_locations.dart';
 /// controller.start(session, recording.record(locations));
 /// ```
 ///
+/// It has no routes. If the user got a new one during the trip, the controller
+/// requests one again, and the answer can be different.
+///
 /// It has every place that the user was at, so ask before you send it.
 final class TripRecording {
   /// Creates an empty recording.

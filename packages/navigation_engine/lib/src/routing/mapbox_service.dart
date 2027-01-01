@@ -44,7 +44,11 @@ class MapboxService extends OsrmService {
            'language': language,
            'banner_instructions': 'true',
            'voice_instructions': 'true',
-           'voice_units': units.isImperial ? 'imperial' : 'metric',
+           'voice_units': switch (units) {
+             .imperial => 'imperial',
+             .imperialYards => 'british_imperial',
+             .metric || .nautical => 'metric',
+           },
            ...parameters,
          },
        );

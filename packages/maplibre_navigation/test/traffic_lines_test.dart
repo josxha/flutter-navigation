@@ -15,10 +15,8 @@ void main() {
           SegmentAnnotation({'congestion': value}),
       ],
     );
-    expect(createTrafficLines(route, .heavy), [
-      geometry.sublist(0, 2),
-      geometry.sublist(3),
-    ]);
-    expect(createTrafficLines(route, .severe), isEmpty);
+    expect(createTrafficLines(route), {
+      Congestion.heavy: [geometry.sublist(0, 2), geometry.sublist(3)],
+    });
   });
 }

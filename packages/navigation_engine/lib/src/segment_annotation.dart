@@ -22,8 +22,10 @@ final class const SegmentAnnotation(
   };
 
   /// How much traffic there is, or null if it is unknown.
-  Congestion? get congestion =>
-      Congestion.values.asNameMap()[json['congestion']];
+  Congestion? get congestion => _congestions[json['congestion']];
+
+  static final Map<String, Congestion> _congestions = Congestion.values
+      .asNameMap();
 
   /// The expected speed in meters per second.
   double? get speed => (json['speed'] as num?)?.toDouble();

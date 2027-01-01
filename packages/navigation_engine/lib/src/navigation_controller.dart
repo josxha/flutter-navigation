@@ -36,12 +36,13 @@ class NavigationController extends ChangeNotifier {
     this.rerouteDistance = 50,
     this.rerouteTimeout = const Duration(seconds: 30),
     this.alternativesInterval,
+    this.followsAlternatives = true,
   });
 
   /// Requests a new route while the user is off the current one, such as
-  /// [RoutingService.reroute]. Without it, the controller keeps the route. To
-  /// offer a choice of routes, let the user choose one in here, or return
-  /// [alternatives] after the best one.
+  /// [RoutingService.reroute]. Without it, the controller keeps the route.
+  ///
+  /// With [alternativesInterval], it is also called on the route.
   final RouteRequest? requestRoute;
 
   /// Called once for each instruction to speak, unless [isMuted].
@@ -67,6 +68,11 @@ class NavigationController extends ChangeNotifier {
   /// example because the traffic changes. Null to not ask. The current route
   /// stays until the user takes another one.
   final Duration? alternativesInterval;
+
+  /// Whether to change to one of the [alternatives] when the user drives along
+  /// it. Otherwise, the user is off the route there, and the controller
+  /// requests a new one.
+  final bool followsAlternatives;
 
   /// How long to wait for a location before the controller estimates.
   static const _patience = Duration(seconds: 3);
@@ -104,9 +110,16 @@ class NavigationController extends ChangeNotifier {
   /// All alternatives, also those that the user just passed.
   List<RouteAlternative> _alternatives = const [];
 
+  /// The current route from the last answer with [_alternatives], which can
+  /// have another time than [route].
+  NavigationRoute? _latestRoute;
+
   /// The time since the last request for alternatives, or the start.
   final Stopwatch _sinceAlternatives = clock.stopwatch();
   bool _isRequestingAlternatives = false;
+
+  /// Counts the requests for alternatives that are no longer needed.
+  int _alternativesRequest = 0;
 
   /// Whether the last change was to an alternative that the user took. If the
   /// user is off that one too, a new route is better than changing back.
@@ -125,7 +138,8 @@ class NavigationController extends ChangeNotifier {
 
   /// The other routes that the user can still take. See [chooseAlternative].
   ///
-  /// The controller also changes to one of them if the user just takes it.
+  /// The controller also changes to one of them if the user just takes it, see
+  /// [followsAlternatives].
   List<RouteAlternative> get alternatives {
     final state = _state;
     if (state?.status == .offRoute || state?.status == .arrived) {
@@ -200,13 +214,14 @@ class NavigationController extends ChangeNotifier {
   void chooseAlternative(RouteAlternative alternative) => replaceRoute(
     alternative.route,
     alternatives: [
-      ?route,
+      ?_latestRoute ?? route,
       for (final other in _alternatives)
         if (other.route != alternative.route) other.route,
     ],
   );
 
   void _changeRoute(NavigationRoute route, List<NavigationRoute> alternatives) {
+    _cancelAlternatives();
     final state = _session?.changeRoute(route);
     // Compare from the place of the user on the new route.
     _state = state;
@@ -216,15 +231,14 @@ class NavigationController extends ChangeNotifier {
 
   void _compare(List<NavigationRoute> routes) {
     final current = route;
-    _alternatives = [
-      if (current != null)
-        for (final other in routes)
-          ?RouteAlternative.compare(
-            current,
-            other,
-            distance: _state?.distanceOnRoute ?? 0,
-          ),
-    ];
+    if (current == null) return;
+    final (:alternatives, :latest) = RouteAlternative.compareAll(
+      current,
+      routes,
+      distance: _state?.distanceOnRoute ?? 0,
+    );
+    _alternatives = alternatives;
+    _latestRoute = latest;
   }
 
   /// Ends the trip and forgets its [state] and [route].
@@ -235,6 +249,8 @@ class NavigationController extends ChangeNotifier {
     _reroutedAt = null;
     _spoken.clear();
     _alternatives = const [];
+    _latestRoute = null;
+    _cancelAlternatives();
     _tookAlternative = false;
     _sinceAlternatives.stop();
     if (_session == null) return;
@@ -247,6 +263,7 @@ class NavigationController extends ChangeNotifier {
   void dispose() {
     _stopListening();
     _cancelRequest();
+    _cancelAlternatives();
     super.dispose();
   }
 
@@ -255,6 +272,11 @@ class NavigationController extends ChangeNotifier {
     _isRerouting = false;
     _rerouteTimer?.cancel();
     _rerouteTimer = null;
+  }
+
+  void _cancelAlternatives() {
+    _alternativesRequest++;
+    _isRequestingAlternatives = false;
   }
 
   void _stopTimer() {
@@ -328,7 +350,7 @@ class NavigationController extends ChangeNotifier {
 
   /// Changes to the alternative that the user took, if there is one.
   bool _takeAlternative(TripState state) {
-    if (_tookAlternative) return false;
+    if (!followsAlternatives || _tookAlternative) return false;
     final rule = _session!.offRouteRule;
     for (final alternative in _alternatives) {
       if ((alternative.forkDistance - state.distanceOnRoute).abs() < 500 &&
@@ -350,20 +372,19 @@ class NavigationController extends ChangeNotifier {
     }
     _sinceAlternatives.reset();
     _isRequestingAlternatives = true;
-    final route = state.route;
+    final request = _alternativesRequest;
     try {
       final routes = await requestRoute(
         state.location,
         state.remainingWaypoints,
       ).timeout(rerouteTimeout);
-      // The answer is for another route if it changed.
-      if (route != this.route || _state?.status != .onRoute) return;
+      if (request != _alternativesRequest || _state?.status != .onRoute) return;
       _compare(routes);
       notifyListeners();
     } on Object catch (error, stackTrace) {
-      if (route == this.route) _reportError(error, stackTrace);
+      if (request == _alternativesRequest) _reportError(error, stackTrace);
     } finally {
-      _isRequestingAlternatives = false;
+      if (request == _alternativesRequest) _isRequestingAlternatives = false;
     }
   }
 

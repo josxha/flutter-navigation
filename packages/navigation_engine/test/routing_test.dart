@@ -163,10 +163,14 @@ void main() {
   test(
     'MapboxService asks for the instructions and the speed limits',
     () async {
-      Future<Map<String, String>> send(String profile) async {
+      Future<Map<String, String>> send(
+        String profile, {
+        DistanceUnits units = .metric,
+      }) async {
         final routing = MapboxService(
           accessToken: 'token',
           profile: profile,
+          units: units,
           parameters: const {'exclude': 'toll'},
           client: client,
         );
@@ -201,6 +205,10 @@ void main() {
       expect(
         await send('driving-traffic'),
         containsPair('annotations', 'duration,maxspeed,congestion'),
+      );
+      expect(
+        await send('driving', units: .imperialYards),
+        containsPair('voice_units', 'british_imperial'),
       );
       // Mapbox has no speed limits and alternatives there.
       final walking = await send('walking');

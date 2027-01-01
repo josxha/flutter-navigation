@@ -19,8 +19,23 @@ void main() {
       expect(profile.elevationAt(250), 105);
       expect(profile.elevationAt(-1), 100);
       expect(profile.elevationAt(900), 99);
-      expect(profile.changeFrom(450), (ascent: 5.5, descent: 21));
+      // The rest of the climb is too small.
+      expect(profile.changeFrom(450), (ascent: 0, descent: 21));
       expect(profile.changeFrom(800), (ascent: 0, descent: 0));
+    });
+
+    test('leaves out a small climb at the start', () {
+      final profile = ElevationProfile(
+        distance: 500,
+        elevations: const [100, 105, 90, 99, 40, 40],
+      );
+      expect(profile.changeFrom(0), (ascent: 0, descent: 65));
+      expect(profile.changeFrom(150), (ascent: 0, descent: 59));
+      final down = ElevationProfile(
+        distance: 200,
+        elevations: const [100, 95, 110],
+      );
+      expect(down.changeFrom(0), (ascent: 15, descent: 0));
     });
 
     test('needs two elevations', () {

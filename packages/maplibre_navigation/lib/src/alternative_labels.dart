@@ -29,15 +29,19 @@ class const AlternativeLabels({
     ],
   );
 
-  /// Close to the fork, to see it while the camera follows the user.
+  /// Close to the fork, to see it while the camera follows the user, but not on
+  /// a road that another alternative has too.
   static GeoPoint _placeOf(RouteAlternative alternative) {
-    final RouteAlternative(:route, :ownForkDistance) = alternative;
-    final left = route.distance - ownForkDistance;
-    return route.positionAt(ownForkDistance + min(left / 3, 300));
+    final RouteAlternative(:route, :separateDistance) = alternative;
+    final left = route.distance - separateDistance;
+    return route.positionAt(separateDistance + min(left / 3, 300));
   }
 
   Widget _buildLabel(RouteAlternative alternative) => Semantics(
     button: true,
+    label: labels.alternative(alternative.timeDifference),
+    excludeSemantics: true,
+    onTap: () => onTap(alternative),
     child: GestureDetector(
       behavior: .opaque,
       onTap: () => onTap(alternative),

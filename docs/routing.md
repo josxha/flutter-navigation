@@ -94,7 +94,17 @@ ElevationChart(
 )
 ```
 
-Stadia Maps has the same at `https://api.stadiamaps.com/elevation/v1`.
+A profile belongs to its route. Request a new one when `controller.route` changes, such
+as after a wrong turn.
+
+Stadia Maps has the same service, and needs a header:
+
+```dart
+ValhallaElevationService(
+  url: Uri.parse('https://api.stadiamaps.com/elevation/v1?api_key=YOUR_KEY'),
+  headers: const {'Content-Type': 'application/json'},
+)
+```
 
 ## During a trip
 

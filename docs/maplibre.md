@@ -19,7 +19,7 @@ next maneuver while it comes closer:
 
 | `zoom`                                | The camera                                       |
 |---------------------------------------|--------------------------------------------------|
-| `.dynamic()`                          | Uses the speed limit, or the expected speed      |
+| `.dynamic()`                          | Uses the expected speed, up to the speed limit   |
 | `.dynamic(speed: .user)`              | Uses the speed of the user                       |
 | `.dynamic(speed: null)`               | Uses only the next maneuver                      |
 | `.dynamic(showsManeuver: false)`      | Uses only the speed                              |
@@ -31,7 +31,8 @@ that it shows.
 ### Alternatives and traffic
 
 The map shows the [alternatives](widgets.md#alternatives) with the difference of their
-time. A tap on one changes to it.
+time. A tap on one changes to it. `onAlternativeTap` replaces that, for example to ask
+the user first.
 
 With [Mapbox](routing.md), the route also shows the traffic in other colors.
 

@@ -59,12 +59,12 @@ final class ElevationProfile {
     for (var i = _indexAt(distance).floor() + 1; i < elevations.length; i++) {
       final next = elevations[i];
       if (!isDown && high - next >= smallest) {
-        // The end of a climb.
-        ascent += high - last;
+        // The highest place, which is the end of a climb if there was one.
+        if (isUp) ascent += high - last;
         (last, low, isUp, isDown) = (high, next, false, true);
       } else if (!isUp && next - low >= smallest) {
-        // The end of a descent.
-        descent += last - low;
+        // The lowest place, which is the end of a descent if there was one.
+        if (isDown) descent += last - low;
         (last, high, isUp, isDown) = (low, next, true, false);
       }
       low = min(low, next);

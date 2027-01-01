@@ -34,7 +34,8 @@ class const NavigationLabels({
     DistanceUnits? units,
     SpeedUnit? speedUnit,
   }) {
-    final Locale(:languageCode, :countryCode) = locale;
+    final languageCode = locale.languageCode;
+    final countryCode = locale.countryCode ?? '';
     final create = switch (languageCode) {
       'de' => GermanLabels.new,
       'es' => SpanishLabels.new,
@@ -42,6 +43,8 @@ class const NavigationLabels({
       'it' => ItalianLabels.new,
       'nl' => DutchLabels.new,
       'pl' => PolishLabels.new,
+      // As in other apps, Portuguese without a country is the one of Brazil.
+      'pt' when const {'', 'BR'}.contains(countryCode) => BrazilianLabels.new,
       'pt' => PortugueseLabels.new,
       _ => NavigationLabels.new,
     };
@@ -56,8 +59,8 @@ class const NavigationLabels({
       speedUnit: speedUnit,
       decimalSeparator: switch ((languageCode, countryCode)) {
         ('de' || 'it', 'CH' || 'LI') => '.',
-        ('es', final country?) when _countriesWithPoint.contains(country) =>
-          '.',
+        ('es', final country) when _countriesWithPoint.contains(country) => '.',
+        ('en', final country) when _countriesWithComma.contains(country) => ',',
         ('de' || 'es' || 'fr' || 'it' || 'nl' || 'pl' || 'pt', _) => ',',
         _ => '.',
       },
@@ -67,8 +70,30 @@ class const NavigationLabels({
   /// The languages that [NavigationLabels.forLocale] has.
   static const languageCodes = ['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt'];
 
-  /// The countries that write Spanish with a decimal point.
-  static const _countriesWithPoint = 'CU DO GT HN MX NI PA PE PR SV US';
+  /// The countries that write Spanish with a decimal point. `419` is Latin
+  /// America.
+  static const _countriesWithPoint = {
+    '419',
+    'CU',
+    'DO',
+    'GT',
+    'HN',
+    'MX',
+    'NI',
+    'PA',
+    'PE',
+    'PR',
+    'SV',
+    'US',
+  };
+
+  /// The countries where English has a decimal comma, as in the CLDR. Most are
+  /// in Europe.
+  static const _countriesWithComma = {
+    ...{'AT', 'BE', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GE', 'HU'},
+    ...{'ID', 'IT', 'LT', 'LV', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI'},
+    ...{'SK', 'UA', 'ZA'},
+  };
 
   /// Shown in place of the instruction after the arrival.
   String get arrived => 'You have arrived';
@@ -218,10 +243,33 @@ class const NavigationLabels({
 
   /// How much longer another route takes. Negative if it is faster.
   String timeDifference(Duration difference) {
-    final minutes = (difference.inSeconds / 60).round();
+    final minutes = _roundToMinutes(difference);
     if (minutes == 0) return sameTime;
     return '${minutes > 0 ? '+' : '−'}${minutes.abs()} min';
   }
+
+  /// What screen readers say for another route that takes [difference] longer.
+  String alternative(Duration difference) {
+    final minutes = _roundToMinutes(difference);
+    final time = duration(Duration(minutes: minutes.abs()));
+    return '$anotherRoute, ${switch (minutes) {
+      0 => sameTime,
+      > 0 => longer(time),
+      _ => shorter(time),
+    }}';
+  }
+
+  static int _roundToMinutes(Duration duration) =>
+      (duration.inSeconds / 60).round();
+
+  /// The start of the text for [alternative].
+  String get anotherRoute => 'Another route';
+
+  /// The end of the text for an [alternative] that takes [time] longer.
+  String longer(String time) => '$time longer';
+
+  /// The end of the text for an [alternative] that takes [time] less.
+  String shorter(String time) => '$time shorter';
 
   /// Shown for another route that takes about the same time.
   String get sameTime => 'Same time';

@@ -243,6 +243,9 @@ void main() {
       labels.speedLimit,
       labels.yourSpeed,
       labels.sameTime,
+      labels.anotherRoute,
+      labels.longer('1 min'),
+      labels.shorter('1 min'),
       labels.elevationSummary(ascent: '1 m', descent: '2 m'),
     ];
     final english = textsOf(const NavigationLabels());
@@ -269,6 +272,15 @@ void main() {
     expect(distance('de', 'AT'), '2,0 km');
     expect(distance('de', 'CH'), '2.0 km');
     expect(distance('sv', 'SE'), '2.0 km');
+    expect(distance('es', '419'), '2.0 km');
+    expect(distance('es', 'CO'), '2,0 km');
+    expect(distance('es', ''), '2,0 km');
+    expect(distance('en', 'ZA'), '2,0 km');
+    expect(distance('en', 'IE'), '2.0 km');
+    String roundabout([String? country]) =>
+        NavigationLabels.forLocale(Locale('pt', country)).roundabout;
+    expect([roundabout(), roundabout('BR')], ['Rotatória', 'Rotatória']);
+    expect(roundabout('PT'), 'Rotunda');
     final labels = NavigationLabels.forLocale(
       const Locale('en', 'GB'),
       speedUnit: .kilometersPerHour,
@@ -301,6 +313,14 @@ void main() {
     expect(
       [20, 90, -130].map((s) => metric.timeDifference(Duration(seconds: s))),
       ['Same time', '+2 min', '−2 min'],
+    );
+    expect(
+      [20, 90, -130].map((s) => metric.alternative(Duration(seconds: s))),
+      [
+        'Another route, Same time',
+        'Another route, 2 min longer',
+        'Another route, 2 min shorter',
+      ],
     );
     const yards = NavigationLabels(units: .imperialYards);
     expect(<double>[91.44, 1609.344].map(yards.distance), ['100 yd', '1.0 mi']);

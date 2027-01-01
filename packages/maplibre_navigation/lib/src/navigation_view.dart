@@ -40,6 +40,10 @@ class const NavigationView({
   /// Where the user is in the visible area of the map while following.
   final Alignment alignment = const Alignment(0, 0.6),
 
+  /// Called with the alternative that the user taps, see
+  /// [NavigationLayer.onAlternativeTap].
+  final ValueChanged<RouteAlternative>? onAlternativeTap,
+
   /// The parts to leave out, for example to replace them with your own in
   /// [mapChildren].
   final Set<NavigationPart> hidden = const {},
@@ -69,7 +73,11 @@ class _NavigationViewState extends State<NavigationView> {
       final zoom = widget.zoom.zoomFor(widget.controller.state);
       return setState(
         () => _zoomed =
-            (zoom + _zoomed + levels).clamp(_minZoom, _maxZoom) - zoom,
+            ((zoom + _zoomed).clamp(_minZoom, _maxZoom) + levels).clamp(
+              _minZoom,
+              _maxZoom,
+            ) -
+            zoom,
       );
     }
     final map = _map;
@@ -112,7 +120,12 @@ class _NavigationViewState extends State<NavigationView> {
                 onCameraChanged: _setCamera,
                 style: widget.style,
                 labels: widget.labels,
-                zoom: widget.zoom.closerBy(_zoomed),
+                zoom: widget.zoom.closerBy(
+                  _zoomed,
+                  min: _minZoom,
+                  max: _maxZoom,
+                ),
+                onAlternativeTap: widget.onAlternativeTap,
                 pitch: widget.pitch,
                 alignment: widget.alignment,
                 hidden: widget.hidden,

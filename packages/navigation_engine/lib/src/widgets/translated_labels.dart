@@ -93,6 +93,15 @@ class const GermanLabels({
 
   @override
   String get sameTime => 'Gleiche Zeit';
+
+  @override
+  String get anotherRoute => 'Andere Route';
+
+  @override
+  String longer(String time) => '$time länger';
+
+  @override
+  String shorter(String time) => '$time kürzer';
 }
 
 /// The texts of the widgets in Spanish.
@@ -187,6 +196,15 @@ class const SpanishLabels({
 
   @override
   String get sameTime => 'Mismo tiempo';
+
+  @override
+  String get anotherRoute => 'Otra ruta';
+
+  @override
+  String longer(String time) => '$time más';
+
+  @override
+  String shorter(String time) => '$time menos';
 }
 
 /// The texts of the widgets in French.
@@ -281,6 +299,15 @@ class const FrenchLabels({
 
   @override
   String get sameTime => 'Même durée';
+
+  @override
+  String get anotherRoute => 'Autre itinéraire';
+
+  @override
+  String longer(String time) => '$time de plus';
+
+  @override
+  String shorter(String time) => '$time de moins';
 }
 
 /// The texts of the widgets in Italian.
@@ -375,6 +402,15 @@ class const ItalianLabels({
 
   @override
   String get sameTime => 'Stesso tempo';
+
+  @override
+  String get anotherRoute => 'Altro percorso';
+
+  @override
+  String longer(String time) => '$time in più';
+
+  @override
+  String shorter(String time) => '$time in meno';
 }
 
 /// The texts of the widgets in Dutch.
@@ -469,6 +505,15 @@ class const DutchLabels({
 
   @override
   String get sameTime => 'Even lang';
+
+  @override
+  String get anotherRoute => 'Andere route';
+
+  @override
+  String longer(String time) => '$time langer';
+
+  @override
+  String shorter(String time) => '$time korter';
 }
 
 /// The texts of the widgets in Polish.
@@ -563,9 +608,18 @@ class const PolishLabels({
 
   @override
   String get sameTime => 'Ten sam czas';
+
+  @override
+  String get anotherRoute => 'Inna trasa';
+
+  @override
+  String longer(String time) => '$time dłużej';
+
+  @override
+  String shorter(String time) => '$time krócej';
 }
 
-/// The texts of the widgets in Portuguese.
+/// The texts of the widgets in Portuguese, as in Portugal.
 class const PortugueseLabels({
   super.units,
   super.speedUnit,
@@ -657,4 +711,59 @@ class const PortugueseLabels({
 
   @override
   String get sameTime => 'Mesmo tempo';
+
+  @override
+  String get anotherRoute => 'Outra rota';
+
+  @override
+  String longer(String time) => '$time a mais';
+
+  @override
+  String shorter(String time) => '$time a menos';
+}
+
+/// The texts of the widgets in Portuguese, as in Brazil.
+class const BrazilianLabels({
+  super.units,
+  super.speedUnit,
+  super.decimalSeparator,
+}) extends PortugueseLabels {
+  @override
+  String get arrived => 'Você chegou';
+
+  @override
+  String get destination => 'Seu destino';
+
+  @override
+  String get roundabout => 'Rotatória';
+
+  @override
+  String turn(ManeuverModifier modifier) => switch (modifier) {
+    .uTurn => 'Faça o retorno',
+    .slightRight => 'Vire levemente à direita',
+    .slightLeft => 'Vire levemente à esquerda',
+    _ => super.turn(modifier),
+  };
+
+  @override
+  String get rerouting => 'Procurando uma nova rota';
+
+  @override
+  String get offRoute => 'Volte para a rota';
+
+  @override
+  String get waitingForLocation => 'Aguardando sua localização';
+
+  @override
+  String get end => 'Encerrar a navegação';
+
+  @override
+  String get recenter => 'Seguir minha localização';
+
+  @override
+  String get yourSpeed => 'Sua velocidade';
+
+  @override
+  String elevationSummary({required String ascent, required String descent}) =>
+      '$ascent de subida, $descent de descida';
 }

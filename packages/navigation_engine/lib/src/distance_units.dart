@@ -38,6 +38,6 @@ enum DistanceUnits {
   final SpeedUnit speed;
 
   /// Whether to ask a routing service for the imperial units instead of the
-  /// metric ones, as most only know these two.
+  /// metric ones, as most know no others.
   bool get isImperial => this == imperial || this == imperialYards;
 }
