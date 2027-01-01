@@ -10,7 +10,12 @@ import 'package:navigation_example/voice.dart';
 class const NavigationPage({
   required final NavigationRoute route,
   required final List<NavigationRoute> alternatives,
-  required final Stream<DeviceLocation> locations,
+
+  /// The locations of the GPS, or null to simulate the drive.
+  required final Stream<DeviceLocation>? locations,
+
+  /// How much faster than in reality the simulation is.
+  required final double speedFactor,
   required final RouteOptions options,
   required final MapChoice map,
   super.key,
@@ -32,25 +37,48 @@ class _NavigationPageState extends State<NavigationPage> {
 
   bool _wasMuted = false;
 
+  /// The drive along [_simulatedRoute].
+  final _simulatedLocations = StreamController<DeviceLocation>();
+  StreamSubscription<DeviceLocation>? _simulation;
+  NavigationRoute? _simulatedRoute;
+
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onTrip);
     _controller.start(
       widget.options.mode.createSession(widget.route),
-      widget.locations,
+      widget.locations ?? _simulatedLocations.stream,
       alternatives: widget.alternatives,
     );
   }
 
   @override
   void dispose() {
+    unawaited(_simulation?.cancel());
     _controller.dispose();
+    unawaited(_simulatedLocations.close());
     unawaited(_voice.stop());
     super.dispose();
   }
 
+  /// Drives along the route of the trip, also after the user chose another one.
+  void _simulate() {
+    final route = _controller.route;
+    if (widget.locations != null || route == null || route == _simulatedRoute) {
+      return;
+    }
+    _simulatedRoute = route;
+    unawaited(_simulation?.cancel());
+    _simulation = SimulatedDrive(
+      route,
+      speedFactor: widget.speedFactor,
+      startDistance: _controller.state?.distanceOnRoute ?? 0,
+    ).play().listen(_simulatedLocations.add);
+  }
+
   void _onTrip() {
+    _simulate();
     final isMuted = _controller.isMuted;
     if (isMuted && !_wasMuted) unawaited(_voice.stop());
     _wasMuted = isMuted;

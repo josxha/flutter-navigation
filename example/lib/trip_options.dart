@@ -96,7 +96,8 @@ enum ExampleRoute {
   berlin(
     'Berlin',
     GeoPoint(lat: 52.5163, lon: 13.3777),
-    GeoPoint(lat: 52.5219, lon: 13.4132),
+    // Far enough for alternatives.
+    GeoPoint(lat: 52.5074, lon: 13.4390),
   ),
   maloja(
     'Maloja Pass',

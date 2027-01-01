@@ -158,23 +158,21 @@ class _StartPageState extends State<StartPage> {
     final alternatives = _alternatives;
     final Stream<DeviceLocation>? locations;
     try {
-      locations = settings.isSimulated
-          ? SimulatedDrive(
-              route,
-              speedFactor: settings.speed.toDouble(),
-            ).play()
-          : await requestDeviceLocations();
+      locations = settings.isSimulated ? null : await requestDeviceLocations();
     } on Object catch (error) {
       return _showMessage('Your location is not available: $error');
     }
     if (!mounted) return;
-    if (locations == null) return _showMessage(_noPermission);
+    if (locations == null && !settings.isSimulated) {
+      return _showMessage(_noPermission);
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => NavigationPage(
           route: route,
           alternatives: alternatives,
-          locations: locations!,
+          locations: locations,
+          speedFactor: settings.speed.toDouble(),
           options: settings.options,
           map: settings.map!,
         ),
