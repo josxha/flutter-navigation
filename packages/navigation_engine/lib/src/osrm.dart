@@ -161,7 +161,14 @@ List<Waypoint> _readWaypoints(
           Waypoint(
             position: position,
             index: index =
-                vias[i] ?? _findPlace(geometry, position, index, legEnds[leg]),
+                vias[i] ??
+                _findPlace(
+                  geometry,
+                  position,
+                  // The one before can be on the same segment.
+                  max(legEnds[leg - 1], index - 1),
+                  legEnds[leg],
+                ),
             isStop: false,
             name: waypoint.text('name'),
           ),

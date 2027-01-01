@@ -13,7 +13,7 @@ nav = [
   { "Routes" = "routing.md" },
   { "Controller and widgets" = "widgets.md" },
   { "Engine" = "engine.md" },
-  { "Demo" = "https://josxha.github.io/flutter-navigation/demo/" },
+  { "Demo" = "demo/" },
 ]
 
 [project.theme]

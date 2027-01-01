@@ -361,6 +361,19 @@ void main() {
       );
     });
 
+    test('can be on the same segment', () {
+      final response = _osrm([
+        [13, 47],
+        [13, 47.002],
+        [13, 47.007],
+        [13, 47.018],
+      ]);
+      expect(
+        read(response),
+        [(0, true), (1, false), (1, false), (2, true)],
+      );
+    });
+
     test('can be at the end of a leg', () {
       final response = _osrm([
         [13, 47],

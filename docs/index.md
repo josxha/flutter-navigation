@@ -16,7 +16,7 @@ Windows, Linux and web.
 
 ## Demo
 
-[Open the demo app](https://josxha.github.io/flutter-navigation/demo/){ .md-button .md-button--primary }
+[Open the demo app](demo/){ .md-button .md-button--primary }
 
 ## Thanks
 

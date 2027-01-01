@@ -4,7 +4,8 @@
   and `zensical.toml`.
 - **`docs.yml` publishes the site and the demo together**, as GitHub Pages has one
   deployment per repository: the site at `/flutter-navigation/`, and the example
-  app at `/flutter-navigation/demo/`.
+  app at `/flutter-navigation/demo/`. The site links to the demo without the host,
+  as it has another one in a preview.
 - **Pull requests get a preview of both on Cloudflare Pages**, at
   `pr-<N>.flutter-navigation.pages.dev`. `docs.yml` builds it, and `preview.yml`
   publishes it from `main`, so that pull requests of forks get one without access to
