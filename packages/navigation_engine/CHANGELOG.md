@@ -7,6 +7,7 @@
 - `NavigationController` with new routes, alternatives, voice instructions and estimates.
 - Widgets for the instructions, lanes, speed, speed limit and progress of a trip. Each
   part can be hidden.
+- Traffic lights and signs along a route from Mapbox, and traffic lights from Valhalla.
 - Elevations along a route from Valhalla, and a chart for them.
 - Metric, imperial and nautical units.
 - The widgets in German, English, Spanish, French, Italian, Dutch, Polish and

@@ -13,7 +13,12 @@ void main() {
 
   testWidgets('follows the drive on the map until the arrival', (tester) async {
     final route = await loadExampleRoute();
-    final controller = NavigationController();
+    final controller = NavigationController(
+      requestTrafficControls: (route) async => [
+        for (final type in TrafficControlType.values)
+          TrafficControl(type: type, distance: 1000 + 50.0 * type.index),
+      ],
+    );
     addTearDown(controller.dispose);
     controller.start(
       NavigationSession(route),

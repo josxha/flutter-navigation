@@ -52,7 +52,9 @@ class _StartPageState extends State<StartPage> {
   void _change(TripSettings settings) {
     final old = _settings;
     setState(() => _settings = settings);
-    if (!settings.isSimulated && old.isSimulated && settings.example != null) {
+    if (settings.locationSource == .gps &&
+        old.locationSource != .gps &&
+        settings.example != null) {
       // A real trip starts where the user is.
       unawaited(_useDeviceLocation(.start));
     }
@@ -158,12 +160,14 @@ class _StartPageState extends State<StartPage> {
     final alternatives = _alternatives;
     final Stream<DeviceLocation>? locations;
     try {
-      locations = settings.isSimulated ? null : await requestDeviceLocations();
+      locations = settings.locationSource == .gps
+          ? await requestDeviceLocations()
+          : null;
     } on Object catch (error) {
       return _showMessage('Your location is not available: $error');
     }
     if (!mounted) return;
-    if (locations == null && !settings.isSimulated) {
+    if (locations == null && settings.locationSource == .gps) {
       return _showMessage(_noPermission);
     }
     await Navigator.of(context).push(
@@ -172,6 +176,7 @@ class _StartPageState extends State<StartPage> {
           route: route,
           alternatives: alternatives,
           locations: locations,
+          isDriving: settings.locationSource == .drive,
           speedFactor: settings.speed.toDouble(),
           options: settings.options,
           map: settings.map!,

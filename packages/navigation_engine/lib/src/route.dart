@@ -7,6 +7,7 @@ import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/osrm.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
+import 'package:navigation_engine/src/traffic_control.dart';
 
 /// A route from the start to the destination.
 ///
@@ -22,6 +23,7 @@ final class NavigationRoute {
     this.waypoints = const [],
     this.annotations = const [],
     this.incidents = const [],
+    this.trafficControls = const [],
   }) {
     if (geometry.length < 2) {
       throw ArgumentError.value(geometry, 'geometry', 'needs two points');
@@ -88,6 +90,10 @@ final class NavigationRoute {
 
   /// The traffic incidents.
   final List<Incident> incidents;
+
+  /// The traffic lights and signs in order, if the service sends them with the
+  /// route. For others, the controller has `requestTrafficControls`.
+  final List<TrafficControl> trafficControls;
 
   /// The distance from the start to each point of [geometry].
   late final List<double> _distances = _sum(
@@ -190,6 +196,20 @@ final class NavigationRoute {
     // Both are at the same place in the middle of a U-turn.
     if (from.distanceTo(to) > 1) return from.courseTo(to);
     return positionAt(at).courseTo(to);
+  }
+
+  /// How many meters [position] is from the start of the route, such as for a
+  /// [TrafficControl] of your own. Null if it is more than [maxDistance] meters
+  /// beside the route.
+  double? distanceOf(GeoPoint position, {double maxDistance = 20}) {
+    final place = match(
+      position,
+      from: 0,
+      to: distance,
+      expected: 0,
+      costPerMeter: 0,
+    );
+    return place.distanceToRoute > maxDistance ? null : place.distance;
   }
 
   /// Finds the place on the route that fits best to [position], out of the part

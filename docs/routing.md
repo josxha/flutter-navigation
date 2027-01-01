@@ -106,6 +106,39 @@ ValhallaElevationService(
 )
 ```
 
+## Traffic lights and signs
+
+The map shows the traffic lights, stop signs, signs to give way and railway crossings
+ahead of the user. Mapbox sends them with the route. For a route of any other service,
+a Valhalla server has the traffic lights:
+
+```dart
+final trafficControls = ValhallaTrafficControlService(
+  url: Uri.parse('https://example.com/trace_attributes'),
+  costing: 'auto',
+);
+
+NavigationController(
+  requestRoute: routing.reroute,
+  requestTrafficControls: trafficControls.requestTrafficControls,
+)
+```
+
+The controller calls the function for each new route, which is one more request. You
+can also pass your own, for example with signs from OpenStreetMap:
+
+```dart
+NavigationController(
+  requestTrafficControls: (route) async => [
+    for (final sign in await loadStopSigns(route))
+      if (route.distanceOf(sign) case final distance?)
+        TrafficControl(type: .stop, distance: distance),
+  ],
+)
+```
+
+`controller.trafficControls` has those ahead, with the next one first.
+
 ## During a trip
 
 Pass `reroute` to the [controller](widgets.md#a-new-route). It requests a new route

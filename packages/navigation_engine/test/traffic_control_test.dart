@@ -1,0 +1,208 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:navigation_engine/navigation_engine.dart';
+import 'package:navigation_engine/src/osrm.dart';
+
+import 'routes.dart';
+
+void main() {
+  List<(TrafficControlType, int)> valuesOf(List<TrafficControl> controls) => [
+    for (final TrafficControl(:type, :distance) in controls)
+      (type, distance.round()),
+  ];
+
+  test('encodes a polyline', () {
+    const points = [
+      GeoPoint(lat: 47.123456, lon: -179.999999),
+      GeoPoint(lat: -33.5, lon: 151.2),
+      GeoPoint(lat: -33.5, lon: 151.200001),
+    ];
+    expect(decodePolyline(encodePolyline(points), 6), points);
+  });
+
+  test('a route finds the distance of a place', () {
+    expect(northAndEast.distanceOf(at(10, 400)), closeTo(400, 0.1));
+    expect(northAndEast.distanceOf(at(30, 400)), isNull);
+    expect(
+      northAndEast.distanceOf(at(30, 400), maxDistance: 50),
+      closeTo(400, 0.1),
+    );
+  });
+
+  test('a response with intersections has traffic controls', () {
+    final line = [at(0, 0), at(0, 300), at(0, 600), at(200, 600)];
+    Map<String, Object?> intersection(
+      GeoPoint position, [
+      Map<String, Object?> values = const {},
+    ]) => {
+      'location': [position.lon, position.lat],
+      ...values,
+    };
+    Map<String, Object?> step(
+      List<GeoPoint> line,
+      String type,
+      List<Object?> intersections,
+    ) => {
+      'geometry': encodePolyline(line),
+      'duration': 10,
+      'distance': 100,
+      'maneuver': {
+        'type': type,
+        'location': [line.first.lon, line.first.lat],
+      },
+      'intersections': intersections,
+    };
+    final route = NavigationRoute.parseOsrm(
+      jsonEncode({
+        'code': 'Ok',
+        'routes': [
+          {
+            'legs': [
+              {
+                'steps': [
+                  step(line.sublist(0, 3), 'depart', [
+                    intersection(line[0]),
+                    intersection(line[1], const {
+                      'traffic_signal': true,
+                      'stop_sign': false,
+                    }),
+                  ]),
+                  step(line.sublist(2), 'turn', [
+                    intersection(line[2], const {'yield_sign': true}),
+                    intersection(line[3], const {'railway_crossing': true}),
+                  ]),
+                  step([line[3], line[3]], 'arrive', const []),
+                ],
+              },
+            ],
+          },
+        ],
+        'waypoints': [
+          for (final point in [line.first, line.last])
+            {
+              'location': [point.lon, point.lat],
+            },
+        ],
+      }),
+    ).single;
+    expect(valuesOf(route.trafficControls), [
+      (TrafficControlType.trafficLight, 300),
+      (TrafficControlType.giveWay, 600),
+      (TrafficControlType.railwayCrossing, 800),
+    ]);
+  });
+
+  group('ValhallaTrafficControlService', () {
+    late http.Request request;
+    Future<List<TrafficControl>> send(Object? answer) =>
+        ValhallaTrafficControlService(
+          url: Uri.parse('https://example.com/trace_attributes'),
+          costing: 'auto',
+          headers: const {'X-Key': '1'},
+          client: MockClient((sent) async {
+            request = sent;
+            return http.Response(jsonEncode(answer), 200);
+          }),
+        ).requestTrafficControls(northAndEast);
+
+    test('finds the traffic lights on the route', () async {
+      // The line of Valhalla is a bit beside the route, and has more points.
+      final shape = encodePolyline([
+        at(4, 0),
+        at(4, 300),
+        at(4, 700),
+        at(4, 1000),
+        at(1000, 1004),
+      ]);
+      final controls = await send({
+        'shape': shape,
+        'edges': [
+          {
+            'end_shape_index': 1,
+            'traffic_signal': false,
+            'end_node': {'traffic_signal': true},
+          },
+          {'end_shape_index': 2, 'traffic_signal': true},
+          {'end_shape_index': 3, 'traffic_signal': false},
+          {'end_shape_index': 4},
+        ],
+      });
+      expect(valuesOf(controls), [
+        (TrafficControlType.trafficLight, 300),
+        (TrafficControlType.trafficLight, 700),
+      ]);
+      expect(request.headers['X-Key'], '1');
+      expect(request.headers['content-type'], startsWith('text/plain'));
+      expect(
+        jsonDecode(request.body),
+        allOf(
+          containsPair('costing', 'auto'),
+          containsPair(
+            'encoded_polyline',
+            encodePolyline(northAndEast.geometry),
+          ),
+        ),
+      );
+    });
+
+    test('throws if the response is not valid', () async {
+      for (final answer in [
+        null,
+        {'shape': ''},
+        {
+          'shape': encodePolyline([at(0, 0)]),
+          'edges': [
+            {'end_shape_index': 7},
+          ],
+        },
+      ]) {
+        await expectLater(send(answer), throwsA(isA<RoutingException>()));
+      }
+    });
+  });
+
+  testWidgets('the controller has those ahead of the user', (tester) async {
+    const lights = [
+      TrafficControl(type: .trafficLight, distance: 100),
+      TrafficControl(type: .trafficLight, distance: 500),
+    ];
+    final answers = <Completer<List<TrafficControl>>>[];
+    final locations = StreamController<DeviceLocation>(sync: true);
+    addTearDown(locations.close);
+    final errors = <Object>[];
+    final controller = NavigationController(
+      requestTrafficControls: (_) {
+        answers.add(Completer());
+        return answers.last.future;
+      },
+      onError: (error, _) => errors.add(error),
+    )..start(NavigationSession(northAndEast), locations.stream);
+    expect(controller.trafficControls, isEmpty);
+    answers[0].complete(lights);
+    await tester.pump();
+    expect(controller.trafficControls, lights);
+    locations.add(location(at(0, 200)));
+    expect(controller.trafficControls, [lights.last]);
+
+    // Each new route has others, and the last answer counts.
+    controller
+      ..replaceRoute(northAndEast)
+      ..replaceRoute(northAndEast);
+    expect(controller.trafficControls, isEmpty);
+    answers[1].complete(lights);
+    await tester.pump();
+    expect(controller.trafficControls, isEmpty);
+    answers[2].completeError('offline');
+    await tester.pump();
+    expect(errors, ['offline']);
+    controller
+      ..replaceRoute(northAndEast)
+      ..dispose();
+    answers[3].complete(lights);
+    await tester.pump();
+  });
+}

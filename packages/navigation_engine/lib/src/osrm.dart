@@ -10,6 +10,7 @@ import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
+import 'package:navigation_engine/src/traffic_control.dart';
 
 typedef _Json = Map<String, Object?>;
 
@@ -52,6 +53,7 @@ NavigationRoute _readRoute(
   final steps = <RouteStep>[];
   final annotations = <SegmentAnnotation>[];
   final incidents = <Incident>[];
+  final controls = <(TrafficControlType, int)>[];
   // The places of the waypoints. Those without a leg of their own are in
   // `via_waypoints`.
   final stops = <int>[0];
@@ -88,6 +90,24 @@ NavigationRoute _readRoute(
         ),
       );
     }
+    for (final (i, step) in legSteps.indexed) {
+      final RouteStep(:startIndex, :endIndex) =
+          steps[steps.length - legSteps.length + i];
+      for (final intersection in step.objects('intersections')) {
+        for (final type in TrafficControlType.values) {
+          if (intersection[type.osrmName] != true) continue;
+          final position = _readPosition(intersection['location']! as List);
+          var nearest = startIndex;
+          for (var i = startIndex; i <= endIndex; i++) {
+            if (geometry[i].distanceTo(position) <
+                geometry[nearest].distanceTo(position)) {
+              nearest = i;
+            }
+          }
+          controls.add((type, nearest));
+        }
+      }
+    }
     final last = geometry.length - 1;
     for (final via in leg.objects('via_waypoints')) {
       vias[(via['waypoint_index']! as num).toInt()] = min(
@@ -107,6 +127,7 @@ NavigationRoute _readRoute(
     steps: steps,
     annotations: isAnnotated ? annotations : const [],
     incidents: incidents,
+    trafficControls: _placeControls(controls, geometry),
     waypoints: placeWaypoints(
       [
         for (final waypoint in waypoints)
@@ -121,6 +142,26 @@ NavigationRoute _readRoute(
       vias: vias,
     ),
   );
+}
+
+List<TrafficControl> _placeControls(
+  List<(TrafficControlType, int)> controls,
+  List<GeoPoint> geometry,
+) {
+  var distance = 0.0;
+  var index = 0;
+  return [
+    for (final (type, end) in controls)
+      TrafficControl(
+        type: type,
+        distance: () {
+          for (; index < end; index++) {
+            distance += geometry[index].distanceTo(geometry[index + 1]);
+          }
+          return distance;
+        }(),
+      ),
+  ];
 }
 
 /// Finds the place of each of the [waypoints] on the line. [legEnds] are the
@@ -395,6 +436,30 @@ List<GeoPoint> decodePolyline(String text, int precision) {
     points.add(GeoPoint(lat: lat / factor, lon: lon / factor));
   }
   return points;
+}
+
+/// Encodes [points] in the polyline format of Google, with 6 decimals.
+@internal
+String encodePolyline(List<GeoPoint> points) {
+  final text = StringBuffer();
+  void add(int value) {
+    var rest = value < 0 ? -2 * value - 1 : 2 * value;
+    while (rest >= 32) {
+      text.writeCharCode((rest & 31) + 95);
+      rest >>= 5;
+    }
+    text.writeCharCode(rest + 63);
+  }
+
+  var (lastLat, lastLon) = (0, 0);
+  for (final point in points) {
+    final lat = (point.lat * 1e6).round();
+    final lon = (point.lon * 1e6).round();
+    add(lat - lastLat);
+    add(lon - lastLon);
+    (lastLat, lastLon) = (lat, lon);
+  }
+  return text.toString();
 }
 
 extension on _Json {

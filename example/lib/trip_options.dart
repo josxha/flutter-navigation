@@ -8,6 +8,7 @@ typedef RouteOptions = ({
   RoutingServer service,
   TravelMode mode,
   VoiceLanguage language,
+  DistanceUnits units,
 });
 
 /// The public routing servers of the app, which need no key.
@@ -78,16 +79,21 @@ enum VoiceLanguage {
   final String label;
   final String tag;
 
-  /// The texts of the widgets. The distances are metric in every language, as
-  /// in the voice instructions.
-  NavigationLabels get labels {
+  /// The texts of the widgets, with the same units as the voice.
+  NavigationLabels labels(DistanceUnits units) {
     final [language, country] = tag.split('-');
-    return .forLocale(Locale(language, country), units: .metric);
+    return .forLocale(Locale(language, country), units: units);
   }
 }
 
 /// The routes to try without choosing points.
 enum ExampleRoute {
+  sanFrancisco(
+    'San Francisco',
+    GeoPoint(lat: 37.79555, lon: -122.3935),
+    GeoPoint(lat: 37.8075, lon: -122.475),
+    units: .imperial,
+  ),
   salzburg(
     'Salzburg',
     GeoPoint(lat: 47.812783, lon: 13.047055),
@@ -105,11 +111,30 @@ enum ExampleRoute {
     GeoPoint(lat: 46.40305, lon: 9.6956),
   );
 
-  const new(this.label, this.start, this.destination);
+  const new(
+    this.label,
+    this.start,
+    this.destination, {
+    this.units = .metric,
+  });
 
   final String label;
   final GeoPoint start;
   final GeoPoint destination;
+
+  /// The units of the country.
+  final DistanceUnits units;
+}
+
+/// Where the locations of the trip come from.
+enum LocationSource {
+  simulation('Simulated'),
+  drive('Drive yourself'),
+  gps('GPS');
+
+  const new(this.label);
+
+  final String label;
 }
 
 /// The maps of the app, which need no key.
@@ -218,7 +243,7 @@ enum TripPoint {
 /// Everything that the user chooses before the navigation.
 class const TripSettings({
   /// The example to follow, or null for a route between own points.
-  final ExampleRoute? example = .salzburg,
+  final ExampleRoute? example = .sanFrancisco,
   final GeoPoint? _start,
   final GeoPoint? _destination,
 
@@ -228,8 +253,7 @@ class const TripSettings({
   final TravelMode mode = .car,
   final VoiceLanguage language = .english,
 
-  /// Whether the trip is simulated instead of using the GPS.
-  final bool isSimulated = true,
+  final LocationSource locationSource = .simulation,
 
   /// How much faster than in reality the simulation is.
   final int speed = 3,
@@ -252,8 +276,13 @@ class const TripSettings({
     _ => null,
   };
 
+  /// The units of the country of the example.
+  DistanceUnits get units => example?.units ?? .metric;
+
+  NavigationLabels get labels => language.labels(units);
+
   RouteOptions get options =>
-      (service: service, mode: mode, language: language);
+      (service: service, mode: mode, language: language, units: units);
 
   /// What the route depends on.
   Object get routeKey => (
@@ -266,7 +295,7 @@ class const TripSettings({
 
   /// Whether the app has the response for this route.
   bool get isBundled =>
-      example == .salzburg &&
+      example == .sanFrancisco &&
       service == .valhalla &&
       mode == .car &&
       language == .english;
@@ -288,7 +317,7 @@ class const TripSettings({
     RoutingServer? service,
     TravelMode? mode,
     VoiceLanguage? language,
-    bool? isSimulated,
+    LocationSource? locationSource,
     int? speed,
     MapChoice? map,
   }) => _copyWith(
@@ -299,7 +328,7 @@ class const TripSettings({
     service: service,
     mode: mode,
     language: language,
-    isSimulated: isSimulated,
+    locationSource: locationSource,
     speed: speed,
     map: map,
   );
@@ -312,7 +341,7 @@ class const TripSettings({
     RoutingServer? service,
     TravelMode? mode,
     VoiceLanguage? language,
-    bool? isSimulated,
+    LocationSource? locationSource,
     int? speed,
     MapChoice? map,
   }) => TripSettings(
@@ -323,7 +352,7 @@ class const TripSettings({
     service: service ?? this.service,
     mode: mode ?? this.mode,
     language: language ?? this.language,
-    isSimulated: isSimulated ?? this.isSimulated,
+    locationSource: locationSource ?? this.locationSource,
     speed: speed ?? this.speed,
     map: map ?? this.map,
   );

@@ -40,7 +40,7 @@ class const StartPanel({
                     style: Theme.of(context).brightness == .dark
                         ? NavigationStyle.dark
                         : const NavigationStyle(),
-                    labels: settings.language.labels,
+                    labels: settings.labels,
                   ),
                 ),
               _Section(
@@ -55,14 +55,22 @@ class const StartPanel({
               _Section(
                 title: 'Location',
                 child: _Choice(
-                  values: const [true, false],
-                  selected: settings.isSimulated,
-                  label: (isSimulated) => isSimulated ? 'Simulated' : 'GPS',
-                  onChanged: (isSimulated) =>
-                      onChanged(settings.copyWith(isSimulated: isSimulated)),
+                  values: LocationSource.values,
+                  selected: settings.locationSource,
+                  label: (source) => source.label,
+                  onChanged: (source) =>
+                      onChanged(settings.copyWith(locationSource: source)),
                 ),
               ),
-              if (settings.isSimulated)
+              if (settings.locationSource == .drive)
+                const _Section(
+                  title: 'Drive a car anywhere',
+                  child: Text(
+                    'Steer with the joystick, or use the arrow keys. Leave the '
+                    'route to get a new one.',
+                  ),
+                ),
+              if (settings.locationSource == .simulation)
                 _Section(
                   title: 'Speed of the simulation',
                   child: _Choice(
@@ -195,7 +203,7 @@ class const StartPanel({
 
   Widget _buildStart(BuildContext context) {
     final route = this.route;
-    final labels = settings.language.labels;
+    final labels = settings.labels;
     return Row(
       spacing: 16,
       children: [
