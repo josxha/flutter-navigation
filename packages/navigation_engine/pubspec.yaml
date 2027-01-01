@@ -1,0 +1,30 @@
+name: navigation_engine
+description: "Turn-by-turn navigation for Flutter in pure Dart, for any map and any routing service."
+version: 0.1.0-dev.1
+repository: https://github.com/josxha/flutter-navigation
+issue_tracker: https://github.com/josxha/flutter-navigation/issues
+documentation: https://josxha.github.io/flutter-navigation/
+
+topics: [navigation, routing, maps]
+
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  web:
+  windows:
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+resolution: workspace
+
+dependencies:
+  flutter: { sdk: flutter }
+  meta: ^1.16.0
+
+dev_dependencies:
+  flutter_test: { sdk: flutter }
+  very_good_analysis: ^10.0.0

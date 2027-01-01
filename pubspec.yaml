@@ -1,0 +1,13 @@
+name: navigation_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+workspace:
+  - packages/navigation_engine
+  - packages/maplibre_navigation
+  - example
+
+dev_dependencies:
+  very_good_analysis: ^10.0.0

@@ -1,0 +1,41 @@
+[project]
+site_name = "Flutter Navigation"
+site_description = "Turn-by-turn navigation for Flutter in pure Dart."
+site_author = "josxha"
+site_url = "https://josxha.github.io/flutter-navigation/"
+repo_url = "https://github.com/josxha/flutter-navigation"
+edit_uri = "edit/main/docs/"
+docs_dir = "docs"
+nav = [
+  { "Home" = "index.md" },
+  { "Navigation engine" = "engine.md" },
+  { "Demo" = "https://josxha.github.io/flutter-navigation/demo/" },
+]
+
+[project.theme]
+features = [
+  "content.action.edit",
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.instant",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+  "toc.follow",
+]
+
+[project.theme.icon]
+logo = "lucide/navigation"
+repo = "fontawesome/brands/github"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"

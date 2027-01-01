@@ -1,0 +1,25 @@
+# Packages
+
+- **Two packages.** `navigation_engine` has all logic and the widgets, and
+  `maplibre_navigation` is built on top of it. Apps with another map use the
+  first one on its own.
+- **`maplibre_navigation` exports `navigation_engine`**, so an app needs one
+  dependency and one import.
+- **The logic in `navigation_engine` does not import Flutter**, only the
+  controller and the widgets do. It stays testable without widgets, and can run
+  in another isolate.
+- **No native code and no generated bindings.** The same Dart code runs on all
+  platforms.
+- **No design library and no plugins in the packages.** GPS, speech and requests
+  to routing services would add plugins that not every app wants. The packages
+  take streams and callbacks, and the example shows an implementation.
+- **`navigation_engine` has its own `GeoPoint` instead of `Geographic` of
+  geobase.** One type is not worth a dependency that adds six packages for apps
+  with another map. `maplibre_navigation` converts between the two.
+- **Dart 3.13 and Flutter 3.47 are the minimum**, the same as `maplibre`.
+- **BSD-3-Clause.** Ferrostar has the same license, which asks for its copyright
+  notice with ported code. So it is in the `LICENSE` of `navigation_engine`, and
+  each ported file names Ferrostar at the top. Port code into another package only
+  with the same two notices. Ideas need none. The lines of hyphens in the file
+  separate the licenses for the license page of Flutter.
+- **No code from `turn_by_turn` on pub.dev**, which is GPLv3.

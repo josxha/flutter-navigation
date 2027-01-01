@@ -1,0 +1,262 @@
+// Ported from Ferrostar, Copyright (c) 2023, Stadia Maps, Inc. See LICENSE.
+
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:meta/meta.dart';
+import 'package:navigation_engine/src/geo.dart';
+import 'package:navigation_engine/src/incident.dart';
+import 'package:navigation_engine/src/instruction.dart';
+import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/segment_annotation.dart';
+
+typedef _Json = Map<String, Object?>;
+
+/// Reads the routes of an OSRM response.
+@internal
+List<NavigationRoute> readOsrmResponse(String response, int precision) {
+  final json = jsonDecode(response);
+  if (json is! _Json) throw const FormatException('Not an OSRM response');
+  if (json['code'] != 'Ok') {
+    throw FormatException('${json['code']}: ${json['message']}');
+  }
+  try {
+    return [
+      for (final route in json.objects('routes'))
+        _readRoute(route, json.objects('waypoints'), precision),
+    ];
+    // Wrong types and missing values.
+    // ignore: avoid_catching_errors
+  } on Error catch (error) {
+    throw FormatException('Not a valid OSRM response: $error');
+  }
+}
+
+NavigationRoute _readRoute(_Json json, List<_Json> waypoints, int precision) {
+  final geometry = <GeoPoint>[];
+  final steps = <RouteStep>[];
+  final annotations = <SegmentAnnotation>[];
+  final incidents = <Incident>[];
+  // The places of the waypoints. Those without a leg of their own are in
+  // `via_waypoints`.
+  final stops = <int>[0];
+  final vias = <int, int>{};
+
+  for (final leg in json.objects('legs')) {
+    final legStart = max(0, geometry.length - 1);
+    final legAnnotations = switch (leg['annotation']) {
+      final _Json json => _readAnnotations(json),
+      _ => const <SegmentAnnotation>[],
+    };
+    var legSegment = 0;
+    for (final step in leg.objects('steps')) {
+      final points = decodePolyline(step['geometry']! as String, precision);
+      final start = max(0, geometry.length - 1);
+      for (final (i, point) in points.indexed) {
+        if (i == 0 && geometry.lastOrNull == point) continue;
+        geometry.add(point);
+        if (geometry.length == 1) continue;
+        annotations.add(
+          // The first point only adds a segment if the service left a gap.
+          (i == 0 ? null : legAnnotations.elementAtOrNull(legSegment++)) ??
+              const SegmentAnnotation({}),
+        );
+      }
+      steps.add(_readStep(step, start, geometry.length - 1));
+    }
+    final last = geometry.length - 1;
+    for (final via in leg.objects('via_waypoints')) {
+      vias[(via['waypoint_index']! as num).toInt()] = min(
+        last,
+        legStart + (via['geometry_index']! as num).toInt(),
+      );
+    }
+    for (final incident in leg.objects('incidents')) {
+      incidents.add(_readIncident(incident, legStart, last));
+    }
+    stops.add(last);
+  }
+
+  final isAnnotated = annotations.any((value) => value.json.isNotEmpty);
+  var stop = 0;
+  return NavigationRoute(
+    geometry: geometry,
+    steps: steps,
+    annotations: isAnnotated ? annotations : const [],
+    incidents: incidents,
+    waypoints: [
+      for (final (i, waypoint) in waypoints.indexed)
+        Waypoint(
+          position: _readPosition(waypoint['location']! as List),
+          index: vias[i] ?? stops[stop++],
+          isStop: !vias.containsKey(i),
+          name: waypoint.text('name'),
+        ),
+    ],
+  );
+}
+
+RouteStep _readStep(_Json json, int startIndex, int endIndex) {
+  final maneuver = json['maneuver']! as _Json;
+  return RouteStep(
+    startIndex: startIndex,
+    endIndex: endIndex,
+    duration: (json['duration']! as num).toDouble(),
+    instruction: maneuver.text('instruction'),
+    maneuverType: _readType(maneuver['type']),
+    maneuverModifier: _readModifier(maneuver['modifier']),
+    roundaboutExit: (maneuver['exit'] as num?)?.toInt(),
+    roadName: json.text('name'),
+    exits: [
+      for (final exit in json.text('exits')?.split(';') ?? const <String>[])
+        exit.trim(),
+    ],
+    drivingSide: DrivingSide.values.asNameMap()[json['driving_side']],
+    visualInstructions: [
+      for (final banner in json.objects('bannerInstructions'))
+        VisualInstruction(
+          primary: _readContent(banner['primary']! as _Json),
+          secondary: switch (banner['secondary']) {
+            final _Json content => _readContent(content),
+            _ => null,
+          },
+          sub: switch (banner['sub']) {
+            final _Json content => _readContent(content),
+            _ => null,
+          },
+          distanceBeforeManeuver: (banner['distanceAlongGeometry']! as num)
+              .toDouble(),
+        ),
+    ],
+    spokenInstructions: [
+      for (final voice in json.objects('voiceInstructions'))
+        SpokenInstruction(
+          text: voice['announcement']! as String,
+          ssml: voice.text('ssmlAnnouncement'),
+          distanceBeforeManeuver: (voice['distanceAlongGeometry']! as num)
+              .toDouble(),
+        ),
+    ],
+  );
+}
+
+InstructionContent _readContent(_Json json) {
+  final components = json.objects('components');
+  return InstructionContent(
+    text: json['text']! as String,
+    maneuverType: _readType(json['type']),
+    maneuverModifier: _readModifier(json['modifier']),
+    roundaboutDegrees: (json['degrees'] as num?)?.toDouble(),
+    lanes: [
+      for (final component in components)
+        if (component['type'] == 'lane')
+          Lane(
+            isActive: component['active'] == true,
+            directions: component.texts('directions'),
+            activeDirection: component.text('active_direction'),
+          ),
+    ],
+    exitNumbers: [
+      for (final component in components)
+        if (component['type'] == 'exit-number') ?component.text('text'),
+    ],
+  );
+}
+
+Incident _readIncident(_Json json, int legStart, int last) => Incident(
+  id: '${json['id']}',
+  type: IncidentType.values
+      .where((type) => type.osrmName == json['type'])
+      .firstOrNull,
+  startIndex: min(
+    last,
+    legStart + (json['geometry_index_start']! as num).toInt(),
+  ),
+  endIndex: switch (json['geometry_index_end']) {
+    final num index => min(last, legStart + index.toInt()),
+    _ => null,
+  },
+  description: json.text('description'),
+  longDescription: json.text('long_description'),
+  startsAt: .tryParse(json.text('start_time') ?? ''),
+  endsAt: .tryParse(json.text('end_time') ?? ''),
+  impact: IncidentImpact.values.asNameMap()[json['impact']],
+  isClosed: json['closed'] == true,
+  roadNames: json.texts('affected_road_names'),
+);
+
+/// Turns one list for each kind of value into one object for each segment.
+List<SegmentAnnotation> _readAnnotations(_Json json) {
+  final lists = {
+    for (final MapEntry(:key, :value) in json.entries)
+      if (value is List) key: value,
+  };
+  final length = lists.values.fold(0, (length, e) => max(length, e.length));
+  return [
+    for (var i = 0; i < length; i++)
+      SegmentAnnotation({
+        for (final MapEntry(:key, :value) in lists.entries)
+          key: ?value.elementAtOrNull(i),
+      }),
+  ];
+}
+
+ManeuverType? _readType(Object? name) =>
+    ManeuverType.values.where((type) => type.osrmName == name).firstOrNull;
+
+ManeuverModifier? _readModifier(Object? name) => ManeuverModifier.values
+    .where((modifier) => modifier.osrmName == name)
+    .firstOrNull;
+
+GeoPoint _readPosition(List<Object?> json) => GeoPoint(
+  lat: (json[1]! as num).toDouble(),
+  lon: (json[0]! as num).toDouble(),
+);
+
+/// Decodes the polyline format of Google, with [precision] decimals.
+@internal
+List<GeoPoint> decodePolyline(String text, int precision) {
+  final factor = pow(10, precision);
+  final points = <GeoPoint>[];
+  var index = 0;
+  int next() {
+    var result = 0;
+    var shift = 0;
+    int bits;
+    do {
+      if (index == text.length) {
+        throw const FormatException('The polyline ends too early');
+      }
+      bits = text.codeUnitAt(index++) - 63;
+      if (bits < 0 || bits > 63) {
+        throw FormatException('Not a polyline', text, index - 1);
+      }
+      result |= (bits & 31) << shift;
+      shift += 5;
+    } while (bits >= 32);
+    // Without `~`, which has no negative results in JavaScript.
+    return result.isOdd ? -(result >> 1) - 1 : result >> 1;
+  }
+
+  var (lat, lon) = (0, 0);
+  while (index < text.length) {
+    lat += next();
+    lon += next();
+    points.add(GeoPoint(lat: lat / factor, lon: lon / factor));
+  }
+  return points;
+}
+
+extension on _Json {
+  List<_Json> objects(String key) =>
+      (this[key] as List?)?.cast<_Json>() ?? const [];
+
+  List<String> texts(String key) =>
+      (this[key] as List?)?.cast<String>() ?? const [];
+
+  /// The text at [key]. OSRM sends empty ones for a road without a name.
+  String? text(String key) => switch (this[key]) {
+    final String text when text.isNotEmpty => text,
+    _ => null,
+  };
+}
