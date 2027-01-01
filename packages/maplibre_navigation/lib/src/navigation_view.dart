@@ -107,6 +107,12 @@ class _NavigationViewState extends State<NavigationView> {
               ...widget.mapChildren,
               // The attribution adds the safe area itself.
               SourceAttribution(
+                backgroundColor: widget.style.surfaceColor,
+                iconColor: widget.style.onSurfaceColor,
+                textStyle: widget.style.text(
+                  widget.style.onSurfaceColor,
+                  size: 12,
+                ),
                 padding: .only(
                   right: 10,
                   bottom:
