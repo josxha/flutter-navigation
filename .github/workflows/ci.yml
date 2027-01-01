@@ -27,12 +27,22 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed .
         if: matrix.flutter
       - run: dart analyze --fatal-infos
-      - run: flutter test
+      - run: flutter test --coverage
         working-directory: packages/navigation_engine
-      - run: flutter test
+      - run: flutter test --coverage
         working-directory: packages/maplibre_navigation
       - run: flutter test
         working-directory: example
+      # Codecov needs paths from the root of the repository.
+      - run: |
+          for package in packages/*/; do
+            sed -i "s#^SF:#SF:$package#" "${package}coverage/lcov.info"
+          done
+        if: ${{ !matrix.flutter }}
+      - uses: codecov/codecov-action@v7
+        if: ${{ !matrix.flutter }}
+        with: { files: 'packages/navigation_engine/coverage/lcov.info,packages/maplibre_navigation/coverage/lcov.info', flags: unit }
+        env: { CODECOV_TOKEN: '${{ secrets.CODECOV_TOKEN }}' }
 
   integration:
     name: Test on a map
@@ -48,8 +58,15 @@ jobs:
           sudo apt-get install -y ninja-build libgtk-3-dev libepoxy-dev \
             libvulkan1 libvulkan-dev mesa-vulkan-drivers xvfb
       - run: flutter pub get
-      - run: xvfb-run -a flutter test integration_test/navigation_test.dart -d linux
+      - run: |
+          xvfb-run -a flutter test integration_test/navigation_test.dart -d linux \
+            --coverage --coverage-package '^(navigation_engine|maplibre_navigation)$'
         working-directory: example
+      # Codecov needs paths from the root of the repository.
+      - run: sed -i 's#^SF:\.\./#SF:#' example/coverage/lcov.info
+      - uses: codecov/codecov-action@v7
+        with: { files: example/coverage/lcov.info, flags: integration }
+        env: { CODECOV_TOKEN: '${{ secrets.CODECOV_TOKEN }}' }
 
   mobile:
     name: Build for ${{ matrix.platform }}

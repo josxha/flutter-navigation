@@ -51,6 +51,18 @@ final class const GeoPoint({
     );
   }
 
+  /// The distance to the line from [start] to [end] in meters, for lines that
+  /// are not hundreds of kilometers away.
+  @internal
+  double distanceToSegment(GeoPoint start, GeoPoint end) {
+    final (x, y) = offsetTo(start);
+    final (endX, endY) = offsetTo(end);
+    final (dx, dy) = (endX - x, endY - y);
+    final square = dx * dx + dy * dy;
+    final t = square == 0 ? 0.0 : (-(x * dx + y * dy) / square).clamp(0.0, 1.0);
+    return sqrt(pow(x + dx * t, 2) + pow(y + dy * t, 2));
+  }
+
   @override
   bool operator ==(Object other) =>
       other is GeoPoint && other.lat == lat && other.lon == lon;

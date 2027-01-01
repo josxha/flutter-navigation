@@ -1,7 +1,8 @@
 /// Turn-by-turn navigation for Flutter, for any map and any routing service.
 library;
 
-export 'src/device_location.dart' hide KnownMotion;
+export 'src/device_location.dart' hide KnownMotion, knownValue;
+export 'src/distance_units.dart';
 export 'src/geo.dart';
 export 'src/incident.dart';
 export 'src/instruction.dart';
@@ -9,6 +10,12 @@ export 'src/navigation_controller.dart';
 export 'src/navigation_session.dart';
 export 'src/off_route_rule.dart';
 export 'src/route.dart' hide RouteMatch;
+export 'src/routing/graph_hopper_service.dart';
+export 'src/routing/osrm_service.dart';
+export 'src/routing/route_cache.dart';
+export 'src/routing/routing_exception.dart';
+export 'src/routing/routing_service.dart';
+export 'src/routing/valhalla_service.dart';
 export 'src/segment_annotation.dart';
 export 'src/simulated_drive.dart';
 export 'src/trip_state.dart';

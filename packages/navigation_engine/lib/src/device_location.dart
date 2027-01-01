@@ -37,19 +37,20 @@ final class const DeviceLocation({
     'lon': position.lon,
     'accuracy': accuracy,
     'time': time.toUtc().toIso8601String(),
-    'course': ?_known(course),
-    'speed': ?_known(speed),
+    'course': ?knownValue(course),
+    'speed': ?knownValue(speed),
   };
 }
 
-double? _known(double? value) =>
+/// The [value], or null if it means "unknown".
+double? knownValue(double? value) =>
     value != null && value.isFinite && value >= 0 ? value : null;
 
 /// Leaves out the values that mean "unknown".
 extension KnownMotion on DeviceLocation {
   /// The [course], if the device knows it.
-  double? get knownCourse => _known(course);
+  double? get knownCourse => knownValue(course);
 
   /// The [speed], if the device knows it.
-  double? get knownSpeed => _known(speed);
+  double? get knownSpeed => knownValue(speed);
 }

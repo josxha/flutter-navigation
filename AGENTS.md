@@ -13,6 +13,7 @@ Read the file of an area before you change it.
 |-------------------------------------------------------|----------------------------------------|
 | Packages, dependencies, licenses                      | `.agents/decisions/packages.md`        |
 | The engine: routes, progress, instructions, off-route | `.agents/decisions/engine.md`          |
+| Requests to routing services, the cache               | `.agents/decisions/routing.md`         |
 | The controller, the widgets, the map, the example app | `.agents/decisions/widgets-and-map.md` |
 | Docs site, demo, CI                                   | `.agents/decisions/docs-and-ci.md`     |
 

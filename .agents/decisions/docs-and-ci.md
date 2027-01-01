@@ -4,7 +4,18 @@
   and `zensical.toml`.
 - **`docs.yml` publishes the site and the demo together**, as GitHub Pages has one
   deployment per repository: the site at `/flutter-navigation/`, and the example
-  app at `/flutter-navigation/demo/`. Pull requests only build both.
+  app at `/flutter-navigation/demo/`. The site links to the demo without the host,
+  as it has another one in a preview.
+- **Pull requests get a preview of both on Cloudflare Pages**, at
+  `pr-<N>.flutter-navigation.pages.dev`. `docs.yml` builds it, and `preview.yml`
+  publishes it from `main`, so that pull requests of forks get one without access to
+  the Cloudflare token. The comments in `preview.yml` say how it treats their files.
+  It needs the Cloudflare Pages project `flutter-navigation`, and the secrets
+  `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment
+  `cloudflare-pages`.
+- **Codecov gets the coverage of the unit tests and of the test on a map**, with a flag
+  for each, as the map code only runs in the second. It never fails a pull request.
+  It needs the secret `CODECOV_TOKEN`.
 - **The demo is a WebAssembly build** without the headers for threads, which GitHub
   Pages can't send. Flutter then renders on one thread.
 - **CI checks with the minimum and the latest stable Flutter**, and runs the

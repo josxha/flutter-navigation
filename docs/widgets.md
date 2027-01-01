@@ -23,13 +23,11 @@ seconds.
 Pass `requestRoute`, and the controller calls it when the user leaves the route:
 
 ```dart
-NavigationController(
-  requestRoute: (from, waypoints) async {
-    final response = await requestFromMyRoutingService(from, waypoints);
-    return NavigationRoute.parseOsrm(response).first;
-  },
-)
+NavigationController(requestRoute: routing.reroute)
 ```
+
+`routing` is a [routing service](routing.md). You can also pass a function of your
+own, for example to let the user choose a route.
 
 It waits at least 10 seconds and 50 meters between two requests, and gives up a
 request after 30 seconds. Change that with `rerouteInterval`, `rerouteDistance` and
@@ -89,15 +87,7 @@ class GermanLabels extends NavigationLabels {
 
 ### Speed limits
 
-The overlay shows the speed limit if the routing service sends it. Valhalla does
-with this in the request:
-
-```json
-"filters": {
-  "action": "include",
-  "attributes": ["shape_attributes.speed_limit"]
-}
-```
+The overlay shows the speed limit if the [routing service](routing.md) sends it.
 
 `NavigationStyle(speedLimitDesign: .unitedStates)` shows the American sign, and
 `showsSpeedLimit: false` none.

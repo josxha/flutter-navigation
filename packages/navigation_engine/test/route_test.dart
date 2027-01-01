@@ -203,7 +203,7 @@ void main() {
       for (final response in [
         'no json',
         '[]',
-        '{"code": "NoRoute", "message": "Impossible route"}',
+        '{}',
         '{"code": "Ok", "routes": [{}]}',
         '{"code": "Ok", "routes": [{"legs": [{"steps": [{}]}]}]}',
         '{"code": "Ok", "routes": [{"legs": []}]}',

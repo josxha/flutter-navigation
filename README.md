@@ -1,5 +1,7 @@
 # Flutter Navigation
 
+[![codecov](https://codecov.io/gh/josxha/flutter-navigation/graph/badge.svg)](https://codecov.io/gh/josxha/flutter-navigation)
+
 Turn-by-turn navigation for Flutter in pure Dart, on Android, iOS, macOS,
 Windows, Linux and web.
 

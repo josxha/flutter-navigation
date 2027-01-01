@@ -21,11 +21,7 @@ class const NavigationPage({
 class _NavigationPageState extends State<NavigationPage> {
   late final _voice = Voice(widget.options.language.tag);
   late final NavigationController _controller = NavigationController(
-    requestRoute: (from, waypoints) => requestRoute(
-      [from.position, for (final waypoint in waypoints) waypoint.position],
-      widget.options,
-      course: from.course,
-    ),
+    requestRoute: createRouting(widget.options).reroute,
     onSpokenInstruction: (instruction) =>
         unawaited(_voice.speak(instruction.text)),
     onError: (error, _) => _showError(error),

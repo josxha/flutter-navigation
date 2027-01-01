@@ -1,18 +1,21 @@
 import 'package:maplibre/maplibre.dart' show MapStyle;
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 
-/// What to ask a routing service for, besides the points.
+/// What to ask a routing server for, besides the points.
 typedef RouteOptions = ({
-  RoutingService service,
+  RoutingServer service,
   TravelMode mode,
   VoiceLanguage language,
 });
 
-/// The public routing services of the app, which need no key.
+/// The public routing servers of the app, which need no key.
 ///
-/// They are for light use only, see the notice of `requestRoute`. Run your own
-/// server or pay for a service in your app.
-enum RoutingService {
+/// NOTICE: Volunteers of FOSSGIS run them for light use: on average 10 requests
+/// per minute over all users of an app, and at most one per second. Commercial
+/// use is only allowed where routing is not an essential part, so use your own
+/// server or a paid service in an app for navigation:
+/// https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/
+enum RoutingServer {
   /// https://valhalla.openstreetmap.de
   valhalla('Valhalla', hasVoice: true),
 
@@ -211,7 +214,7 @@ class const TripSettings({
 
   /// The point that the next tap on the map sets.
   final TripPoint nextPoint = .start,
-  final RoutingService service = .valhalla,
+  final RoutingServer service = .valhalla,
   final TravelMode mode = .car,
   final VoiceLanguage language = .english,
 
@@ -231,8 +234,11 @@ class const TripSettings({
   GeoPoint? get destination => example?.destination ?? _destination;
 
   /// The start and the destination, or null until both are chosen.
-  List<GeoPoint>? get points => switch ((start, destination)) {
-    (final start?, final destination?) => [start, destination],
+  List<RoutePoint>? get points => switch ((start, destination)) {
+    (final start?, final destination?) => [
+      RoutePoint(position: start),
+      RoutePoint(position: destination),
+    ],
     _ => null,
   };
 
@@ -269,7 +275,7 @@ class const TripSettings({
 
   TripSettings copyWith({
     TripPoint? nextPoint,
-    RoutingService? service,
+    RoutingServer? service,
     TravelMode? mode,
     VoiceLanguage? language,
     bool? isSimulated,
@@ -293,7 +299,7 @@ class const TripSettings({
     required GeoPoint? start,
     required GeoPoint? destination,
     TripPoint? nextPoint,
-    RoutingService? service,
+    RoutingServer? service,
     TravelMode? mode,
     VoiceLanguage? language,
     bool? isSimulated,

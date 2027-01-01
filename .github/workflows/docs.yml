@@ -25,12 +25,27 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { cache: true }
       - run: flutter pub get
-      # GitHub Pages serves the site in a folder with the name of the repository.
-      - run: flutter build web --wasm --base-href "/${GITHUB_REPOSITORY#*/}/demo/"
+      # GitHub Pages serves the site in a folder with the name of the repository,
+      # and the preview of a pull request at the root of its own host.
+      - run: flutter build web --wasm --base-href "$BASE/demo/"
         working-directory: example
+        env:
+          BASE: ${{ github.event_name != 'pull_request' && format('/{0}', github.event.repository.name) || '' }}
       - run: cp -r example/build/web site/demo
       - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
         with: { path: site }
+      # preview.yml publishes this one.
+      - run: echo "${{ github.event.number }}" > site/.pr-number
+        if: github.event_name == 'pull_request'
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request'
+        with:
+          name: preview
+          path: site
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
 
   deploy:
     name: Publish to GitHub Pages

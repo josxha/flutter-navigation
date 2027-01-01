@@ -5,6 +5,7 @@ import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/osrm.dart';
+import 'package:navigation_engine/src/routing/routing_exception.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 
 /// A route from the start to the destination.
@@ -60,11 +61,16 @@ final class NavigationRoute {
   /// [polylinePrecision] is the number of decimals in the encoded geometry, 6
   /// for `polyline6` and 5 for `polyline`.
   ///
-  /// Throws a [FormatException] if the response has no valid route.
+  /// Pass the [points] of the request if the route only passes through some of
+  /// them. OSRM doesn't tell which ones, so this is a guess otherwise.
+  ///
+  /// Throws a [RoutingException] if the response is an error of the service,
+  /// and a [FormatException] if it is not valid.
   static List<NavigationRoute> parseOsrm(
     String response, {
+    List<RoutePoint>? points,
     int polylinePrecision = 6,
-  }) => readOsrmResponse(response, polylinePrecision);
+  }) => readOsrmResponse(response, points, polylinePrecision);
 
   /// The line of the route.
   final List<GeoPoint> geometry;
@@ -291,20 +297,27 @@ final class const RouteStep({
   final List<SpokenInstruction> spokenInstructions = const [],
 });
 
-/// A point that the user wants to visit.
-final class const Waypoint({
-  /// Where the waypoint is.
+/// A place that a route goes to, for a request to a routing service.
+class const RoutePoint({
+  /// Where the place is.
   required final GeoPoint position,
+
+  /// Whether the user stops here. Otherwise, the route only passes through.
+  final bool isStop = true,
+});
+
+/// A place that the user wants to visit on a route.
+final class const Waypoint({
+  required super.position,
 
   /// The index of the point of the route that is closest to the waypoint.
   required final int index,
 
-  /// Whether the user stops here. Otherwise, the route only passes through.
-  final bool isStop = true,
+  super.isStop,
 
   /// The name of the road.
   final String? name,
-});
+}) extends RoutePoint;
 
 /// Which side of the road traffic drives on.
 enum DrivingSide {
