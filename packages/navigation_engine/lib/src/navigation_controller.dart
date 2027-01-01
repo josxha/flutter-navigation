@@ -23,7 +23,7 @@ typedef RouteRequest = Future<List<NavigationRoute>> Function(
   List<Waypoint> waypoints,
 );
 
-/// Requests the traffic lights and signs along [route], in order.
+/// Requests the traffic lights and signs along [route], in any order.
 typedef TrafficControlRequest = Future<List<TrafficControl>> Function(
   NavigationRoute route,
 );
@@ -429,7 +429,8 @@ class NavigationController extends ChangeNotifier {
     try {
       final controls = await requestTrafficControls(route);
       if (request != _trafficControlsRequest) return;
-      _trafficControls = controls;
+      _trafficControls = [...controls]
+        ..sort((a, b) => a.distance.compareTo(b.distance));
       notifyListeners();
     } on Object catch (error, stackTrace) {
       if (request == _trafficControlsRequest) _reportError(error, stackTrace);

@@ -104,8 +104,10 @@ class _NavigationLayerState extends State<NavigationLayer>
   List<RouteAlternative> _alternatives = const [];
   List<Feature<LineString>> _alternativeLines = const [];
 
-  /// The traffic lights and signs ahead, and their places and icons.
+  /// The traffic lights and signs ahead, those that the map shows, and the
+  /// places and icons for them.
   List<TrafficControl> _trafficControls = const [];
+  List<TrafficControl> _shownTrafficControls = const [];
   Map<TrafficControlType, List<Feature<Point>>> _trafficControlPoints =
       const {};
   Map<TrafficControlType, Uint8List> _trafficControlIcons = const {};
@@ -197,7 +199,8 @@ class _NavigationLayerState extends State<NavigationLayer>
   void _readTrip() {
     final controller = widget.controller;
     final route = controller.route;
-    if (route != _route) {
+    final isNewRoute = route != _route;
+    if (isNewRoute) {
       _route = route;
       _current = null;
       _traveled = _traveledEnd = const [];
@@ -226,13 +229,22 @@ class _NavigationLayerState extends State<NavigationLayer>
       ];
     }
     final controls = controller.trafficControls;
-    if (!listEquals(controls, _trafficControls)) {
-      _trafficControls = controls;
+    // The user is still gliding to a control that the location has passed.
+    final passed = _trafficControls.length - controls.length;
+    final shown =
+        !isNewRoute &&
+            passed > 0 &&
+            listEquals(_trafficControls.sublist(passed), controls)
+        ? _trafficControls
+        : controls;
+    _trafficControls = controls;
+    if (isNewRoute || !listEquals(shown, _shownTrafficControls)) {
+      _shownTrafficControls = shown;
       _trafficControlPoints = {
         for (final type in TrafficControlType.values)
           type: [
             if (route != null)
-              for (final control in controls)
+              for (final control in shown)
                 if (control.type == type)
                   Feature(
                     geometry: Point(

@@ -7,37 +7,48 @@ class const CarControlsView({
   required final CarControls controls,
   super.key,
 }) extends StatelessWidget {
+  /// With less space, everything gets smaller.
+  static const double _minWidth = 300;
+
   @override
-  Widget build(BuildContext context) {
-    final texts = AppTexts.of(context);
-    return Row(
-      mainAxisAlignment: .spaceBetween,
-      crossAxisAlignment: .end,
-      textDirection: .ltr,
-      children: [
-        _Joystick(onChanged: (steering) => controls.steering = steering),
-        Row(
-          mainAxisSize: .min,
-          crossAxisAlignment: .end,
-          spacing: 12,
-          children: [
-            _Pedal(
-              label: texts.brake,
-              color: const Color(0xFFC62828),
-              size: const Size(64, 72),
-              onChanged: (isPressed) => controls.isBrakePressed = isPressed,
-            ),
-            _Pedal(
-              label: texts.gas,
-              color: const Color(0xFF2E7D32),
-              size: const Size(64, 104),
-              onChanged: (isPressed) => controls.isGasPressed = isPressed,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final row = _buildRow(AppTexts.of(context));
+      return constraints.maxWidth >= _minWidth
+          ? row
+          : FittedBox(
+              child: SizedBox(width: _minWidth, child: row),
+            );
+    },
+  );
+
+  Widget _buildRow(AppTexts texts) => Row(
+    mainAxisAlignment: .spaceBetween,
+    crossAxisAlignment: .end,
+    textDirection: .ltr,
+    children: [
+      _Joystick(onChanged: (steering) => controls.steering = steering),
+      Row(
+        mainAxisSize: .min,
+        crossAxisAlignment: .end,
+        spacing: 12,
+        children: [
+          _Pedal(
+            label: texts.brake,
+            color: const Color(0xFFC62828),
+            size: const Size(64, 72),
+            onChanged: (isPressed) => controls.isBrakePressed = isPressed,
+          ),
+          _Pedal(
+            label: texts.gas,
+            color: const Color(0xFF2E7D32),
+            size: const Size(64, 104),
+            onChanged: (isPressed) => controls.isGasPressed = isPressed,
+          ),
+        ],
+      ),
+    ],
+  );
 }
 
 class const _Joystick({

@@ -124,7 +124,8 @@ NavigationController(
 )
 ```
 
-The controller calls the function for each new route, which is one more request. You
+The controller calls the function for each new route, which is one more request, or
+several for a route over 190 km. Valhalla allows no more at once. You
 can also pass your own, for example with signs from OpenStreetMap:
 
 ```dart

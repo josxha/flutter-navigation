@@ -249,6 +249,9 @@ class const TripSettings({
   final GeoPoint? _start,
   final GeoPoint? _destination,
 
+  /// The units of the last example, as own points are usually close to it.
+  final DistanceUnits units = .imperial,
+
   /// The point that the next tap on the map sets.
   final TripPoint nextPoint = .start,
   final RoutingServer service = .valhalla,
@@ -278,9 +281,6 @@ class const TripSettings({
     _ => null,
   };
 
-  /// The units of the country of the example.
-  DistanceUnits get units => example?.units ?? .metric;
-
   NavigationLabels get labels => language.labels(units);
 
   RouteOptions get options =>
@@ -292,7 +292,7 @@ class const TripSettings({
     destination,
     service,
     mode,
-    service.hasVoice ? language : null,
+    service.hasVoice ? (language, units) : null,
   );
 
   /// Whether the app has the response for this route.
@@ -311,8 +311,12 @@ class const TripSettings({
   );
 
   /// The route [example], or one between own points if it is null.
-  TripSettings withExample(ExampleRoute? example) =>
-      _copyWith(example: example, start: _start, destination: _destination);
+  TripSettings withExample(ExampleRoute? example) => _copyWith(
+    example: example,
+    start: _start,
+    destination: _destination,
+    units: example?.units,
+  );
 
   TripSettings copyWith({
     TripPoint? nextPoint,
@@ -339,6 +343,7 @@ class const TripSettings({
     required ExampleRoute? example,
     required GeoPoint? start,
     required GeoPoint? destination,
+    DistanceUnits? units,
     TripPoint? nextPoint,
     RoutingServer? service,
     TravelMode? mode,
@@ -350,6 +355,7 @@ class const TripSettings({
     example: example,
     start: start,
     destination: destination,
+    units: units ?? this.units,
     nextPoint: nextPoint ?? this.nextPoint,
     service: service ?? this.service,
     mode: mode ?? this.mode,

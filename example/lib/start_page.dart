@@ -70,6 +70,7 @@ class _StartPageState extends State<StartPage> {
     final request = ++_requests;
     final settings = _settings;
     final points = settings.points;
+    final texts = _texts;
     setState(() {
       _route = null;
       _elevations = null;
@@ -90,10 +91,10 @@ class _StartPageState extends State<StartPage> {
             : await routing.requestRoutes(points, alternatives: 2);
       } on RoutingException catch (e) {
         error = e.isNoRoute
-            ? _texts.noRouteBetween
-            : '${_texts.serverSays} ${e.message}';
+            ? texts.noRouteBetween
+            : '${texts.serverSays} ${e.message}';
       } on Object catch (e) {
-        error = '${_texts.routeFailed} $e';
+        error = '${texts.routeFailed} $e';
       }
       if (!mounted || request != _requests) return;
       final route = routes.firstOrNull;

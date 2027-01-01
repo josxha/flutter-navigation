@@ -33,6 +33,8 @@
 - **Traffic lights are a request of their own too.** Valhalla only has them in
   `trace_attributes`, and OSRM has none. Valhalla knows no stop signs or signs to give
   way. The request sends the line of the route, so it works with any service.
+- **The lights of one junction count as one.** Valhalla reports each of them, and the
+  icons would lie on top of each other.
 - **Traffic lights and signs are places along the route**, not coordinates. So the
   ones behind the user are easy to leave out, and they always lie on the line.
 - **Climbs below 10 m don't count**, as the noise of the data would add up. With 3 m,

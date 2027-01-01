@@ -35,13 +35,7 @@ class _NavigationPageState extends State<NavigationPage> {
     requestRoute: (from, waypoints) => createRouting(
       widget.options,
     ).reroute(from, waypoints, alternatives: 2),
-    requestTrafficControls: (route) async {
-      // The servers take one request per second.
-      await Future<void>.delayed(const .new(seconds: 1));
-      return createTrafficControlService(
-        widget.options.mode,
-      ).requestTrafficControls(route);
-    },
+    requestTrafficControls: _requestTrafficControls,
     onSpokenInstruction: (instruction) =>
         unawaited(_voice.speak(instruction.text)),
     onError: (error, _) => _showError(error),
@@ -72,6 +66,24 @@ class _NavigationPageState extends State<NavigationPage> {
     unawaited(_simulatedLocations.close());
     unawaited(_voice.stop());
     super.dispose();
+  }
+
+  Future<List<TrafficControl>> _requestTrafficControls(
+    NavigationRoute route,
+  ) async {
+    // The servers are for light use, and take one request per second.
+    if (route.distance > 100000) return const [];
+    await Future<void>.delayed(const .new(seconds: 1));
+    if (!mounted || route != _controller.route) return const [];
+    try {
+      return await createTrafficControlService(
+        widget.options.mode,
+      ).requestTrafficControls(route);
+    } on Exception catch (error) {
+      // The navigation works without them.
+      debugPrint('The traffic lights could not be loaded: $error');
+      return const [];
+    }
   }
 
   /// Drives along the route of the trip, also after the user chose another one.
@@ -125,7 +137,9 @@ class _NavigationPageState extends State<NavigationPage> {
           ? DriveView(
               controller: _controller,
               onLocation: _simulatedLocations.add,
-              map: map,
+              mapStyle: map.style,
+              zoom: map.zoom,
+              pitch: map.pitch,
               labels: labels,
               style: style,
               hidden: hidden,

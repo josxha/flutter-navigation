@@ -1,12 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:maplibre_navigation/src/user_arrow.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:navigation_example/drive/drive_view.dart';
 import 'package:navigation_example/routing.dart';
+import 'package:navigation_example/trip_options.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -100,6 +103,61 @@ void main() {
     );
     await pumpUntil('the camera follows the next trip', isNearUser);
     controller.stop();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('drives a car with the keyboard', (tester) async {
+    final locations = StreamController<DeviceLocation>();
+    final controller = NavigationController();
+    addTearDown(locations.close);
+    addTearDown(controller.dispose);
+    final route = await loadExampleRoute();
+    controller.start(NavigationSession(route), locations.stream);
+    var hasEnded = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: AppLanguage.english.locale,
+        supportedLocales: AppLanguage.locales,
+        home: Scaffold(
+          body: DriveView(
+            controller: controller,
+            onLocation: locations.add,
+            mapStyle: const .json('{"version":8,"sources":{},"layers":[]}'),
+            zoom: const .fixed(17),
+            pitch: 50,
+            labels: const NavigationLabels(),
+            style: const NavigationStyle(),
+            hidden: const {},
+            onEnd: () => hasEnded = true,
+          ),
+        ),
+      ),
+    );
+    Future<void> pumpFor(Duration duration) async {
+      final time = Stopwatch()..start();
+      while (time.elapsed < duration) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    await pumpFor(const Duration(seconds: 2));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+    await pumpFor(const Duration(seconds: 4));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+    final driven = route.geometry.first.distanceTo(controller.state!.position);
+    expect(driven, greaterThan(5));
+    final camera = MapController.of(
+      tester.element(find.byType(NavigationLayer)),
+    ).getCamera();
+    expect(
+      camera.center.toGeoPoint().distanceTo(controller.state!.position),
+      lessThan(60),
+    );
+
+    // The keys of the car don't press the buttons.
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await pumpFor(const Duration(milliseconds: 200));
+    expect(hasEnded, isFalse);
     await tester.pumpWidget(const SizedBox());
   });
 

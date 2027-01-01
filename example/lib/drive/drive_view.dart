@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:navigation_example/drive/car.dart';
 import 'package:navigation_example/drive/car_controls_view.dart';
 import 'package:navigation_example/drive/car_layer.dart';
-import 'package:navigation_example/trip_options.dart';
 
 /// A navigation with a car that the user drives, to try what happens away from
 /// the route.
@@ -22,7 +21,11 @@ class const DriveView({
 
   /// Called each second with the place of the car.
   required final ValueChanged<DeviceLocation> onLocation,
-  required final MapChoice map,
+  required final MapStyle mapStyle,
+
+  /// The camera comes as close as this, or a bit closer.
+  required final CameraZoom zoom,
+  required final double pitch,
   required final NavigationLabels labels,
   required final NavigationStyle style,
   required final Set<NavigationPart> hidden,
@@ -66,6 +69,9 @@ class _DriveViewState extends State<DriveView>
   double _sinceLocation = 0;
 
   NavigationCamera _camera = .following;
+
+  /// Whether the camera arrived at the car and moves along.
+  bool _isTracking = true;
   MapController? _map;
 
   /// The direction and the zoom of the camera. They follow the car a bit late,
@@ -73,14 +79,19 @@ class _DriveViewState extends State<DriveView>
   late double _bearing;
   double _zoom = 18;
 
+  /// How much the camera is still away from the car.
+  double _offsetLat = 0;
+  double _offsetLon = 0;
+  double _offsetPitch = 0;
+
   /// How many levels the user zoomed in.
   double _zoomed = 0;
 
   @override
   void initState() {
     super.initState();
-    final line = widget.controller.route!.geometry;
-    _car = Car(position: line.first, heading: line.first.courseTo(line[1]));
+    final route = widget.controller.route!;
+    _car = Car(position: route.geometry.first, heading: route.courseAt(0));
     _bearing = _car.heading;
     widget.onLocation(_car.locate(DateTime.now()));
     _ticker.start();
@@ -93,7 +104,18 @@ class _DriveViewState extends State<DriveView>
     super.dispose();
   }
 
-  void _readControls() {
+  /// Keeps the keys of the car from moving the focus and pressing buttons.
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) =>
+      const [
+        _left,
+        _right,
+        _gas,
+        _brake,
+      ].any((keys) => keys.contains(event.physicalKey))
+      ? .handled
+      : .ignored;
+
+  void _readControls(double seconds) {
     final keys = HardwareKeyboard.instance.physicalKeysPressed;
     final target = switch ((
       _left.any(keys.contains),
@@ -105,7 +127,8 @@ class _DriveViewState extends State<DriveView>
     };
     _controls
       // A key is either pressed or not, so the wheel needs some time.
-      ..steering += (target - _controls.steering) * 0.2
+      ..steering =
+          target + (_controls.steering - target) * exp(-seconds / 0.075)
       ..isGasPressed = _touch.isGasPressed || _gas.any(keys.contains)
       ..isBrakePressed = _touch.isBrakePressed || _brake.any(keys.contains);
   }
@@ -117,7 +140,7 @@ class _DriveViewState extends State<DriveView>
       (elapsed - _lastTick).inMicroseconds / Duration.microsecondsPerSecond,
     );
     _lastTick = elapsed;
-    _readControls();
+    _readControls(seconds);
     _car.drive(_controls, seconds);
     _sinceLocation += seconds;
     if (_sinceLocation >= 1) {
@@ -128,23 +151,46 @@ class _DriveViewState extends State<DriveView>
     _bearing = _car.heading - _turnTo(_bearing, _car.heading) * left;
     final zoom = min(18, _maxZoom) - _car.speed.abs() / 25 + _zoomed;
     _zoom = zoom + (_zoom - zoom) * left;
-    if (_camera == .following) {
-      unawaited(
-        _map?.moveCamera(
-          .position(
-            center: _car.position.toGeographic(),
-            bearing: _bearing,
-            zoom: _zoom,
-            pitch: widget.map.pitch,
-            focus: const Alignment(0, 0.3),
-          ),
-        ),
-      );
-    }
+    _offsetLat *= left;
+    _offsetLon *= left;
+    _offsetPitch *= left;
+    if (_isTracking) unawaited(_map?.moveCamera(_cameraPosition));
     _changes.notify();
   }
 
-  double get _maxZoom => switch (widget.map.zoom) {
+  CameraUpdate get _cameraPosition => .position(
+    center: Geographic(
+      lon: _car.position.lon + _offsetLon,
+      lat: _car.position.lat + _offsetLat,
+    ),
+    bearing: _bearing,
+    zoom: _zoom,
+    pitch: widget.pitch + _offsetPitch,
+    focus: const Alignment(0, 0.3),
+  );
+
+  void _setCamera(NavigationCamera camera) {
+    setState(() => _camera = camera);
+    _isTracking = false;
+    final map = _map;
+    if (camera != .following || map == null) return;
+    unawaited(
+      map.animateCamera(_cameraPosition).then((_) {
+        if (!mounted || _camera != .following) return;
+        // The car moved on while the camera came.
+        final CameraPosition(:center, :bearing, :zoom, :pitch) = map
+            .getCamera();
+        _offsetLat = center.lat - _car.position.lat;
+        _offsetLon = _turnTo(_car.position.lon, center.lon);
+        _offsetPitch = pitch - widget.pitch;
+        _bearing = bearing;
+        _zoom = zoom;
+        _isTracking = true;
+      }),
+    );
+  }
+
+  double get _maxZoom => switch (widget.zoom) {
     DynamicZoom(:final max) => max + 1,
     FixedZoom(:final zoom) => zoom,
     _ => 18,
@@ -161,7 +207,7 @@ class _DriveViewState extends State<DriveView>
     }
     final map = _map;
     if (map == null) return;
-    setState(() => _camera = .free);
+    _setCamera(.free);
     unawaited(
       map.animateCamera(.position(zoom: map.getCamera().zoom + levels)),
     );
@@ -170,87 +216,93 @@ class _DriveViewState extends State<DriveView>
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final DriveView(:controller, :map, :labels, :style) = widget;
+      final DriveView(:controller, :labels, :style) = widget;
       // The car replaces the arrow.
-      final hidden = {...widget.hidden, NavigationPart.user};
+      final hidden = {
+        ...widget.hidden,
+        NavigationPart.user,
+        // The gas needs their place on a phone in landscape.
+        if (constraints.maxHeight < 440) NavigationPart.zoomButtons,
+      };
       final covered = NavigationOverlay.coveredBy(
         constraints.biggest,
         safeArea: MediaQuery.paddingOf(context),
         hidden: hidden,
       );
-      return Stack(
-        children: [
-          MapLibreMap(
-            options: MapOptions(
-              style: map.style,
-              padding: covered,
-              // The keys are for the car.
-              gestures: const .new(keyboard: null),
-              initCamera: .position(
-                center: _car.position.toGeographic(),
-                zoom: _zoom,
-                bearing: _bearing,
-                pitch: map.pitch,
+      return Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: Stack(
+          children: [
+            MapLibreMap(
+              options: MapOptions(
+                style: widget.mapStyle,
+                padding: covered,
+                // The keys are for the car.
+                gestures: const .new(keyboard: null),
+                initCamera: .position(
+                  center: _car.position.toGeographic(),
+                  zoom: _zoom,
+                  bearing: _bearing,
+                  pitch: widget.pitch,
+                ),
               ),
+              onMapCreated: (map) => _map = map,
+              children: [
+                NavigationLayer(
+                  controller: controller,
+                  // The car moves the camera instead of the place on the route.
+                  camera: _camera == .overview ? .overview : .free,
+                  onCameraChanged: _setCamera,
+                  style: style,
+                  labels: labels,
+                  hidden: hidden,
+                ),
+                MapChild(
+                  onCameraMoveStart: (event) {
+                    if (event.reason == .gesture) _setCamera(.free);
+                  },
+                  child: CarLayer(
+                    car: _car,
+                    controls: _controls,
+                    changes: _changes,
+                  ),
+                ),
+                SourceAttribution(
+                  backgroundColor: style.surfaceColor,
+                  iconColor: style.onSurfaceColor,
+                  textStyle: style.text(style.onSurfaceColor, size: 12),
+                  padding: .only(
+                    right: 10,
+                    bottom:
+                        covered.bottom -
+                        MediaQuery.paddingOf(context).bottom +
+                        10,
+                  ),
+                ),
+              ],
             ),
-            onMapCreated: (map) => _map = map,
-            children: [
-              NavigationLayer(
+            Positioned(
+              left: covered.left + 16,
+              right: covered.right + 16,
+              bottom: covered.bottom + 56,
+              child: CarControlsView(controls: _touch),
+            ),
+            Positioned.fill(
+              child: NavigationOverlay(
                 controller: controller,
-                // The car moves the camera instead of the place on the route.
-                camera: _camera == .overview ? .overview : .free,
-                onCameraChanged: (camera) => setState(() => _camera = camera),
+                isFollowing: _camera == .following,
+                onFollowingChanged: (isFollowing) =>
+                    _setCamera(isFollowing ? .following : .overview),
+                onZoom: _zoomBy,
+                onEnd: widget.onEnd,
                 style: style,
                 labels: labels,
                 hidden: hidden,
               ),
-              MapChild(
-                onCameraMoveStart: (event) {
-                  if (event.reason == .gesture) {
-                    setState(() => _camera = .free);
-                  }
-                },
-                child: CarLayer(
-                  car: _car,
-                  controls: _controls,
-                  changes: _changes,
-                ),
-              ),
-              SourceAttribution(
-                backgroundColor: style.surfaceColor,
-                iconColor: style.onSurfaceColor,
-                textStyle: style.text(style.onSurfaceColor, size: 12),
-                padding: .only(
-                  right: 10,
-                  bottom:
-                      covered.bottom -
-                      MediaQuery.paddingOf(context).bottom +
-                      10,
-                ),
-              ),
-            ],
-          ),
-          Positioned(
-            left: covered.left + 16,
-            right: 16,
-            bottom: covered.bottom + 56,
-            child: CarControlsView(controls: _touch),
-          ),
-          Positioned.fill(
-            child: NavigationOverlay(
-              controller: controller,
-              isFollowing: _camera == .following,
-              onFollowingChanged: (isFollowing) => setState(
-                () => _camera = isFollowing ? .following : .overview,
-              ),
-              onZoom: _zoomBy,
-              onEnd: widget.onEnd,
-              style: style,
-              labels: labels,
-              hidden: hidden,
             ),
-          ),
-        ],
+          ],
+        ),
       );
     },
   );

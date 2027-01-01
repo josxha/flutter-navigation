@@ -115,6 +115,7 @@ void main() {
         at(4, 0),
         at(4, 300),
         at(4, 700),
+        at(4, 720),
         at(4, 1000),
         at(1000, 1004),
       ]);
@@ -127,8 +128,10 @@ void main() {
             'end_node': {'traffic_signal': true},
           },
           {'end_shape_index': 2, 'traffic_signal': true},
-          {'end_shape_index': 3, 'traffic_signal': false},
-          {'end_shape_index': 4},
+          // The other side of the same junction.
+          {'end_shape_index': 3, 'traffic_signal': true},
+          {'end_shape_index': 4, 'traffic_signal': false},
+          {'end_shape_index': 5},
         ],
       });
       expect(valuesOf(controls), [
@@ -147,6 +150,43 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('splits a long route into several requests', () async {
+      final sizes = <int>[];
+      final controls =
+          await ValhallaTrafficControlService(
+            url: Uri.parse('https://example.com/trace_attributes'),
+            costing: 'auto',
+            maxRequestDistance: 700,
+            client: MockClient((request) async {
+              final {'encoded_polyline': shape as String} =
+                  jsonDecode(request.body) as Map<String, Object?>;
+              sizes.add(decodePolyline(shape, 6).length);
+              return http.Response(
+                jsonEncode({
+                  'shape': shape,
+                  'edges': [
+                    {'end_shape_index': 1, 'traffic_signal': true},
+                  ],
+                }),
+                200,
+              );
+            }),
+          ).requestTrafficControls(
+            NavigationRoute(
+              geometry: [for (var i = 0; i <= 6; i++) at(0, 300.0 * i)],
+              steps: const [
+                RouteStep(startIndex: 0, endIndex: 6, duration: 60),
+              ],
+            ),
+          );
+      expect(sizes, [3, 3, 3]);
+      expect(valuesOf(controls), [
+        (TrafficControlType.trafficLight, 300),
+        (TrafficControlType.trafficLight, 900),
+        (TrafficControlType.trafficLight, 1500),
+      ]);
     });
 
     test('throws if the response is not valid', () async {
@@ -182,7 +222,7 @@ void main() {
       onError: (error, _) => errors.add(error),
     )..start(NavigationSession(northAndEast), locations.stream);
     expect(controller.trafficControls, isEmpty);
-    answers[0].complete(lights);
+    answers[0].complete(lights.reversed.toList());
     await tester.pump();
     expect(controller.trafficControls, lights);
     locations.add(location(at(0, 200)));

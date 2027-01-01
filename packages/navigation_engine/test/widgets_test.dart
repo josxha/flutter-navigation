@@ -341,13 +341,13 @@ void main() {
           Locale('en', 'US'),
           Locale('en', 'GB'),
           Locale('es', 'MX'),
-          Locale('es', 'US'),
+          Locale('es', 'ES'),
           Locale('pt'),
           Locale('ja'),
         ])
           NavigationLabels.forLocale(locale).uses24HourFormat,
       ],
-      [true, false, true, true, false, true, false],
+      [true, false, true, false, true, true, false],
     );
   });
 }

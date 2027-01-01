@@ -94,16 +94,20 @@ NavigationRoute _readRoute(
       final RouteStep(:startIndex, :endIndex) =
           steps[steps.length - legSteps.length + i];
       for (final intersection in step.objects('intersections')) {
-        for (final type in TrafficControlType.values) {
-          if (intersection[type.osrmName] != true) continue;
-          final position = _readPosition(intersection['location']! as List);
-          var nearest = startIndex;
-          for (var i = startIndex; i <= endIndex; i++) {
-            if (geometry[i].distanceTo(position) <
-                geometry[nearest].distanceTo(position)) {
-              nearest = i;
-            }
+        final types = [
+          for (final MapEntry(:key, :value) in _trafficControls.entries)
+            if (intersection[key] == true) value,
+        ];
+        if (types.isEmpty) continue;
+        final position = _readPosition(intersection['location']! as List);
+        var nearest = startIndex;
+        for (var point = startIndex; point <= endIndex; point++) {
+          if (geometry[point].distanceTo(position) <
+              geometry[nearest].distanceTo(position)) {
+            nearest = point;
           }
+        }
+        for (final type in types) {
           controls.add((type, nearest));
         }
       }
@@ -144,24 +148,29 @@ NavigationRoute _readRoute(
   );
 }
 
+/// What Mapbox calls the traffic controls at an intersection.
+const Map<String, TrafficControlType> _trafficControls = {
+  'traffic_signal': .trafficLight,
+  'stop_sign': .stop,
+  'yield_sign': .giveWay,
+  'railway_crossing': .railwayCrossing,
+};
+
+/// Changes the points of [controls] to distances from the start.
 List<TrafficControl> _placeControls(
   List<(TrafficControlType, int)> controls,
   List<GeoPoint> geometry,
 ) {
+  final placed = <TrafficControl>[];
   var distance = 0.0;
   var index = 0;
-  return [
-    for (final (type, end) in controls)
-      TrafficControl(
-        type: type,
-        distance: () {
-          for (; index < end; index++) {
-            distance += geometry[index].distanceTo(geometry[index + 1]);
-          }
-          return distance;
-        }(),
-      ),
-  ];
+  for (final (type, end) in controls) {
+    for (; index < end; index++) {
+      distance += geometry[index].distanceTo(geometry[index + 1]);
+    }
+    placed.add(.new(type: type, distance: distance));
+  }
+  return placed;
 }
 
 /// Finds the place of each of the [waypoints] on the line. [legEnds] are the
