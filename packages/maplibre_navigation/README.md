@@ -1,9 +1,10 @@
 # maplibre_navigation
 
 [![pub.dev](https://img.shields.io/pub/v/maplibre_navigation?include_prereleases)](https://pub.dev/packages/maplibre_navigation)
+[![GitHub stars](https://img.shields.io/github/stars/josxha/flutter-navigation?style=flat&logo=github)](https://github.com/josxha/flutter-navigation)
+[![likes](https://img.shields.io/pub/likes/maplibre_navigation?logo=flutter)](https://pub.dev/packages/maplibre_navigation)
 [![pub points](https://img.shields.io/pub/points/maplibre_navigation)](https://pub.dev/packages/maplibre_navigation/score)
 [![pub downloads](https://img.shields.io/pub/dm/maplibre_navigation)](https://pub.dev/packages/maplibre_navigation)
-[![GitHub stars](https://img.shields.io/github/stars/josxha/flutter-navigation?style=flat)](https://github.com/josxha/flutter-navigation)
 [![codecov](https://codecov.io/gh/josxha/flutter-navigation/graph/badge.svg?component=maplibre_navigation)](https://codecov.io/gh/josxha/flutter-navigation?components%5B0%5D=maplibre_navigation)
 
 Turn-by-turn navigation on a [MapLibre](https://pub.dev/packages/maplibre) map

@@ -1,9 +1,10 @@
 # navigation_engine
 
 [![pub.dev](https://img.shields.io/pub/v/navigation_engine?include_prereleases)](https://pub.dev/packages/navigation_engine)
+[![GitHub stars](https://img.shields.io/github/stars/josxha/flutter-navigation?style=flat&logo=github)](https://github.com/josxha/flutter-navigation)
+[![likes](https://img.shields.io/pub/likes/navigation_engine?logo=flutter)](https://pub.dev/packages/navigation_engine)
 [![pub points](https://img.shields.io/pub/points/navigation_engine)](https://pub.dev/packages/navigation_engine/score)
 [![pub downloads](https://img.shields.io/pub/dm/navigation_engine)](https://pub.dev/packages/navigation_engine)
-[![GitHub stars](https://img.shields.io/github/stars/josxha/flutter-navigation?style=flat)](https://github.com/josxha/flutter-navigation)
 [![codecov](https://codecov.io/gh/josxha/flutter-navigation/graph/badge.svg?component=navigation_engine)](https://codecov.io/gh/josxha/flutter-navigation?components%5B0%5D=navigation_engine)
 
 Turn-by-turn navigation for Flutter in pure Dart, for any map and any routing
