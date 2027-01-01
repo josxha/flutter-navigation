@@ -4,4 +4,6 @@
   an estimated position without GPS, saved trips and simulated drives.
 - Requests to Valhalla, OSRM, GraphHopper, Mapbox and MapTiler, with an optional cache.
 - `NavigationController` with new routes, voice instructions and estimates.
-- Widgets for the instructions, lanes, speed limit and progress of a trip.
+- Widgets for the instructions, lanes, speed, speed limit and progress of a trip. Each
+  part can be hidden.
+- Metric, imperial and nautical units.

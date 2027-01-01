@@ -11,7 +11,8 @@ final class const SimulatedDrive(
   /// The time between two locations.
   final Duration interval = const Duration(seconds: 1),
 
-  /// How many times faster than the routing service expects.
+  /// How many times faster than the routing service expects. The speed of the
+  /// locations stays the expected one, to show it as on a real drive.
   final double speedFactor = 1,
 
   /// How far from the start of the route the drive begins, in meters.
@@ -34,7 +35,7 @@ final class const SimulatedDrive(
         accuracy: 5,
         time: start.add(interval * i),
         course: route.courseAt(distance),
-        speed: isEnd ? 0 : (next - distance) / seconds,
+        speed: isEnd ? 0 : (next - distance) / seconds / speedFactor,
       );
       if (isEnd) return;
     }

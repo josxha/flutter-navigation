@@ -17,6 +17,10 @@
 
 ## Widgets
 
+- **Parts to hide are a set of `NavigationPart`**, not a `bool` for each. One value
+  goes through all widgets, and a new part needs no new parameter.
+- **The speed is red by the rounded numbers that the user sees.** Otherwise, 50 of 50
+  could be red.
 - **All texts are in `NavigationLabels`, and all colors in `NavigationStyle`.** The
   widgets use no theme, as there is no design library. The colors of road signs are
   the exception, as the law sets them.
@@ -24,7 +28,6 @@
   for the map. The parts that don't fit leave out the less important ones.
 - **The panels beside the map are at the left in every language**, so that the map
   knows its free area without the language.
-
 - **Screen readers announce the maneuver, but not the distance.** The distance
   changes every second near a turn, and would talk over the voice.
 
@@ -41,9 +44,10 @@
   the arrow does.
 - **The arrow at the next maneuver is made of lines in meters**, not of an icon. It
   lies on the road at each pitch, and needs no image.
-- **The camera zooms by the distance to the next maneuver**, so that it comes into
-  view about 150 m before it at the zoom 17. The speed doesn't count, as the distance
-  already is large on fast roads.
+- **The camera shows 12 seconds of the road ahead, or up to the next maneuver if that
+  is closer.** A phone shows about 150 m at the zoom 17. By default, the speed is the
+  one of the road, as the zoom would change at each traffic light with the one of the
+  user.
 - **The arrow of the user is half transparent while the position is estimated.**
 
 ## Example app

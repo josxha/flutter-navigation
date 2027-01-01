@@ -8,9 +8,25 @@
 ## The whole screen
 
 `NavigationView` has the map and all [widgets](widgets.md#widgets) above it. Its
-`zoom` and `pitch` set the camera while it follows the user. Far from the next
-maneuver, the camera zooms out to `minZoom`. `mapChildren` adds
+[`zoom`](#zoom), `pitch` and `alignment` set the camera while it follows the user.
+[`hidden`](widgets.md#hide-parts) leaves out parts of it. `mapChildren` adds
 widgets and layers of your own to the map.
+
+### Zoom
+
+By default, the camera shows more of the road ahead on fast roads, and zooms in to the
+next maneuver while it comes closer:
+
+| `zoom`                                | The camera                                       |
+|---------------------------------------|--------------------------------------------------|
+| `.dynamic()`                          | Uses the speed limit, or the expected speed      |
+| `.dynamic(speed: .user)`              | Uses the speed of the user                       |
+| `.dynamic(speed: null)`               | Uses only the next maneuver                      |
+| `.dynamic(showsManeuver: false)`      | Uses only the speed                              |
+| `.fixed(17)`                          | Keeps the same zoom                              |
+
+`min` and `max` limit the dynamic zoom, and `lookAhead` is the time of the road ahead
+that it shows.
 
 ## Your own map
 

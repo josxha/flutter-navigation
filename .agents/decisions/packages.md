@@ -20,6 +20,11 @@
 - **`navigation_engine` has its own `GeoPoint` instead of `Geographic` of
   geobase.** One type is not worth a dependency that adds six packages for apps
   with another map. `maplibre_navigation` converts between the two.
+- **New values of enums and new variants of sealed classes are no breaking change.**
+  So use them for settings where more choices can come later, instead of several
+  parameters that exclude each other. The docs tell users to have a default case.
+- **Every behavior can be changed and turned off.** An app should not have to copy a
+  widget because of one part.
 - **Dart 3.13 and Flutter 3.47 are the minimum**, the same as `maplibre`.
 - **BSD-3-Clause.** Ferrostar has the same license, which asks for its copyright
   notice with ported code. So it is in the `LICENSE` of `navigation_engine`, and

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
+import 'package:maplibre_navigation/src/camera_zoom.dart';
 import 'package:maplibre_navigation/src/conversions.dart';
 import 'package:maplibre_navigation/src/navigation_layer.dart';
 import 'package:navigation_engine/navigation_engine.dart';
@@ -30,15 +31,18 @@ class const NavigationView({
   /// The texts.
   final NavigationLabels labels = const NavigationLabels(),
 
-  /// The zoom while following, close to the next maneuver.
-  final double zoom = 17,
-
-  /// How far the camera zooms out while the next maneuver is farther away. Use
-  /// the same value as [zoom] to not change it.
-  final double minZoom = 15,
+  /// The zoom while following.
+  final CameraZoom zoom = const .dynamic(),
 
   /// The pitch in degrees while following.
   final double pitch = 50,
+
+  /// Where the user is in the visible area of the map while following.
+  final Alignment alignment = const Alignment(0, 0.6),
+
+  /// The parts to leave out, for example to replace them with your own in
+  /// [mapChildren].
+  final Set<NavigationPart> hidden = const {},
 
   /// Further widgets and layers of the map, above the route.
   final List<Widget> mapChildren = const [],
@@ -58,14 +62,15 @@ class _NavigationViewState extends State<NavigationView> {
   /// How many levels the user zoomed in while following.
   double _zoomed = 0;
 
-  double get _zoom => widget.zoom + _zoomed;
-
   void _setCamera(NavigationCamera camera) => setState(() => _camera = camera);
 
   void _zoomBy(double levels) {
     if (_camera == .following) {
-      final zoom = (_zoom + levels).clamp(_minZoom, _maxZoom);
-      return setState(() => _zoomed = zoom - widget.zoom);
+      final zoom = widget.zoom.zoomFor(widget.controller.state);
+      return setState(
+        () => _zoomed =
+            (zoom + _zoomed + levels).clamp(_minZoom, _maxZoom) - zoom,
+      );
     }
     final map = _map;
     if (map == null) return;
@@ -82,6 +87,7 @@ class _NavigationViewState extends State<NavigationView> {
       final covered = NavigationOverlay.coveredBy(
         constraints.biggest,
         safeArea: MediaQuery.paddingOf(context),
+        hidden: widget.hidden,
       );
       return Stack(
         children: [
@@ -105,9 +111,10 @@ class _NavigationViewState extends State<NavigationView> {
                 camera: _camera,
                 onCameraChanged: _setCamera,
                 style: widget.style,
-                zoom: _zoom,
-                minZoom: widget.minZoom + _zoomed,
+                zoom: widget.zoom.closerBy(_zoomed),
                 pitch: widget.pitch,
+                alignment: widget.alignment,
+                hidden: widget.hidden,
               ),
               ...widget.mapChildren,
               // The attribution adds the safe area itself.
@@ -138,6 +145,7 @@ class _NavigationViewState extends State<NavigationView> {
               onEnd: widget.onEnd,
               style: widget.style,
               labels: widget.labels,
+              hidden: widget.hidden,
             ),
           ),
         ],

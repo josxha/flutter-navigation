@@ -28,7 +28,9 @@ export 'src/widgets/navigation_button.dart'
     show NavigationButton, NavigationIcon;
 export 'src/widgets/navigation_labels.dart';
 export 'src/widgets/navigation_overlay.dart';
+export 'src/widgets/navigation_part.dart';
 export 'src/widgets/navigation_style.dart';
 export 'src/widgets/speed_limit_sign.dart';
+export 'src/widgets/speedometer.dart';
 export 'src/widgets/step_list.dart';
 export 'src/widgets/trip_progress_bar.dart';

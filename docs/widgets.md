@@ -59,6 +59,7 @@ covers. Its parts also work on their own:
 | `InstructionBanner` | The next maneuver with its distance and lanes               |
 | `StepList`          | The maneuvers after it                                      |
 | `SpeedLimitSign`    | The speed limit of the road                                 |
+| `Speedometer`       | The speed of the user                                       |
 | `TripProgressBar`   | The time of arrival, and the time and distance left         |
 | `ManeuverIcon`      | The arrow of a maneuver                                     |
 | `LaneGuidance`      | The lanes of a road, and which of them to take              |
@@ -80,11 +81,37 @@ class GermanLabels extends NavigationLabels {
 }
 ```
 
-`NavigationLabels(units: .imperial)` shows miles, feet and mph.
+`NavigationLabels(units: …)` sets the units:
 
-### Speed limits
+| `units`          | Distances              | Speeds |
+|------------------|------------------------|--------|
+| `.metric`        | Meters, kilometers     | km/h   |
+| `.imperial`      | Feet, miles            | mph    |
+| `.imperialYards` | Yards, miles           | mph    |
+| `.nautical`      | Meters, nautical miles | kn     |
 
-The overlay shows the speed limit if the [routing service](routing.md) sends it.
+`speedUnit` sets another unit for speeds, such as `.metersPerSecond`. Pass the same
+`units` to the [routing service](routing.md) for the voice. Services only know metric
+and imperial units, so they use the closest ones.
 
-`NavigationStyle(speedLimitDesign: .unitedStates)` shows the American sign, and
-`showsSpeedLimit: false` none.
+### Speed
+
+The overlay shows the speed of the user, and the speed limit if the
+[routing service](routing.md) sends it. Above the limit, the speed has the
+`speedingColor` of the style.
+
+`NavigationStyle(speedLimitDesign: .unitedStates)` shows the American sign.
+
+### Hide parts
+
+`hidden` leaves out parts of the overlay and of the map, for example to replace them
+with your own:
+
+```dart
+NavigationOverlay(
+  controller: controller,
+  hidden: const {.speed, .zoomButtons},
+)
+```
+
+`NavigationPart` has all of them. Pass the same ones to `NavigationOverlay.coveredBy`.

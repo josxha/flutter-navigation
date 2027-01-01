@@ -12,6 +12,9 @@ import 'package:navigation_engine/src/segment_annotation.dart';
 class const NavigationLabels({
   /// The units of [distance] and [speed].
   final DistanceUnits units = .metric,
+
+  /// The unit of [speed]. Without it, the one of [units].
+  final SpeedUnit? speedUnit,
 }) {
   /// Shown in place of the instruction after the arrival.
   String get arrived => 'You have arrived';
@@ -118,31 +121,26 @@ class const NavigationLabels({
   /// On the American speed limit sign, and for screen readers.
   String get speedLimit => 'Speed limit';
 
-  /// The unit of [speed], for screen readers.
-  String get speedUnit => switch (units) {
-    DistanceUnits.metric => 'km/h',
-    DistanceUnits.imperial => 'mph',
-  };
+  /// What screen readers say for the speed of the user.
+  String get yourSpeed => 'Your speed';
 
-  /// The number of a [speed] in [units].
-  int speed(MaximumSpeed speed) => speed.valueIn(switch (units) {
-    DistanceUnits.metric => .kilometersPerHour,
-    DistanceUnits.imperial => .milesPerHour,
-  }).round();
+  /// The symbol for the unit of [speed].
+  String get speedSymbol => (speedUnit ?? units.speed).symbol;
+
+  /// The number for a speed of [metersPerSecond].
+  int speed(double metersPerSecond) =>
+      (metersPerSecond / (speedUnit ?? units.speed).inMetersPerSecond).round();
 
   /// A distance of [meters].
   String distance(double meters) {
-    final (small, perSmall, large, perLarge) = switch (units) {
-      DistanceUnits.metric => ('m', 1.0, 'km', 1000.0),
-      DistanceUnits.imperial => ('ft', 0.3048, 'mi', 1609.344),
-    };
-    // Small units up to 950 m or 950 ft.
-    final count = meters / perSmall;
+    // The small unit up to 950, such as 950 m.
+    final count = meters / units.metersPerSmall;
     final step = count < 300 ? 10 : 50;
     final rounded = (count / step).round() * step;
-    if (rounded < 1000) return '$rounded $small';
-    final largeCount = meters / perLarge;
-    return '${largeCount.toStringAsFixed(largeCount < 9.95 ? 1 : 0)} $large';
+    if (rounded < 1000) return '$rounded ${units.smallSymbol}';
+    final largeCount = meters / units.metersPerLarge;
+    return '${largeCount.toStringAsFixed(largeCount < 9.95 ? 1 : 0)} '
+        '${units.largeSymbol}';
   }
 
   /// A time span, such as the rest of the trip.

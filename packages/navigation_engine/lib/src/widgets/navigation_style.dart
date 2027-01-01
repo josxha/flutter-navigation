@@ -38,8 +38,8 @@ class const NavigationStyle({
   /// The icon on [endColor].
   final Color onEndColor = const Color(0xFFFFFFFF),
 
-  /// Whether to show the speed limit, if the routing service sends it.
-  final bool showsSpeedLimit = true,
+  /// The speed of the user above the speed limit.
+  final Color speedingColor = const Color(0xFFC62828),
 
   /// The sign for the speed limit.
   final SpeedLimitDesign speedLimitDesign = .vienna,
@@ -53,6 +53,7 @@ class const NavigationStyle({
     surfaceColor: Color(0xFF1E2329),
     onSurfaceColor: Color(0xFFF1F3F5),
     traveledColor: Color(0xFF5B6570),
+    speedingColor: Color(0xFFFF8A80),
   );
 
   /// A copy with other values.
@@ -68,7 +69,7 @@ class const NavigationStyle({
     Color? turnArrowColor,
     Color? endColor,
     Color? onEndColor,
-    bool? showsSpeedLimit,
+    Color? speedingColor,
     SpeedLimitDesign? speedLimitDesign,
     TextStyle? textStyle,
   }) => NavigationStyle(
@@ -83,7 +84,7 @@ class const NavigationStyle({
     turnArrowColor: turnArrowColor ?? this.turnArrowColor,
     endColor: endColor ?? this.endColor,
     onEndColor: onEndColor ?? this.onEndColor,
-    showsSpeedLimit: showsSpeedLimit ?? this.showsSpeedLimit,
+    speedingColor: speedingColor ?? this.speedingColor,
     speedLimitDesign: speedLimitDesign ?? this.speedLimitDesign,
     textStyle: textStyle ?? this.textStyle,
   );

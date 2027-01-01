@@ -58,10 +58,7 @@ class ValhallaService extends RoutingService {
       ],
       'costing': costing,
       'language': language,
-      'units': switch (units) {
-        .metric => 'kilometers',
-        .imperial => 'miles',
-      },
+      'units': units.isImperial ? 'miles' : 'kilometers',
       if (alternatives > 0) 'alternates': alternatives,
       'format': 'osrm',
       'shape_format': 'polyline6',

@@ -1,0 +1,38 @@
+/// A part of the navigation that an app can hide.
+enum NavigationPart {
+  /// The next maneuver, at the top.
+  instructions,
+
+  /// The lanes to take.
+  lanes,
+
+  /// The list of the next steps, which a tap on the maneuver shows.
+  steps,
+
+  /// The time and distance left, and the button that ends the navigation.
+  tripProgress,
+
+  /// The speed limit, if the routing service sends it.
+  speedLimit,
+
+  /// The speed of the user, if the device knows it.
+  speed,
+
+  /// The name of the road.
+  roadName,
+
+  /// The button for the voice.
+  muteButton,
+
+  /// The button that switches between the user and the whole route.
+  cameraButton,
+
+  /// The buttons that zoom.
+  zoomButtons,
+
+  /// The arrow on the route at the next maneuver.
+  turnArrow,
+
+  /// The other color of the route behind the user.
+  traveledRoute,
+}

@@ -151,6 +151,26 @@ void main() {
     expect(find.text('SPEED\nLIMIT'), findsOne);
   });
 
+  testWidgets('Speedometer changes its color above the speed limit', (
+    tester,
+  ) async {
+    Future<Color?> colorAt(double kilometersPerHour) async {
+      await pump(
+        tester,
+        Speedometer(
+          speed: kilometersPerHour / 3.6,
+          speedLimit: const MaximumSpeed(50, .kilometersPerHour),
+        ),
+      );
+      return tester.widget<Text>(find.text('km/h')).style?.color;
+    }
+
+    const style = NavigationStyle();
+    expect(await colorAt(50.4), style.onSurfaceColor);
+    expect(find.bySemanticsLabel('Your speed 50 km/h'), findsOne);
+    expect(await colorAt(51), style.speedingColor);
+  });
+
   testWidgets('TripProgressBar shows what is left', (tester) async {
     var ended = 0;
     await pump(tester, TripProgressBar(state: state, onEnd: () => ended++));
@@ -188,6 +208,13 @@ void main() {
       '650 ft',
       '1.0 mi',
     ]);
+    const yards = NavigationLabels(units: .imperialYards);
+    expect(<double>[91.44, 1609.344].map(yards.distance), ['100 yd', '1.0 mi']);
+    const nautical = NavigationLabels(units: .nautical);
+    expect(<double>[200, 3704].map(nautical.distance), ['200 m', '2.0 nmi']);
+    expect((nautical.speed(10), nautical.speedSymbol), (19, 'kn'));
+    const mixed = NavigationLabels(speedUnit: .metersPerSecond);
+    expect((mixed.speed(10), mixed.speedSymbol), (10, 'm/s'));
     expect(metric.duration(const Duration(seconds: 61)), '2 min');
     expect(metric.duration(const Duration(minutes: 135)), '2 h 15 min');
     final time = DateTime(2027, 1, 1, 0, 5);

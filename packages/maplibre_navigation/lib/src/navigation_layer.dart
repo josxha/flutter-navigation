@@ -5,8 +5,8 @@ import 'dart:typed_data';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
+import 'package:maplibre_navigation/src/camera_zoom.dart';
 import 'package:maplibre_navigation/src/conversions.dart';
-import 'package:maplibre_navigation/src/following_zoom.dart';
 import 'package:maplibre_navigation/src/turn_arrow.dart';
 import 'package:maplibre_navigation/src/user_arrow.dart';
 import 'package:maplibre_navigation/src/user_motion.dart';
@@ -42,18 +42,17 @@ class const NavigationLayer({
   /// The colors of the route and the user.
   final NavigationStyle style = const NavigationStyle(),
 
-  /// The zoom while following, close to the next maneuver.
-  final double zoom = 17,
-
-  /// How far the camera zooms out while the next maneuver is farther away. Use
-  /// the same value as [zoom] to not change it.
-  final double minZoom = 15,
+  /// The zoom while following.
+  final CameraZoom zoom = const .dynamic(),
 
   /// The pitch in degrees while following.
   final double pitch = 50,
 
   /// Where the user is in the visible area of the map while following.
   final Alignment alignment = const Alignment(0, 0.6),
+
+  /// The parts to leave out. Only those on the map count here.
+  final Set<NavigationPart> hidden = const {},
 }) extends StatefulWidget {
   @override
   State<NavigationLayer> createState() => _NavigationLayerState();
@@ -148,7 +147,6 @@ class _NavigationLayerState extends State<NavigationLayer>
     if (widget.controller != old.controller ||
         widget.camera != old.camera ||
         widget.zoom != old.zoom ||
-        widget.minZoom != old.minZoom ||
         widget.alignment != old.alignment ||
         widget.pitch != old.pitch) {
       _moveCamera();
@@ -253,14 +251,7 @@ class _NavigationLayerState extends State<NavigationLayer>
   }
 
   /// The zoom while following.
-  double get _zoom => followingZoom(
-    switch (_current) {
-      final state? when state.status == .onRoute => state.distanceToManeuver,
-      _ => 0,
-    },
-    zoom: widget.zoom,
-    minZoom: widget.minZoom,
-  );
+  double get _zoom => widget.zoom.zoomFor(_current);
 
   /// Moves the camera with the user. Returns whether it has arrived.
   bool _trackUser(double seconds) {
@@ -385,6 +376,10 @@ class _NavigationLayerState extends State<NavigationLayer>
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
+    final showsTraveled = !widget.hidden.contains(NavigationPart.traveledRoute);
+    final turnArrow = widget.hidden.contains(NavigationPart.turnArrow)
+        ? const <Feature<LineString>>[]
+        : _turnArrow;
     return MapChild(
       onCameraMoveStart: _onCameraMoveStart,
       layers: [
@@ -394,16 +389,22 @@ class _NavigationLayerState extends State<NavigationLayer>
           scale: 1.4,
         ),
         _RouteLineLayer(list: _line, color: style.routeColor),
-        _RouteLineLayer(list: _traveled, color: style.traveledColor),
-        _RouteLineLayer(list: _traveledEnd, color: style.traveledColor),
         _RouteLineLayer(
-          list: _turnArrow,
+          list: showsTraveled ? _traveled : const [],
+          color: style.traveledColor,
+        ),
+        _RouteLineLayer(
+          list: showsTraveled ? _traveledEnd : const [],
+          color: style.traveledColor,
+        ),
+        _RouteLineLayer(
+          list: turnArrow,
           color: style.routeBorderColor,
           scale: 0.8,
           minZoom: _turnArrowMinZoom,
         ),
         _RouteLineLayer(
-          list: _turnArrow,
+          list: turnArrow,
           color: style.turnArrowColor,
           scale: 0.5,
           minZoom: _turnArrowMinZoom,

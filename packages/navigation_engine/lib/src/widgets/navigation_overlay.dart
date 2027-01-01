@@ -1,12 +1,15 @@
 import 'package:flutter/widgets.dart';
+import 'package:navigation_engine/src/device_location.dart';
 import 'package:navigation_engine/src/navigation_controller.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/trip_state.dart';
 import 'package:navigation_engine/src/widgets/instruction_banner.dart';
 import 'package:navigation_engine/src/widgets/navigation_button.dart';
 import 'package:navigation_engine/src/widgets/navigation_labels.dart';
+import 'package:navigation_engine/src/widgets/navigation_part.dart';
 import 'package:navigation_engine/src/widgets/navigation_style.dart';
 import 'package:navigation_engine/src/widgets/speed_limit_sign.dart';
+import 'package:navigation_engine/src/widgets/speedometer.dart';
 import 'package:navigation_engine/src/widgets/step_list.dart';
 import 'package:navigation_engine/src/widgets/trip_progress_bar.dart';
 
@@ -37,6 +40,9 @@ class const NavigationOverlay({
   /// for that.
   final VoidCallback? onEnd,
 
+  /// The parts to leave out, for example to replace them with your own.
+  final Set<NavigationPart> hidden = const {},
+
   /// The colors and text styles.
   final NavigationStyle style = const NavigationStyle(),
 
@@ -65,12 +71,20 @@ class const NavigationOverlay({
   /// user and the route in the rest. [safeArea] is the [MediaQueryData.padding]
   /// around the map.
   ///
-  /// The panels beside the map are at the left in every language.
-  static EdgeInsets coveredBy(Size size, {EdgeInsets safeArea = .zero}) =>
-      safeArea +
-      (_isWide(size)
-          ? const .only(left: _panelWidth + 2 * _margin)
-          : const .only(top: 165, bottom: 80));
+  /// Pass the same [hidden] parts as to the overlay. The panels beside the map
+  /// are at the left in every language.
+  static EdgeInsets coveredBy(
+    Size size, {
+    EdgeInsets safeArea = .zero,
+    Set<NavigationPart> hidden = const {},
+  }) {
+    final hasTop = !hidden.contains(NavigationPart.instructions);
+    final hasBottom = !hidden.contains(NavigationPart.tripProgress);
+    return safeArea +
+        (_isWide(size)
+            ? .only(left: hasTop || hasBottom ? _panelWidth + 2 * _margin : 0)
+            : .only(top: hasTop ? 165 : 0, bottom: hasBottom ? 80 : 0));
+  }
 
   @override
   State<NavigationOverlay> createState() => _NavigationOverlayState();
@@ -78,6 +92,8 @@ class const NavigationOverlay({
 
 class _NavigationOverlayState extends State<NavigationOverlay> {
   bool _showsSteps = false;
+
+  bool _shows(NavigationPart part) => !widget.hidden.contains(part);
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -99,41 +115,52 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
   Widget _build({required bool isWide}) {
     final NavigationOverlay(:controller, :style, :labels) = widget;
     final state = controller.state;
-    final banner = InstructionBanner(
-      state: state,
-      isRerouting: controller.isRerouting,
-      isExpanded: _showsSteps,
-      onExpandedChanged: (isExpanded) =>
-          setState(() => _showsSteps = isExpanded),
-      style: style,
-      labels: labels,
-    );
-    final progress = TripProgressBar(
-      state: state,
-      onEnd: widget.onEnd,
-      style: style,
-      labels: labels,
-    );
+    final banner = !_shows(.instructions)
+        ? null
+        : InstructionBanner(
+            state: state,
+            isRerouting: controller.isRerouting,
+            isExpanded: _showsSteps && _shows(.steps),
+            onExpandedChanged: _shows(.steps)
+                ? (isExpanded) => setState(() => _showsSteps = isExpanded)
+                : null,
+            showsLanes: _shows(.lanes),
+            style: style,
+            labels: labels,
+          );
+    final progress = !_shows(.tripProgress)
+        ? null
+        : TripProgressBar(
+            state: state,
+            onEnd: widget.onEnd,
+            style: style,
+            labels: labels,
+          );
     final roadName = _buildRoadName();
-    final speedLimit = _buildSpeedLimit();
 
     if (isWide) {
       return Row(
         textDirection: .ltr,
         crossAxisAlignment: .start,
         children: [
-          SizedBox(
-            width: NavigationOverlay._panelWidth,
-            child: Column(
-              mainAxisAlignment: .spaceBetween,
-              spacing: 12,
-              children: [
-                Flexible(child: banner),
-                progress,
-              ],
+          if (banner != null || progress != null)
+            Padding(
+              padding: const .only(right: 12),
+              child: SizedBox(
+                width: NavigationOverlay._panelWidth,
+                child: Column(
+                  mainAxisAlignment: .spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Flexible(child: banner ?? const SizedBox()),
+                    ?progress,
+                  ],
+                ),
+              ),
             ),
+          LayoutBuilder(
+            builder: (_, constraints) => _buildSpeeds(constraints.maxHeight),
           ),
-          Padding(padding: const .only(left: 12), child: speedLimit),
           Expanded(
             child: Align(alignment: .bottomCenter, child: roadName),
           ),
@@ -145,6 +172,8 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     }
     // The steps cover the map.
     if (_showsSteps &&
+        _shows(.steps) &&
+        banner != null &&
         !controller.isRerouting &&
         state != null &&
         state.status == .onRoute &&
@@ -154,24 +183,23 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
         spacing: 12,
         children: [
           Flexible(child: banner),
-          progress,
+          ?progress,
         ],
       );
     }
     return Column(
       spacing: 12,
       children: [
-        banner,
+        ?banner,
         Expanded(
           child: LayoutBuilder(
             builder: (_, constraints) => _buildBelowBanner(
               constraints.maxHeight,
-              speedLimit: speedLimit,
               roadName: roadName,
             ),
           ),
         ),
-        progress,
+        ?progress,
       ],
     );
   }
@@ -179,7 +207,6 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
   /// The parts on the map that fit in [height], between the panels.
   Widget _buildBelowBanner(
     double height, {
-    required Widget? speedLimit,
     required Widget? roadName,
   }) {
     // The buttons for the voice and the camera matter more than the road.
@@ -194,8 +221,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
           crossAxisAlignment: .start,
           mainAxisAlignment: .spaceBetween,
           children: [
-            if (left >= 68) ?speedLimit,
-            const SizedBox(),
+            _buildSpeeds(left),
             _buildButtons(left),
           ],
         ),
@@ -222,13 +248,13 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     final fitting =
         (height + NavigationOverlay._margin) ~/ NavigationOverlay._buttonHeight;
     final buttons = [
-      if (controller.onSpokenInstruction != null)
+      if (_shows(.muteButton) && controller.onSpokenInstruction != null)
         _button(
           icon: isMuted ? .muted : .sound,
           label: isMuted ? labels.unmute : labels.mute,
           onPressed: () => controller.isMuted = !isMuted,
         ),
-      if (onFollowingChanged != null)
+      if (_shows(.cameraButton) && onFollowingChanged != null)
         _button(
           icon: isFollowing ? .overview : .follow,
           label: isFollowing ? labels.overview : labels.recenter,
@@ -240,7 +266,9 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
       spacing: NavigationOverlay._margin,
       children: [
         ...buttons.take(fitting),
-        if (onZoom != null && buttons.length + 2 <= fitting) ...[
+        if (_shows(.zoomButtons) &&
+            onZoom != null &&
+            buttons.length + 2 <= fitting) ...[
           _button(
             icon: .zoomIn,
             label: labels.zoomIn,
@@ -268,25 +296,53 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     color: widget.style.onSurfaceColor,
   );
 
-  /// The speed limit, while the user is on the route.
-  Widget? _buildSpeedLimit() {
+  /// The speed limit and the speed of the user, if they fit in [height].
+  Widget _buildSpeeds(double height) {
     final NavigationOverlay(:style, :labels) = widget;
-    if (!style.showsSpeedLimit) return null;
-    return switch (widget.controller.state) {
+    final state = widget.controller.state;
+    final speedLimit = switch (state) {
       TripState(
         status: .onRoute,
         annotation: SegmentAnnotation(:final MaximumSpeed speedLimit),
       ) =>
-        SpeedLimitSign(speedLimit: speedLimit, style: style, labels: labels),
+        speedLimit,
       _ => null,
     };
+    // An estimate only has the speed of some time ago.
+    final speed = state == null || state.isEstimated || state.status == .arrived
+        ? null
+        : state.location.knownSpeed;
+    const signHeight = SpeedLimitSign.maxHeight;
+    final showsSign =
+        _shows(.speedLimit) && speedLimit != null && height >= signHeight;
+    final left = showsSign
+        ? height - signHeight - NavigationOverlay._margin
+        : height;
+    return Column(
+      mainAxisSize: .min,
+      spacing: NavigationOverlay._margin,
+      children: [
+        if (showsSign)
+          SpeedLimitSign(speedLimit: speedLimit, style: style, labels: labels),
+        if (_shows(.speed) && speed != null && left >= Speedometer.size.height)
+          Speedometer(
+            speed: speed,
+            speedLimit: speedLimit,
+            style: style,
+            labels: labels,
+          ),
+      ],
+    );
   }
 
   /// The road that the user is on, while the map follows.
   Widget? _buildRoadName() {
     final style = widget.style;
     final state = widget.controller.state;
-    if (!widget.isFollowing || state == null || state.status != .onRoute) {
+    if (!_shows(.roadName) ||
+        !widget.isFollowing ||
+        state == null ||
+        state.status != .onRoute) {
       return null;
     }
     final name = state.step.roadName ?? '';

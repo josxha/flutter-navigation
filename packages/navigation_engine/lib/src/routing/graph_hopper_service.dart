@@ -61,7 +61,7 @@ class GraphHopperService extends RoutingService {
       ],
       'profile': profile,
       'locale': language,
-      'voice_units': units.name,
+      'voice_units': units.isImperial ? 'imperial' : 'metric',
       'type': 'mapbox',
       if (sendsCourse && course != null) ...{
         'headings': [course],
