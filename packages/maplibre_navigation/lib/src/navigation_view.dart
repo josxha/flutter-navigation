@@ -30,8 +30,12 @@ class const NavigationView({
   /// The texts.
   final NavigationLabels labels = const NavigationLabels(),
 
-  /// The zoom while following.
+  /// The zoom while following, close to the next maneuver.
   final double zoom = 17,
+
+  /// How far the camera zooms out while the next maneuver is farther away. Use
+  /// the same value as [zoom] to not change it.
+  final double minZoom = 15,
 
   /// The pitch in degrees while following.
   final double pitch = 50,
@@ -102,6 +106,7 @@ class _NavigationViewState extends State<NavigationView> {
                 onCameraChanged: _setCamera,
                 style: widget.style,
                 zoom: _zoom,
+                minZoom: widget.minZoom + _zoomed,
                 pitch: widget.pitch,
               ),
               ...widget.mapChildren,

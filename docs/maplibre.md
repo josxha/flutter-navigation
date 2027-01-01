@@ -8,7 +8,8 @@
 ## The whole screen
 
 `NavigationView` has the map and all [widgets](widgets.md#widgets) above it. Its
-`zoom` and `pitch` set the camera while it follows the user. `mapChildren` adds
+`zoom` and `pitch` set the camera while it follows the user. Far from the next
+maneuver, the camera zooms out to `minZoom`. `mapChildren` adds
 widgets and layers of your own to the map.
 
 ## Your own map

@@ -28,6 +28,10 @@ class const NavigationStyle({
   /// The part of the route that the user has done.
   final Color traveledColor = const Color(0xFF9AA5B1),
 
+  /// The arrow on the route at the next maneuver, with a border in
+  /// [routeBorderColor].
+  final Color turnArrowColor = const Color(0xFFFFFFFF),
+
   /// The button that ends the navigation.
   final Color endColor = const Color(0xFFC62828),
 
@@ -61,6 +65,7 @@ class const NavigationStyle({
     Color? onRouteColor,
     Color? routeBorderColor,
     Color? traveledColor,
+    Color? turnArrowColor,
     Color? endColor,
     Color? onEndColor,
     bool? showsSpeedLimit,
@@ -75,6 +80,7 @@ class const NavigationStyle({
     onRouteColor: onRouteColor ?? this.onRouteColor,
     routeBorderColor: routeBorderColor ?? this.routeBorderColor,
     traveledColor: traveledColor ?? this.traveledColor,
+    turnArrowColor: turnArrowColor ?? this.turnArrowColor,
     endColor: endColor ?? this.endColor,
     onEndColor: onEndColor ?? this.onEndColor,
     showsSpeedLimit: showsSpeedLimit ?? this.showsSpeedLimit,

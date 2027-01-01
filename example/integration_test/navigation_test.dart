@@ -27,6 +27,8 @@ void main() {
         child: NavigationView(
           controller: controller,
           // Without tiles, so that the test needs no network.
+          // The same zoom everywhere, to compare it.
+          minZoom: 17,
           mapStyle: const .json('{"version":8,"sources":{},"layers":[]}'),
         ),
       ),

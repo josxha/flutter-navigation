@@ -6,6 +6,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/src/conversions.dart';
+import 'package:maplibre_navigation/src/following_zoom.dart';
+import 'package:maplibre_navigation/src/turn_arrow.dart';
 import 'package:maplibre_navigation/src/user_arrow.dart';
 import 'package:maplibre_navigation/src/user_motion.dart';
 import 'package:navigation_engine/navigation_engine.dart';
@@ -40,8 +42,12 @@ class const NavigationLayer({
   /// The colors of the route and the user.
   final NavigationStyle style = const NavigationStyle(),
 
-  /// The zoom while following.
+  /// The zoom while following, close to the next maneuver.
   final double zoom = 17,
+
+  /// How far the camera zooms out while the next maneuver is farther away. Use
+  /// the same value as [zoom] to not change it.
+  final double minZoom = 15,
 
   /// The pitch in degrees while following.
   final double pitch = 50,
@@ -64,6 +70,9 @@ class _NavigationLayerState extends State<NavigationLayer>
   /// How fast the camera catches up with the user when it starts to track.
   static const _catchUpSeconds = 0.25;
 
+  /// How fast the tracking camera changes its zoom.
+  static const _zoomSeconds = 0.8;
+
   /// The route that [_line] shows.
   NavigationRoute? _route;
   List<Feature<LineString>> _line = const [];
@@ -76,6 +85,10 @@ class _NavigationLayerState extends State<NavigationLayer>
 
   /// How many points of the route [_traveled] has.
   int _traveledPoints = 0;
+
+  /// The arrow at the next maneuver, and the step that it is for.
+  List<Feature<LineString>> _turnArrow = const [];
+  int? _turnArrowStep;
 
   TripState? _current;
 
@@ -103,7 +116,7 @@ class _NavigationLayerState extends State<NavigationLayer>
   double _offsetLat = 0;
   double _offsetLng = 0;
   double _offsetBearing = 0;
-  double _offsetZoom = 0;
+  double _trackedZoom = 0;
   double _offsetPitch = 0;
 
   @override
@@ -135,6 +148,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     if (widget.controller != old.controller ||
         widget.camera != old.camera ||
         widget.zoom != old.zoom ||
+        widget.minZoom != old.minZoom ||
         widget.alignment != old.alignment ||
         widget.pitch != old.pitch) {
       _moveCamera();
@@ -168,6 +182,8 @@ class _NavigationLayerState extends State<NavigationLayer>
       _current = null;
       _traveled = _traveledEnd = const [];
       _traveledPoints = 0;
+      _turnArrow = const [];
+      _turnArrowStep = null;
       _line = route == null ? const [] : [_feature(route.geometry)];
       _destination = [
         if (route?.geometry.last case final end?)
@@ -183,12 +199,22 @@ class _NavigationLayerState extends State<NavigationLayer>
     if (previous != null && previous.status != .offRoute) {
       _showTraveled(previous);
     }
+    final step = state.status == .onRoute ? state.stepIndex : null;
+    if (step != _turnArrowStep) {
+      _turnArrowStep = step;
+      _turnArrow = [
+        if (step != null)
+          for (final line in createTurnArrow(state.route, step)) _feature(line),
+      ];
+    }
     _moveUser(state);
   }
 
   /// Forgets the user, so that the next trip starts where it is.
   void _reset() {
     _current = null;
+    _turnArrow = const [];
+    _turnArrowStep = null;
     _motion = UserMotion();
     _progress = 1;
     _isTracking = false;
@@ -226,6 +252,16 @@ class _NavigationLayerState extends State<NavigationLayer>
     if (_progress == 1 && hasArrived) _ticker.stop();
   }
 
+  /// The zoom while following.
+  double get _zoom => followingZoom(
+    switch (_current) {
+      final state? when state.status == .onRoute => state.distanceToManeuver,
+      _ => 0,
+    },
+    zoom: widget.zoom,
+    minZoom: widget.minZoom,
+  );
+
   /// Moves the camera with the user. Returns whether it has arrived.
   bool _trackUser(double seconds) {
     final user = _shown.value;
@@ -235,8 +271,9 @@ class _NavigationLayerState extends State<NavigationLayer>
     _offsetLat *= left;
     _offsetLng *= left;
     _offsetBearing *= left;
-    _offsetZoom *= left;
     _offsetPitch *= left;
+    final zoom = _zoom;
+    _trackedZoom = zoom + (_trackedZoom - zoom) * exp(-seconds / _zoomSeconds);
     final course = user.course;
     unawaited(
       map.moveCamera(
@@ -246,14 +283,14 @@ class _NavigationLayerState extends State<NavigationLayer>
             lat: user.position.lat + _offsetLat,
           ),
           bearing: course == null ? null : course + _offsetBearing,
-          zoom: widget.zoom + _offsetZoom,
+          zoom: _trackedZoom,
           pitch: widget.pitch + _offsetPitch,
           focus: widget.alignment,
         ),
       ),
     );
     return max(_offsetLat.abs(), _offsetLng.abs()) < 1e-7 &&
-        _offsetZoom.abs() < 0.001 &&
+        (_trackedZoom - zoom).abs() < 0.001 &&
         max(_offsetBearing.abs(), _offsetPitch.abs()) < 0.1;
   }
 
@@ -266,7 +303,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     _offsetLat = camera.center.lat - user.position.lat;
     _offsetLng = turn(user.position.lon, camera.center.lon);
     _offsetBearing = turn(user.course ?? camera.bearing, camera.bearing);
-    _offsetZoom = camera.zoom - widget.zoom;
+    _trackedZoom = camera.zoom;
     _offsetPitch = camera.pitch - widget.pitch;
     _isTracking = true;
     _startTicker();
@@ -302,7 +339,7 @@ class _NavigationLayerState extends State<NavigationLayer>
               .animateCamera(
                 .position(
                   center: user.position.toGeographic(),
-                  zoom: widget.zoom,
+                  zoom: _zoom,
                   bearing: user.course,
                   pitch: widget.pitch,
                   focus: widget.alignment,
@@ -359,6 +396,18 @@ class _NavigationLayerState extends State<NavigationLayer>
         _RouteLineLayer(list: _line, color: style.routeColor),
         _RouteLineLayer(list: _traveled, color: style.traveledColor),
         _RouteLineLayer(list: _traveledEnd, color: style.traveledColor),
+        _RouteLineLayer(
+          list: _turnArrow,
+          color: style.routeBorderColor,
+          scale: 0.8,
+          minZoom: _turnArrowMinZoom,
+        ),
+        _RouteLineLayer(
+          list: _turnArrow,
+          color: style.turnArrowColor,
+          scale: 0.5,
+          minZoom: _turnArrowMinZoom,
+        ),
         CircleLayer(
           anchor: _belowLabelsAndUser,
           points: _destination,
@@ -375,6 +424,9 @@ class _NavigationLayerState extends State<NavigationLayer>
     );
   }
 }
+
+/// The arrow is too small to see below it.
+const double _turnArrowMinZoom = 14;
 
 Feature<LineString> _feature(List<GeoPoint> line) => Feature(
   geometry: LineString.from([for (final point in line) point.toGeographic()]),
@@ -395,6 +447,7 @@ class const _RouteLineLayer({
 
   /// Scales the width.
   final double scale = 1,
+  super.minZoom,
 }) extends Layer<Feature<LineString>> {
   this : super(anchor: _belowLabelsAndUser);
 
@@ -403,6 +456,7 @@ class const _RouteLineLayer({
       LineStyleLayer(
         id: id,
         sourceId: sourceId,
+        minZoom: minZoom,
         cap: const .literal(LineCap.round),
         join: const .literal(LineJoin.round),
         color: .literal(color),

@@ -33,13 +33,18 @@
 - **The user moves along the route instead of straight from one location to the
   next**, as in the Android SDK of Ferrostar. `UserLocationLayer` of `maplibre` can't
   do that, so `NavigationLayer` has an arrow of its own.
-- **The arrow lies flat on the map**, also as on Android. The map turns an upright
+- **The arrow of the user lies flat on the map**, also as on Android. The map turns an upright
   icon by the direction of east on the screen, which is up to 12 degrees off at a
   pitch of 50.
-- **The arrow is a source and a layer of the style, with `synchronousTiling`.** The
+- **The arrow of the user is a source and a layer of the style, with `synchronousTiling`.** The
   `layers` of a map show a change some frames late, so the camera would turn before
   the arrow does.
-- **The arrow is half transparent while the position is estimated.**
+- **The arrow at the next maneuver is made of lines in meters**, not of an icon. It
+  lies on the road at each pitch, and needs no image.
+- **The camera zooms by the distance to the next maneuver**, so that it comes into
+  view about 150 m before it at the zoom 17. The speed doesn't count, as the distance
+  already is large on fast roads.
+- **The arrow of the user is half transparent while the position is estimated.**
 
 ## Example app
 
