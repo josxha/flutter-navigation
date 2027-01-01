@@ -26,4 +26,12 @@
   it if that happened too early.
 - **Each service reads its own errors.** GraphHopper has one code for all, so only the
   text tells that there is no route.
-- **`GraphHopperService` is not tested against a server**, as that needs a key.
+- **Stadia Maps has no class**, as `ValhallaService` only needs its address and the
+  content type of JSON, which the docs of Stadia Maps use.
+- **`MapboxService` takes no cache.** The terms of Mapbox forbid to store results.
+- **MapTiler gets one spoken instruction for each maneuver**, 8 seconds before it. It
+  sends the texts, but no voice instructions. We don't add the distance to the text,
+  as that needs a translation for each language.
+- **`GraphHopperService`, `MapboxService`, `MapTilerService` and the address of Stadia
+  Maps are not tested against a server**, as that needs a key. Their tests use the
+  examples of the documentation.

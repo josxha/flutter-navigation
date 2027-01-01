@@ -16,6 +16,8 @@
 - **Codecov gets the coverage of the unit tests and of the test on a map**, with a flag
   for each, as the map code only runs in the second. It never fails a pull request.
   It needs the secret `CODECOV_TOKEN`.
+- **Screenshots have no copyright notice below them**, as they only show what the
+  packages do.
 - **The demo is a WebAssembly build** without the headers for threads, which GitHub
   Pages can't send. Flutter then renders on one thread.
 - **CI checks with the minimum and the latest stable Flutter**, and runs the

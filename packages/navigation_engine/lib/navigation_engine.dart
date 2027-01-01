@@ -11,6 +11,8 @@ export 'src/navigation_session.dart';
 export 'src/off_route_rule.dart';
 export 'src/route.dart' hide RouteMatch;
 export 'src/routing/graph_hopper_service.dart';
+export 'src/routing/map_tiler_service.dart';
+export 'src/routing/mapbox_service.dart';
 export 'src/routing/osrm_service.dart';
 export 'src/routing/route_cache.dart';
 export 'src/routing/routing_exception.dart';

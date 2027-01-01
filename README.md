@@ -12,10 +12,6 @@ Windows, Linux and web.
   <img src="docs/images/wide.webp" width="541" alt="Navigation on a wide screen">
 </p>
 
-_© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
-[VersaTiles](https://versatiles.org),
-[Mapterhorn](https://mapterhorn.com/attribution)_
-
 | Package                                                | Content                                                         |
 |--------------------------------------------------------|-----------------------------------------------------------------|
 | [navigation_engine](packages/navigation_engine/)       | The navigation and its widgets, for any map and routing service |

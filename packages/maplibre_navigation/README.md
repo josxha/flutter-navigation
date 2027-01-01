@@ -10,10 +10,6 @@ for Flutter.
   <img src="../../docs/images/wide.webp" width="541" alt="Navigation on a wide screen">
 </p>
 
-_© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
-[VersaTiles](https://versatiles.org),
-[Mapterhorn](https://mapterhorn.com/attribution)_
-
 - The route, and an arrow that glides along the road
 - A camera that follows the user, or shows the whole route
 - Instructions, lanes, speed limits and the progress of the trip
