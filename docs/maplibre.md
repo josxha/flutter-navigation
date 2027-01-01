@@ -5,9 +5,6 @@
 
 ![Navigation on a wide screen](images/wide.webp)
 
-_© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
-[VersaTiles](https://versatiles.org)_
-
 ## The whole screen
 
 `NavigationView` has the map and all [widgets](widgets.md#widgets) above it. Its

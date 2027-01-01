@@ -162,6 +162,13 @@ final NavigationRoute northAndEast = NavigationRoute(
       duration: 100,
       instruction: 'Turn right',
       roadName: 'East Road',
+      spokenInstructions: [
+        // The trip ends before that.
+        SpokenInstruction(
+          text: 'You have arrived.',
+          distanceBeforeManeuver: 15,
+        ),
+      ],
     ),
     RouteStep(
       startIndex: 2,

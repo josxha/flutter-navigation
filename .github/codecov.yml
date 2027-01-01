@@ -13,3 +13,11 @@ coverage:
   status:
     project: off
     patch: off
+
+# For the badge in the README of each package.
+component_management:
+  individual_components:
+    - component_id: navigation_engine
+      paths: [packages/navigation_engine/**]
+    - component_id: maplibre_navigation
+      paths: [packages/maplibre_navigation/**]

@@ -168,8 +168,6 @@ class const StartPanel({
             'Terms',
             'https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/',
           ),
-          // The terms ask for the address of whoever runs the app.
-          _Link(_contact, 'mailto:$_contact'),
           _Link('© OpenStreetMap', 'https://www.openstreetmap.org/copyright'),
           _Link('Fix the map', 'https://www.openstreetmap.org/fixthemap'),
         ],
@@ -264,9 +262,6 @@ class const _Menu<T extends Object>({
     },
   );
 }
-
-/// Who runs the demo. Change it in your own app.
-const _contact = 'info@joscha-eckert.de';
 
 class const _Link(final String text, final String url) extends StatelessWidget {
   @override

@@ -222,6 +222,7 @@ class NavigationController extends ChangeNotifier {
         _spoken.clear();
         unawaited(_reroute(state!));
       case .arrived:
+        _speak(state!.spokenInstruction);
         _cancelRequest();
         _stopListening();
       case null:

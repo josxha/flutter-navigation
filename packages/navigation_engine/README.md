@@ -1,5 +1,12 @@
 # navigation_engine
 
+[![pub.dev](https://img.shields.io/pub/v/navigation_engine?include_prereleases)](https://pub.dev/packages/navigation_engine)
+[![GitHub stars](https://img.shields.io/github/stars/josxha/flutter-navigation?style=flat&logo=github)](https://github.com/josxha/flutter-navigation)
+[![likes](https://img.shields.io/pub/likes/navigation_engine?logo=flutter)](https://pub.dev/packages/navigation_engine)
+[![pub points](https://img.shields.io/pub/points/navigation_engine)](https://pub.dev/packages/navigation_engine/score)
+[![pub downloads](https://img.shields.io/pub/dm/navigation_engine)](https://pub.dev/packages/navigation_engine)
+[![codecov](https://codecov.io/gh/josxha/flutter-navigation/graph/badge.svg?component=navigation_engine)](https://codecov.io/gh/josxha/flutter-navigation?components%5B0%5D=navigation_engine)
+
 Turn-by-turn navigation for Flutter in pure Dart, for any map and any routing
 service.
 
@@ -9,12 +16,9 @@ service.
   <img src="../../docs/images/phone.webp" width="240" alt="Navigation on a phone">
 </p>
 
-_© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
-[VersaTiles](https://versatiles.org)_
-
 - Progress, instructions and off-route for routes in the OSRM format, such as those
   of Valhalla, OSRM, GraphHopper and Mapbox
-- Requests to Valhalla, OSRM and GraphHopper
+- Requests to Valhalla, OSRM, GraphHopper, Mapbox, MapTiler and Stadia Maps
 - A controller with new routes, voice instructions and an estimated position
   without GPS
 - Widgets for instructions, lanes, speed limits and the progress of the trip

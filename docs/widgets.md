@@ -50,9 +50,6 @@ NavigationController(
 
 <img src="images/phone.webp" width="280" alt="Navigation on a phone">
 
-_© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
-[VersaTiles](https://versatiles.org)_
-
 `NavigationOverlay` has everything above the map, with a layout for phones and one
 for wide screens. `NavigationOverlay.coveredBy` tells how much of the map it
 covers. Its parts also work on their own:

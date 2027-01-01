@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -157,6 +158,267 @@ void main() {
         ),
       );
     }
+  });
+
+  test(
+    'MapboxService asks for the instructions and the speed limits',
+    () async {
+      Future<Map<String, String>> send(String profile) async {
+        final routing = MapboxService(
+          accessToken: 'token',
+          profile: profile,
+          parameters: const {'exclude': 'toll'},
+          client: client,
+        );
+        await routing.requestRoutes(
+          const [start, destination],
+          course: 90,
+          alternatives: 2,
+        );
+        final url = requests.last.url;
+        expect(url.host, 'api.mapbox.com');
+        expect(
+          url.path,
+          '/directions/v5/mapbox/$profile/13.0,47.0;13.0,47.1',
+        );
+        return url.queryParameters;
+      }
+
+      expect(await send('driving'), {
+        'access_token': 'token',
+        'steps': 'true',
+        'overview': 'full',
+        'geometries': 'polyline6',
+        'annotations': 'duration,maxspeed',
+        'bearings': '90,60;',
+        'language': 'en',
+        'banner_instructions': 'true',
+        'voice_instructions': 'true',
+        'voice_units': 'metric',
+        'exclude': 'toll',
+        'alternatives': 'true',
+      });
+      // Mapbox has no speed limits and alternatives there.
+      final walking = await send('walking');
+      expect(walking, containsPair('annotations', 'duration'));
+      expect(walking, isNot(contains('alternatives')));
+    },
+  );
+
+  test('MapboxService reads the example of its documentation', () async {
+    answer = () => http.Response.bytes(
+      File('test/mapbox.json').readAsBytesSync(),
+      200,
+    );
+    final route = (await MapboxService(
+      accessToken: 'token',
+      client: client,
+    ).requestRoutes(const [start, via, destination])).single;
+    expect(route.distance, closeTo(176.7, 2));
+    expect(
+      [for (final w in route.waypoints) (w.index, w.isStop)],
+      [(0, true), (3, false), (route.geometry.length - 1, true)],
+    );
+    expect(
+      route.annotations.first.speedLimit,
+      const MaximumSpeed(50, .kilometersPerHour),
+    );
+    expect(route.annotations.last.speedLimit, isNull);
+    final [first, second, _] = route.steps;
+    expect(first.visualInstructions.single.primary.text, 'Engeldamm');
+    expect(first.spokenInstructions, hasLength(2));
+    expect(
+      second.spokenInstructions.single.text,
+      'You have arrived at your destination',
+    );
+  });
+
+  group('MapTilerService', () {
+    final routing = MapTilerService(key: 'key', language: 'de', client: client);
+
+    test('creates the request', () async {
+      answer = () => http.Response.bytes(utf8.encode(_mapTilerResponse), 200);
+      await routing.requestRoutes(const [start, via, destination], course: 90);
+      expect(
+        requests.single.url,
+        Uri.parse('https://api.maptiler.com/routing/v1/directions?key=key'),
+      );
+      expect(body(), {
+        'profile': 'car',
+        'locations': [
+          {'lon': 13, 'lat': 47, 'heading': 90},
+          {'lon': 13, 'lat': 47.05, 'waypoint': false},
+          {'lon': 13, 'lat': 47.1},
+        ],
+        'response': {'language': 'de', 'encodePoints': false},
+      });
+    });
+
+    test('reads the response', () async {
+      answer = () => http.Response.bytes(utf8.encode(_mapTilerResponse), 200);
+      final route = (await routing.requestRoutes(const [
+        RoutePoint(position: GeoPoint(lat: 49.212572, lon: 16.626597)),
+        RoutePoint(
+          position: GeoPoint(lat: 49.21199, lon: 16.62653),
+          isStop: false,
+        ),
+        RoutePoint(position: GeoPoint(lat: 49.2118, lon: 16.6272)),
+      ])).single;
+      expect(route.geometry, hasLength(4));
+      expect(route.duration, closeTo(32.575, 0.001));
+      expect(
+        [for (final step in route.steps) (step.startIndex, step.endIndex)],
+        [(0, 2), (2, 3), (3, 3)],
+      );
+      expect(
+        [for (final w in route.waypoints) (w.index, w.isStop)],
+        [(0, true), (2, false), (3, true)],
+      );
+      final [first, second, last] = route.steps;
+      expect(first.roadName, 'Tišnovská');
+      final banner = first.visualInstructions.single.primary;
+      expect(banner.text, 'Turn left onto Venhudova.');
+      expect(banner.maneuverType, ManeuverType.turn);
+      expect(banner.maneuverModifier, ManeuverModifier.left);
+      expect(
+        [for (final spoken in first.spokenInstructions) spoken.text],
+        ['Drive south on Tišnovská.', 'Turn left onto Venhudova.'],
+      );
+      // 7.6 seconds at 4.4 m/s.
+      expect(
+        first.spokenInstructions.last.distanceBeforeManeuver,
+        closeTo(33.5, 0.5),
+      );
+      expect(second.spokenInstructions.single.distanceBeforeManeuver, 40);
+      expect(last.maneuverType, ManeuverType.arrive);
+      expect(last.visualInstructions, isEmpty);
+    });
+
+    test('connects the legs, and reads the alternatives', () async {
+      final json = jsonDecode(_mapTilerResponse) as Map<String, Object?>;
+      if (json case {'route': {'legs': final List<Object?> legs}}) {
+        legs.add({
+          'geometry': [
+            [16.627169, 49.211787],
+            [16.628, 49.211787],
+          ],
+          'steps': [
+            {'time': 10, 'length': 0.06, 'endIndex': 1},
+          ],
+        });
+      }
+      json['alternates'] = [json['route']];
+      answer = () => http.Response.bytes(utf8.encode(jsonEncode(json)), 200);
+      final routes = await routing.requestRoutes(
+        const [start, destination, destination],
+      );
+      expect(routes, hasLength(2));
+      expect(routes.last.geometry, hasLength(5));
+      expect([for (final w in routes.last.waypoints) w.index], [0, 3, 4]);
+      expect(routes.last.steps.last.startIndex, 3);
+    });
+
+    test('keeps its response options', () async {
+      answer = () => http.Response.bytes(utf8.encode(_mapTilerResponse), 200);
+      await MapTilerService(
+        key: 'key',
+        options: const {
+          'response': {'units': 'mi', 'encodePoints': true},
+        },
+        client: client,
+      ).requestRoutes(const [start, destination], alternatives: 5);
+      expect((body()! as Map)['response'], {
+        'language': 'en',
+        'alternates': 3,
+        'units': 'mi',
+        'encodePoints': false,
+      });
+    });
+
+    test('shows the way through a roundabout', () async {
+      Future<RouteStep> stepBefore(List<(double, double)> line) async {
+        Object step(int end, String? type) => {
+          'time': 10,
+          'endIndex': end,
+          'maneuver': {'instruction': 'Go', 'type': ?type},
+        };
+        answer = () => http.Response(
+          jsonEncode({
+            'route': {
+              'legs': [
+                {
+                  'geometry': [
+                    for (final (east, north) in line)
+                      [east / 10000, north / 10000],
+                  ],
+                  'steps': [
+                    step(1, 'start'),
+                    step(line.length - 2, 'roundaboutEnter'),
+                    step(line.length - 1, null),
+                    step(line.length - 1, 'destination'),
+                  ],
+                },
+              ],
+            },
+          }),
+          200,
+        );
+        final route = await routing.requestRoutes(const [start, destination]);
+        // A maneuver without a type is spoken too.
+        expect(route.single.steps[1].spokenInstructions.single.text, 'Go');
+        return route.single.steps.first;
+      }
+
+      // To the north, around counterclockwise, and out to the west.
+      var step = await stepBefore([
+        (0, -5),
+        (0, -1),
+        (1, 0),
+        (0, 1),
+        (-1, 0),
+        (-5, 0),
+      ]);
+      var content = step.visualInstructions.single.primary;
+      expect(content.maneuverType, ManeuverType.roundabout);
+      expect(content.roundaboutDegrees, closeTo(270, 0.1));
+      expect(step.drivingSide, DrivingSide.right);
+
+      // Around clockwise, and out to the west.
+      step = await stepBefore([
+        (0, -5),
+        (0, -1),
+        (-0.7, -0.7),
+        (-1, 0),
+        (-5, 0),
+      ]);
+      content = step.visualInstructions.single.primary;
+      expect(content.roundaboutDegrees, closeTo(90, 0.1));
+      expect(step.drivingSide, DrivingSide.left);
+    });
+
+    test('reads errors', () async {
+      Future<Object> errorOf(String body, int status) async {
+        answer = () => http.Response(body, status);
+        try {
+          await routing.requestRoutes(const [start, destination]);
+        } on Object catch (error) {
+          return error;
+        }
+        fail('No error');
+      }
+
+      expect(
+        await errorOf('{"code":"MT_PATH_NOT_FOUND","message":"No"}', 400),
+        isA<RoutingException>().having((e) => e.isNoRoute, 'isNoRoute', true),
+      );
+      expect(
+        await errorOf('Missing key', 403),
+        isA<RoutingException>().having((e) => e.statusCode, 'status', 403),
+      );
+      for (final body in ['[]', '{}', '{"route":{"legs":[]}}']) {
+        expect(await errorOf(body, 200), isA<RoutingException>());
+      }
+    });
   });
 
   test('leaves out an unknown course', () async {
@@ -491,3 +753,57 @@ String _polyline6(List<(double, double)> points) {
   }
   return result.toString();
 }
+
+/// The example of the documentation of MapTiler, without the summaries.
+final String _mapTilerResponse = jsonEncode({
+  'route': {
+    'legs': [
+      {
+        'geometry': [
+          [16.626853, 49.212574],
+          [16.626549, 49.21203],
+          [16.62652, 49.211977],
+          [16.627169, 49.211787],
+        ],
+        'steps': [
+          {
+            'time': 15.946,
+            'length': 0.07,
+            'streetName': 'Tišnovská',
+            'maneuver': {
+              'instruction': 'Drive south on Tišnovská.',
+              'type': 'start',
+            },
+            'beginIndex': 0,
+            'endIndex': 2,
+            'details': <String, Object?>{},
+          },
+          {
+            'time': 16.629,
+            'length': 0.052,
+            'streetName': 'Venhudova',
+            'maneuver': {
+              'instruction': 'Turn left onto Venhudova.',
+              'turnAngle': -86,
+              'type': 'leftTurn',
+            },
+            'beginIndex': 2,
+            'endIndex': 3,
+            'details': <String, Object?>{},
+          },
+          {
+            'time': 0,
+            'length': 0,
+            'maneuver': {
+              'instruction': 'You have arrived at your destination.',
+              'type': 'destination',
+            },
+            'beginIndex': 3,
+            'endIndex': 3,
+            'details': <String, Object?>{},
+          },
+        ],
+      },
+    ],
+  },
+});

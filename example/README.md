@@ -1,5 +1,7 @@
 # Example app
 
+[![GitHub stars](https://img.shields.io/github/stars/josxha/flutter-navigation?style=flat&logo=github)](https://github.com/josxha/flutter-navigation)
+
 Plans a route and navigates along it. Before the start, choose:
 
 - an example route, or your own start and destination. The start can be your

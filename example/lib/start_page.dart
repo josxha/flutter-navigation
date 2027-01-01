@@ -244,7 +244,13 @@ class _StartPageState extends State<StartPage> {
             strokeColor: const .literal(Color(0xFFFFFFFF)),
           ),
       ],
-      children: const [SourceAttribution()],
+      children: [
+        SourceAttribution(
+          backgroundColor: colors.surface,
+          iconColor: colors.onSurface,
+          textStyle: TextStyle(fontSize: 12, color: colors.onSurface),
+        ),
+      ],
     );
   }
 }

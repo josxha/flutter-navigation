@@ -1,4 +1,5 @@
 import 'package:http/http.dart' as http;
+import 'package:meta/meta.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/routing_service.dart';
 
@@ -56,7 +57,7 @@ class OsrmService extends RoutingService {
           'overview': 'false',
           'geometries': 'polyline6',
           'annotations': 'duration',
-          if (alternatives > 0) 'alternatives': '$alternatives',
+          'alternatives': ?alternativesParameter(alternatives),
           if (course != null) 'bearings': '$course,60${';' * last}',
           if (stops.length < points.length) 'waypoints': stops.join(';'),
           ...parameters,
@@ -64,4 +65,10 @@ class OsrmService extends RoutingService {
       ),
     );
   }
+
+  /// The parameter that asks for a number of [alternatives], or null to leave
+  /// it out.
+  @protected
+  String? alternativesParameter(int alternatives) =>
+      alternatives > 0 ? '$alternatives' : null;
 }

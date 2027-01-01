@@ -1,7 +1,8 @@
 # Routes
 
 A routing service finds the route. `navigation_engine` has classes that ask
-Valhalla, OSRM and GraphHopper for everything that the navigation needs.
+Valhalla, OSRM, GraphHopper, Mapbox and MapTiler for everything that the navigation
+needs.
 
 ## Request a route
 
@@ -21,11 +22,13 @@ final routes = await routing.requestRoutes(const [
 The first route is the best one. Ask for others with `alternatives`. Use
 `isStop: false` for a point that the route only passes through.
 
-| Class                | Service                                              | Voice | Speed limits |
-|----------------------|------------------------------------------------------|-------|--------------|
-| `ValhallaService`    | [Valhalla](https://valhalla.github.io/valhalla/)     | Yes   | Yes          |
-| `OsrmService`        | [OSRM](https://project-osrm.org/)                    | No    | No           |
-| `GraphHopperService` | [GraphHopper](https://www.graphhopper.com/)          | Yes   | Yes          |
+| Class                | Service                                                      | Voice | Speed limits |
+|----------------------|--------------------------------------------------------------|-------|--------------|
+| `ValhallaService`    | [Valhalla](https://valhalla.github.io/valhalla/)             | Yes   | Yes          |
+| `OsrmService`        | [OSRM](https://project-osrm.org/)                            | No    | No           |
+| `GraphHopperService` | [GraphHopper](https://www.graphhopper.com/)                  | Yes   | Yes          |
+| `MapboxService`      | [Mapbox](https://docs.mapbox.com/api/navigation/directions/) | Yes   | Yes          |
+| `MapTilerService`    | [MapTiler](https://docs.maptiler.com/cloud/api/routing/)     | Yes   | No           |
 
 There is no default server. Run your own, or use a provider. Public test servers
 are for light use only.
@@ -42,6 +45,26 @@ ValhallaService(
   },
 )
 ```
+
+[Stadia Maps](https://docs.stadiamaps.com/routing/standard-routing) runs Valhalla:
+
+```dart
+ValhallaService(
+  url: Uri.parse('https://api.stadiamaps.com/route/v1?api_key=YOUR_KEY'),
+  headers: const {'Content-Type': 'application/json'},
+)
+```
+
+The [terms of Mapbox](https://www.mapbox.com/legal/product-terms) limit what you can do
+with its routes. As we read them:
+
+- You can't store the routes. So `MapboxService` has no cache. Don't save the routes
+  for later either.
+- Mobile apps have to use the SDKs of Mapbox instead of the API that `MapboxService`
+  calls.
+- Apps for use in vehicles need another license.
+
+Ask Mapbox before you use it in an app.
 
 The free plan of GraphHopper can't start a route in the direction of travel. Pass
 `sendsCourse: false` there, or each new route during a trip fails.
@@ -81,7 +104,7 @@ during a trip are never in it.
 
 ## Other services
 
-For a service with a response in the OSRM format, such as Mapbox, extend
+For another service with a response in the OSRM format, extend
 `RoutingService`, and create the request in `createRequest`. For another format,
 also override `readRoutes`, and create each `NavigationRoute` yourself. Override
 `readError` if the service has other error codes.

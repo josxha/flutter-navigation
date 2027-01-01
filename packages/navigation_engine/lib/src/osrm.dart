@@ -107,8 +107,14 @@ NavigationRoute _readRoute(
     steps: steps,
     annotations: isAnnotated ? annotations : const [],
     incidents: incidents,
-    waypoints: _readWaypoints(
-      waypoints,
+    waypoints: placeWaypoints(
+      [
+        for (final waypoint in waypoints)
+          (
+            position: _readPosition(waypoint['location']! as List),
+            name: waypoint.text('name'),
+          ),
+      ],
       points,
       geometry: geometry,
       legEnds: stops,
@@ -117,20 +123,22 @@ NavigationRoute _readRoute(
   );
 }
 
-/// Finds the place of each waypoint on the line. [legEnds] are the places of
-/// those with a leg, and [vias] those that the service tells for others.
-List<Waypoint> _readWaypoints(
-  List<_Json> json,
+/// Finds the place of each of the [waypoints] on the line. [legEnds] are the
+/// places of those with a leg, and [vias] those that the service tells for
+/// others. The [points] are those of the request.
+@internal
+List<Waypoint> placeWaypoints(
+  List<({GeoPoint position, String? name})> waypoints,
   List<RoutePoint>? points, {
   required List<GeoPoint> geometry,
   required List<int> legEnds,
-  required Map<int, int> vias,
+  Map<int, int> vias = const {},
 }) {
-  final requested = points?.length == json.length ? points : null;
-  final hasAllLegs = legEnds.length == json.length;
-  final last = json.length - 1;
+  final requested = points?.length == waypoints.length ? points : null;
+  final hasAllLegs = legEnds.length == waypoints.length;
+  final last = waypoints.length - 1;
   // OSRM doesn't tell which waypoints are without a leg, nor where they are.
-  var unknown = json.length - legEnds.length - vias.length;
+  var unknown = waypoints.length - legEnds.length - vias.length;
   var leg = 0;
   var index = 0;
 
@@ -148,30 +156,29 @@ List<Waypoint> _readWaypoints(
   }
 
   return [
-    for (final (i, waypoint) in json.indexed)
-      if (_readPosition(waypoint['location']! as List) case final position)
-        if (hasLeg(i, position))
-          Waypoint(
-            position: position,
-            index: index = legEnds[leg++],
-            isStop: i == 0 || i == last || (requested?[i].isStop ?? true),
-            name: waypoint.text('name'),
-          )
-        else
-          Waypoint(
-            position: position,
-            index: index =
-                vias[i] ??
-                _findPlace(
-                  geometry,
-                  position,
-                  // The one before can be on the same segment.
-                  max(legEnds[leg - 1], index - 1),
-                  legEnds[leg],
-                ),
-            isStop: false,
-            name: waypoint.text('name'),
-          ),
+    for (final (i, (:position, :name)) in waypoints.indexed)
+      if (hasLeg(i, position))
+        Waypoint(
+          position: position,
+          index: index = legEnds[leg++],
+          isStop: i == 0 || i == last || (requested?[i].isStop ?? true),
+          name: name,
+        )
+      else
+        Waypoint(
+          position: position,
+          index: index =
+              vias[i] ??
+              _findPlace(
+                geometry,
+                position,
+                // The one before can be on the same segment.
+                max(legEnds[leg - 1], index - 1),
+                legEnds[leg],
+              ),
+          isStop: false,
+          name: name,
+        ),
   ];
 }
 
