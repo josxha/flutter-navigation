@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check with Flutter ${{ matrix.flutter || 'stable' }}
+    strategy:
+      fail-fast: false
+      matrix: { flutter: [3.47.0, ''] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ matrix.flutter }}', cache: true }
+      - run: flutter pub get
+      # Each version of Dart can format differently.
+      - run: dart format --output=none --set-exit-if-changed .
+        if: matrix.flutter
+      - run: dart analyze --fatal-infos
+      - run: flutter test
+        working-directory: example

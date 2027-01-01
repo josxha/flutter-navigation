@@ -1,0 +1,31 @@
+name: maplibre_navigation
+description: "Turn-by-turn navigation on a MapLibre map for Flutter."
+version: 0.1.0-dev.1
+repository: https://github.com/josxha/flutter-navigation
+issue_tracker: https://github.com/josxha/flutter-navigation/issues
+documentation: https://josxha.github.io/flutter-navigation/
+
+topics: [navigation, routing, maps, maplibre]
+
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  web:
+  windows:
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+resolution: workspace
+
+dependencies:
+  flutter: { sdk: flutter }
+  maplibre: ^0.5.0
+  navigation_engine: ^0.1.0-dev.1
+
+dev_dependencies:
+  flutter_test: { sdk: flutter }
+  very_good_analysis: ^10.0.0
