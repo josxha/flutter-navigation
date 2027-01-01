@@ -79,7 +79,8 @@ class const SpeedLimitSign({
         FittedBox(
           fit: .scaleDown,
           child: Text(
-            labels.speedLimit.toUpperCase().replaceAll(' ', '\n'),
+            // The sign has this text in every language.
+            'SPEED\nLIMIT',
             textAlign: .center,
             style: _text(9, .w700).copyWith(height: 1.1),
           ),

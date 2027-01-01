@@ -33,4 +33,5 @@ export 'src/widgets/navigation_style.dart';
 export 'src/widgets/speed_limit_sign.dart';
 export 'src/widgets/speedometer.dart';
 export 'src/widgets/step_list.dart';
+export 'src/widgets/translated_labels.dart';
 export 'src/widgets/trip_progress_bar.dart';

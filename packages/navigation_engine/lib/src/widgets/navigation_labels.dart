@@ -1,13 +1,18 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter/foundation.dart';
 import 'package:navigation_engine/src/distance_units.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
+import 'package:navigation_engine/src/widgets/translated_labels.dart';
 
-/// The texts of the widgets in English.
+/// The texts of the widgets in English. Use [NavigationLabels.forLocale] for
+/// other languages.
 ///
-/// Extend it to translate them or to format numbers differently. The
-/// instructions come from the routing service, which usually takes a language.
+/// Extend it, or one of the translations, to change texts or to add a language.
+/// The instructions come from the routing service, which usually takes a
+/// language.
 @immutable
 class const NavigationLabels({
   /// The units of [distance] and [speed].
@@ -15,7 +20,56 @@ class const NavigationLabels({
 
   /// The unit of [speed]. Without it, the one of [units].
   final SpeedUnit? speedUnit,
+
+  /// What separates the decimals of a number.
+  final String decimalSeparator = '.',
 }) {
+  /// The texts in the language of [locale], with its format of numbers and the
+  /// units that are usual in its country. In English if there is no
+  /// translation.
+  ///
+  /// Pass `Localizations.localeOf(context)` for the language of the app.
+  factory forLocale(
+    Locale locale, {
+    DistanceUnits? units,
+    SpeedUnit? speedUnit,
+  }) {
+    final Locale(:languageCode, :countryCode) = locale;
+    final create = switch (languageCode) {
+      'de' => GermanLabels.new,
+      'es' => SpanishLabels.new,
+      'fr' => FrenchLabels.new,
+      'it' => ItalianLabels.new,
+      'nl' => DutchLabels.new,
+      'pl' => PolishLabels.new,
+      'pt' => PortugueseLabels.new,
+      _ => NavigationLabels.new,
+    };
+    return create(
+      units:
+          units ??
+          switch (countryCode) {
+            'US' || 'LR' => .imperial,
+            'GB' => .imperialYards,
+            _ => .metric,
+          },
+      speedUnit: speedUnit,
+      decimalSeparator: switch ((languageCode, countryCode)) {
+        ('de' || 'it', 'CH' || 'LI') => '.',
+        ('es', final country?) when _countriesWithPoint.contains(country) =>
+          '.',
+        ('de' || 'es' || 'fr' || 'it' || 'nl' || 'pl' || 'pt', _) => ',',
+        _ => '.',
+      },
+    );
+  }
+
+  /// The languages that [NavigationLabels.forLocale] has.
+  static const languageCodes = ['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt'];
+
+  /// The countries that write Spanish with a decimal point.
+  static const _countriesWithPoint = 'CU DO GT HN MX NI PA PE PR SV US';
+
   /// Shown in place of the instruction after the arrival.
   String get arrived => 'You have arrived';
 
@@ -39,24 +93,40 @@ class const NavigationLabels({
   String maneuver(ManeuverType? type, ManeuverModifier? modifier) =>
       switch (type) {
         .arrive || .depart => '',
-        .roundabout || .rotary || .roundaboutTurn => 'Roundabout',
+        .roundabout || .rotary || .roundaboutTurn => roundabout,
         .fork || .merge || .onRamp || .offRamp => switch (modifier) {
-          .slightLeft || .left || .sharpLeft => 'Keep left',
-          .slightRight || .right || .sharpRight => 'Keep right',
-          _ => 'Go straight on',
+          .slightLeft || .left || .sharpLeft => keepLeft,
+          .slightRight || .right || .sharpRight => keepRight,
+          _ => goStraight,
         },
-        _ => switch (modifier) {
-          .uTurn => 'Turn around',
-          .sharpRight => 'Turn right sharply',
-          .right => 'Turn right',
-          .slightRight => 'Turn right slightly',
-          .straight => 'Go straight on',
-          .slightLeft => 'Turn left slightly',
-          .left => 'Turn left',
-          .sharpLeft => 'Turn left sharply',
-          null => '',
-        },
+        _ => modifier == null ? '' : turn(modifier),
       };
+
+  /// What screen readers say for a roundabout.
+  String get roundabout => 'Roundabout';
+
+  /// What screen readers say where the road splits, and the route goes to the
+  /// left.
+  String get keepLeft => 'Keep left';
+
+  /// What screen readers say where the road splits, and the route goes to the
+  /// right.
+  String get keepRight => 'Keep right';
+
+  /// What screen readers say if the route goes straight on.
+  String get goStraight => 'Go straight on';
+
+  /// What screen readers say for a turn.
+  String turn(ManeuverModifier modifier) => switch (modifier) {
+    .uTurn => 'Turn around',
+    .sharpRight => 'Turn right sharply',
+    .right => 'Turn right',
+    .slightRight => 'Turn right slightly',
+    .straight => goStraight,
+    .slightLeft => 'Turn left slightly',
+    .left => 'Turn left',
+    .sharpLeft => 'Turn left sharply',
+  };
 
   /// What screen readers say for [lanes], or an empty text if there are none to
   /// take.
@@ -65,12 +135,13 @@ class const NavigationLabels({
       for (final (index, lane) in lanes.indexed)
         if (lane.isActive) index + 1,
     ];
-    return switch (active) {
-      [] => '',
-      [final lane] => 'Lane $lane of ${lanes.length}',
-      _ => 'Lanes ${active.join(', ')} of ${lanes.length}',
-    };
+    return active.isEmpty ? '' : lanesOf(active, lanes.length);
   }
+
+  /// The numbers of the [active] lanes out of [count], for [lanes].
+  String lanesOf(List<int> active, int count) => active.length == 1
+      ? 'Lane ${active.single} of $count'
+      : 'Lanes ${active.join(', ')} of $count';
 
   /// What screen readers say for the maneuver with [content], which the step
   /// [next] starts with: the [maneuver] and the [instruction].
@@ -118,7 +189,7 @@ class const NavigationLabels({
   /// The instruction, which hides the next steps.
   String get hideSteps => 'Hide the next steps';
 
-  /// On the American speed limit sign, and for screen readers.
+  /// What screen readers say for a speed limit.
   String get speedLimit => 'Speed limit';
 
   /// What screen readers say for the speed of the user.
@@ -139,8 +210,10 @@ class const NavigationLabels({
     final rounded = (count / step).round() * step;
     if (rounded < 1000) return '$rounded ${units.smallSymbol}';
     final largeCount = meters / units.metersPerLarge;
-    return '${largeCount.toStringAsFixed(largeCount < 9.95 ? 1 : 0)} '
-        '${units.largeSymbol}';
+    final number = largeCount
+        .toStringAsFixed(largeCount < 9.95 ? 1 : 0)
+        .replaceFirst('.', decimalSeparator);
+    return '$number ${units.largeSymbol}';
   }
 
   /// A time span, such as the rest of the trip.

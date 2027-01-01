@@ -194,6 +194,73 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('NavigationLabels translates every text', () {
+    List<String> textsOf(NavigationLabels labels) => [
+      labels.arrived,
+      labels.destination,
+      labels.roundaboutExit(2),
+      for (final type in const <ManeuverType>[.fork, .roundabout, .turn])
+        for (final modifier in ManeuverModifier.values)
+          labels.maneuver(type, modifier),
+      for (final count in [1, 2])
+        labels.lanes([
+          for (var i = 0; i < 3; i++)
+            Lane(isActive: i < count, directions: const []),
+        ]),
+      labels.rerouting,
+      labels.offRoute,
+      labels.waitingForLocation,
+      labels.end,
+      labels.mute,
+      labels.unmute,
+      labels.overview,
+      labels.recenter,
+      labels.zoomIn,
+      labels.zoomOut,
+      labels.showSteps,
+      labels.hideSteps,
+      labels.speedLimit,
+      labels.yourSpeed,
+    ];
+    final english = textsOf(const NavigationLabels());
+    for (final code in NavigationLabels.languageCodes) {
+      final labels = NavigationLabels.forLocale(Locale(code));
+      if (code == 'en') {
+        expect(textsOf(labels), english);
+        continue;
+      }
+      for (final (i, text) in textsOf(labels).indexed) {
+        expect(text, isNot(english[i]), reason: code);
+      }
+      expect(labels.distance(1234), '1,2 km', reason: code);
+    }
+  });
+
+  test('NavigationLabels uses the formats of the country', () {
+    String distance(String language, [String? country]) =>
+        NavigationLabels.forLocale(Locale(language, country)).distance(2000);
+    expect(distance('en', 'US'), '1.2 mi');
+    expect(distance('en', 'GB'), '1.2 mi');
+    expect(distance('es', 'US'), '1.2 mi');
+    expect(distance('es', 'MX'), '2.0 km');
+    expect(distance('de', 'AT'), '2,0 km');
+    expect(distance('de', 'CH'), '2.0 km');
+    expect(distance('sv', 'SE'), '2.0 km');
+    final labels = NavigationLabels.forLocale(
+      const Locale('en', 'GB'),
+      speedUnit: .kilometersPerHour,
+    );
+    expect(labels.distance(100), '110 yd');
+    expect(labels.speedSymbol, 'km/h');
+    expect(
+      NavigationLabels.forLocale(
+        const Locale('en', 'US'),
+        units: .metric,
+      ).distance(2000),
+      '2.0 km',
+    );
+  });
+
   test('NavigationLabels formats distances, durations and times', () {
     const metric = NavigationLabels();
     expect(

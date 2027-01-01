@@ -72,16 +72,30 @@ dark maps. `copyWith` changes single values of a style.
 ### Languages and units
 
 The instructions come from the routing service, which usually takes a language.
-Extend `NavigationLabels` for the other texts:
+`NavigationLabels` has the other texts:
 
 ```dart
-class GermanLabels extends NavigationLabels {
+NavigationOverlay(
+  controller: controller,
+  labels: .forLocale(Localizations.localeOf(context)),
+)
+```
+
+`forLocale` has German, English, Spanish, French, Italian, Dutch, Polish and
+Portuguese. It also uses the format of numbers and the units of the country, such as
+`1,2 km` in Germany and `0.7 mi` in the United States.
+
+Extend `NavigationLabels` for another language, or a translation such as
+`GermanLabels` to change single texts:
+
+```dart
+class MyLabels extends GermanLabels {
   @override
-  String get arrived => 'Ziel erreicht';
+  String get arrived => 'Da!';
 }
 ```
 
-`NavigationLabels(units: …)` sets the units:
+`units` sets the units yourself:
 
 | `units`          | Distances              | Speeds |
 |------------------|------------------------|--------|

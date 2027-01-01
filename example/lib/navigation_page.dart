@@ -68,6 +68,7 @@ class _NavigationPageState extends State<NavigationPage> {
         mapStyle: map.style,
         zoom: map.zoom,
         pitch: map.pitch,
+        labels: widget.options.language.labels,
         style: map.isDark ? NavigationStyle.dark : const NavigationStyle(),
         onEnd: () => Navigator.of(context).pop(),
       ),

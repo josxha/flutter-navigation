@@ -7,3 +7,5 @@
 - Widgets for the instructions, lanes, speed, speed limit and progress of a trip. Each
   part can be hidden.
 - Metric, imperial and nautical units.
+- The widgets in German, English, Spanish, French, Italian, Dutch, Polish and
+  Portuguese.

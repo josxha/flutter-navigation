@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import 'package:maplibre/maplibre.dart' show MapStyle;
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 
@@ -75,6 +77,13 @@ enum VoiceLanguage {
 
   final String label;
   final String tag;
+
+  /// The texts of the widgets. The distances are metric in every language, as
+  /// in the voice instructions.
+  NavigationLabels get labels {
+    final [language, country] = tag.split('-');
+    return .forLocale(Locale(language, country), units: .metric);
+  }
 }
 
 /// The routes to try without choosing points.

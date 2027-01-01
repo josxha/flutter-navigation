@@ -21,6 +21,11 @@
   goes through all widgets, and a new part needs no new parameter.
 - **The speed is red by the rounded numbers that the user sees.** Otherwise, 50 of 50
   could be red.
+- **The translations are classes in Dart.** The widgets have about 30 short texts.
+  ARB files and `intl` would add a dependency and generated code, and each app would
+  have to add a delegate. The only number with decimals is a distance.
+- **The language is a parameter.** The instructions of the routing service have a
+  language too, and the app has to ask for the same one.
 - **All texts are in `NavigationLabels`, and all colors in `NavigationStyle`.** The
   widgets use no theme, as there is no design library. The colors of road signs are
   the exception, as the law sets them.
