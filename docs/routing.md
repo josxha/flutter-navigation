@@ -72,6 +72,30 @@ The free plan of GraphHopper can't start a route in the direction of travel. Pas
 OSRM sends no texts. The engine writes the instructions for it from the maneuvers
 and the names of the roads, but there is no voice.
 
+## Elevations
+
+`ValhallaElevationService` requests the elevations of any route, also of one from
+another service. Extend `ElevationService` for another provider.
+
+```dart
+final elevations = ValhallaElevationService(
+  url: Uri.parse('https://example.com/height'),
+);
+
+final profile = await elevations.requestProfile(route);
+```
+
+`ElevationChart` shows the profile, with the climbs that are left:
+
+```dart
+ElevationChart(
+  profile: profile,
+  distanceOnRoute: controller.state?.distanceOnRoute,
+)
+```
+
+Stadia Maps has the same at `https://api.stadiamaps.com/elevation/v1`.
+
 ## During a trip
 
 Pass `reroute` to the [controller](widgets.md#a-new-route). It requests a new route

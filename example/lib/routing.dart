@@ -32,6 +32,12 @@ RoutingService createRouting(RouteOptions options) => switch (options.service) {
   ),
 };
 
+/// Asks for the elevations of routes from any service.
+final elevationService = ValhallaElevationService(
+  url: Uri.https('valhalla1.openstreetmap.de', '/height'),
+  headers: _headers,
+);
+
 /// The route of [ExampleRoute.salzburg] by car, an answer of Valhalla from
 /// 2027-01-01, so that the app starts without a request.
 Future<NavigationRoute> loadExampleRoute() async => NavigationRoute.parseOsrm(

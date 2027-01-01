@@ -216,6 +216,16 @@ class const NavigationLabels({
     return '$number ${units.largeSymbol}';
   }
 
+  /// An elevation, or a change of it, of [meters].
+  String elevation(double meters) => units.isImperial
+      ? '${(meters / 0.3048).round()} ft'
+      : '${meters.round()} m';
+
+  /// What screen readers say for the elevations of a route, with the formatted
+  /// [ascent] and [descent].
+  String elevationSummary({required String ascent, required String descent}) =>
+      '$ascent uphill, $descent downhill';
+
   /// A time span, such as the rest of the trip.
   String duration(Duration duration) {
     final minutes = (duration.inSeconds / 60).ceil();

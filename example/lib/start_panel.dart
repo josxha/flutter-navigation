@@ -15,6 +15,9 @@ class const StartPanel({
 
   /// The route, or null if there is none or while it is loading.
   required final NavigationRoute? route,
+
+  /// The elevations of [route], or null if they are not known.
+  required final ElevationProfile? elevations,
   required final bool isLoading,
   required final VoidCallback onStart,
   super.key,
@@ -29,6 +32,17 @@ class const StartPanel({
             padding: const .all(16),
             children: [
               _Section(title: 'Route', child: _buildRoute(context)),
+              if (elevations case final elevations?)
+                _Section(
+                  title: 'Elevations',
+                  child: ElevationChart(
+                    profile: elevations,
+                    style: Theme.of(context).brightness == .dark
+                        ? NavigationStyle.dark
+                        : const NavigationStyle(),
+                    labels: settings.language.labels,
+                  ),
+                ),
               _Section(
                 title: 'Travel by',
                 child: _Choice(

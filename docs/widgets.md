@@ -60,6 +60,7 @@ covers. Its parts also work on their own:
 | `StepList`          | The maneuvers after it                                      |
 | `SpeedLimitSign`    | The speed limit of the road                                 |
 | `Speedometer`       | The speed of the user                                       |
+| `ElevationChart`    | The [climbs](routing.md#elevations) of the route            |
 | `TripProgressBar`   | The time of arrival, and the time and distance left         |
 | `ManeuverIcon`      | The arrow of a maneuver                                     |
 | `LaneGuidance`      | The lanes of a road, and which of them to take              |

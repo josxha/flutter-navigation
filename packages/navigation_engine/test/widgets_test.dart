@@ -171,6 +171,27 @@ void main() {
     expect(await colorAt(51), style.speedingColor);
   });
 
+  testWidgets('ElevationChart shows what is left to climb', (tester) async {
+    final profile = ElevationProfile(
+      distance: 300,
+      elevations: const [500, 600, 550, 800],
+    );
+    await pump(tester, ElevationChart(profile: profile));
+    expect(find.text('↑ 350 m   ↓ 50 m'), findsOne);
+    expect(find.text('500 m – 800 m'), findsOne);
+    expect(find.bySemanticsLabel('350 m uphill, 50 m downhill'), findsOne);
+    await pump(
+      tester,
+      ElevationChart(
+        profile: profile,
+        distanceOnRoute: 200,
+        labels: const NavigationLabels(units: .imperial),
+      ),
+    );
+    expect(find.text('↑ 820 ft   ↓ 0 ft'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('TripProgressBar shows what is left', (tester) async {
     var ended = 0;
     await pump(tester, TripProgressBar(state: state, onEnd: () => ended++));
@@ -221,6 +242,7 @@ void main() {
       labels.hideSteps,
       labels.speedLimit,
       labels.yourSpeed,
+      labels.elevationSummary(ascent: '1 m', descent: '2 m'),
     ];
     final english = textsOf(const NavigationLabels());
     for (final code in NavigationLabels.languageCodes) {

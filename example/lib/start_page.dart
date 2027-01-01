@@ -22,6 +22,7 @@ class _StartPageState extends State<StartPage> {
   var _settings = const TripSettings();
 
   NavigationRoute? _route;
+  ElevationProfile? _elevations;
   bool _isLoading = true;
 
   /// Ignores a second tap while the GPS starts.
@@ -63,6 +64,7 @@ class _StartPageState extends State<StartPage> {
     final points = settings.points;
     setState(() {
       _route = null;
+      _elevations = null;
       _isLoading = points != null;
     });
     if (points != null) {
@@ -91,8 +93,24 @@ class _StartPageState extends State<StartPage> {
         _route = route;
       });
       if (error != null) _showMessage(error);
+      if (route != null && !settings.isBundled) {
+        unawaited(_loadElevations(route));
+      }
     }
     await _showRoute();
+  }
+
+  Future<void> _loadElevations(NavigationRoute route) async {
+    try {
+      // The servers take one request per second.
+      await Future<void>.delayed(const .new(seconds: 1));
+      if (route != _route) return;
+      final elevations = await elevationService.requestProfile(route);
+      if (mounted && route == _route) setState(() => _elevations = elevations);
+    } on Exception catch (error) {
+      // The navigation works without them.
+      debugPrint('The elevations could not be loaded: $error');
+    }
   }
 
   Future<void> _showRoute() async {
@@ -174,6 +192,7 @@ class _StartPageState extends State<StartPage> {
       onChanged: _change,
       onUseDeviceLocation: _useDeviceLocation,
       route: _route,
+      elevations: _elevations,
       isLoading: _isLoading,
       onStart: _start,
     );

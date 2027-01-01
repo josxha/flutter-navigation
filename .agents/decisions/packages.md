@@ -16,6 +16,9 @@
 - **What needs a plugin with native code is up to the app**, such as GPS, speech and
   running in the background. Not every app wants the same plugin. The packages take
   streams and callbacks, and the example shows an implementation.
+- **JSON is read by hand, without `json_serializable`.** The readers turn responses
+  into other classes, and accept what each service leaves out. Generated classes would
+  come on top of that. A package with many plain classes can decide differently.
 - **No design library in the packages.**
 - **`navigation_engine` has its own `GeoPoint` instead of `Geographic` of
   geobase.** One type is not worth a dependency that adds six packages for apps

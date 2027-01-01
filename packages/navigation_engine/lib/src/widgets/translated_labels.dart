@@ -86,6 +86,10 @@ class const GermanLabels({
 
   @override
   String get yourSpeed => 'Deine Geschwindigkeit';
+
+  @override
+  String elevationSummary({required String ascent, required String descent}) =>
+      '$ascent bergauf, $descent bergab';
 }
 
 /// The texts of the widgets in Spanish.
@@ -173,6 +177,10 @@ class const SpanishLabels({
 
   @override
   String get yourSpeed => 'Tu velocidad';
+
+  @override
+  String elevationSummary({required String ascent, required String descent}) =>
+      '$ascent de subida, $descent de bajada';
 }
 
 /// The texts of the widgets in French.
@@ -260,6 +268,10 @@ class const FrenchLabels({
 
   @override
   String get yourSpeed => 'Votre vitesse';
+
+  @override
+  String elevationSummary({required String ascent, required String descent}) =>
+      '$ascent de montée, $descent de descente';
 }
 
 /// The texts of the widgets in Italian.
@@ -347,6 +359,10 @@ class const ItalianLabels({
 
   @override
   String get yourSpeed => 'La tua velocità';
+
+  @override
+  String elevationSummary({required String ascent, required String descent}) =>
+      '$ascent in salita, $descent in discesa';
 }
 
 /// The texts of the widgets in Dutch.
@@ -434,6 +450,10 @@ class const DutchLabels({
 
   @override
   String get yourSpeed => 'Je snelheid';
+
+  @override
+  String elevationSummary({required String ascent, required String descent}) =>
+      '$ascent omhoog, $descent omlaag';
 }
 
 /// The texts of the widgets in Polish.
@@ -521,6 +541,10 @@ class const PolishLabels({
 
   @override
   String get yourSpeed => 'Twoja prędkość';
+
+  @override
+  String elevationSummary({required String ascent, required String descent}) =>
+      '$ascent pod górę, $descent w dół';
 }
 
 /// The texts of the widgets in Portuguese.
@@ -608,4 +632,8 @@ class const PortugueseLabels({
 
   @override
   String get yourSpeed => 'A sua velocidade';
+
+  @override
+  String elevationSummary({required String ascent, required String descent}) =>
+      '$ascent a subir, $descent a descer';
 }
