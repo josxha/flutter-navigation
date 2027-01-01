@@ -5,6 +5,7 @@ import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/osrm.dart';
+import 'package:navigation_engine/src/routing/routing_exception.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 
 /// A route from the start to the destination.
@@ -60,11 +61,16 @@ final class NavigationRoute {
   /// [polylinePrecision] is the number of decimals in the encoded geometry, 6
   /// for `polyline6` and 5 for `polyline`.
   ///
-  /// Throws a [FormatException] if the response has no valid route.
+  /// Pass the [points] of the request if the route only passes through some of
+  /// them. OSRM doesn't tell which ones, so this is a guess otherwise.
+  ///
+  /// Throws a [RoutingException] if the response is an error of the service,
+  /// and a [FormatException] if it is not valid.
   static List<NavigationRoute> parseOsrm(
     String response, {
+    List<RoutePoint>? points,
     int polylinePrecision = 6,
-  }) => readOsrmResponse(response, polylinePrecision);
+  }) => readOsrmResponse(response, points, polylinePrecision);
 
   /// The line of the route.
   final List<GeoPoint> geometry;

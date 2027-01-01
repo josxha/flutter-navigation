@@ -14,7 +14,16 @@
 - **The cache is an object that services share, and off by default.** An app creates a
   new service for other options, and wants the routes of the old one back. Routes with
   live traffic get old, so an app has to choose to keep them.
-- **The key of the cache is the whole request.** So it can't miss an option.
-- **`OsrmService` finds the points to pass through on the line of the route.** OSRM
-  sends no place for them.
+- **The key of the cache is the whole request with its headers.** So it can't miss an
+  option.
+- **New routes during a trip are not cached.** They start at an exact position, so
+  nobody asks for them again, and they would push out others.
+- **Valhalla gets its JSON as plain text.** Browsers send a preflight request before
+  JSON, and Valhalla doesn't answer it.
+- **The reader of a response gets the requested points.** OSRM doesn't tell which
+  points the route only passes through, nor where they are on its line.
+- **Such a point counts as passed at the end of its segment.** A new route would skip
+  it if that happened too early.
+- **Each service reads its own errors.** GraphHopper has one code for all, so only the
+  text tells that there is no route.
 - **`GraphHopperService` is not tested against a server**, as that needs a key.

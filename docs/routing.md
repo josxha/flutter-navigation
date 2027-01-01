@@ -43,6 +43,9 @@ ValhallaService(
 )
 ```
 
+The free plan of GraphHopper can't start a route in the direction of travel. Pass
+`sendsCourse: false` there, or each new route during a trip fails.
+
 OSRM sends no texts. The engine writes the instructions for it from the maneuvers
 and the names of the roads, but there is no voice.
 
@@ -59,7 +62,7 @@ NavigationController(requestRoute: routing.reroute)
 
 | Exception             | When                                                     |
 |-----------------------|----------------------------------------------------------|
-| `RoutingException`    | The service returned an error. `isNoRoute` is true if there is no way between the points |
+| `RoutingException`    | The service returned an error or a broken response. `isNoRoute` is true if there is no way between the points |
 | `TimeoutException`    | No answer within `timeout`, 20 seconds by default        |
 | `ClientException`     | No connection. It is from `package:http`                 |
 
@@ -73,13 +76,15 @@ final cache = RouteCache(maxRequests: 20, maxAge: const Duration(minutes: 10));
 ValhallaService(url: url, costing: 'auto', cache: cache)
 ```
 
-Several services can share one. Without it, each call asks the server.
+Several services can share one. Without it, each call asks the server. New routes
+during a trip are never in it.
 
 ## Other services
 
 For a service with a response in the OSRM format, such as Mapbox, extend
 `RoutingService`, and create the request in `createRequest`. For another format,
-also override `readRoutes`, and create each `NavigationRoute` yourself.
+also override `readRoutes`, and create each `NavigationRoute` yourself. Override
+`readError` if the service has other error codes.
 
 You can also read a response that you have already:
 

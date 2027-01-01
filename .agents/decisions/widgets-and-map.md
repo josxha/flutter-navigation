@@ -46,6 +46,7 @@
 - **The example uses the public servers of FOSSGIS**, as they need no key. Their
   [terms](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/)
   allow 10 requests per minute on average over all users. So the app keeps routes in
-  memory, and the first route is an asset.
+  memory, and the first route is an asset. They also ask for an email address of the
+  operator, which is below the choice of the server.
 - **The instructions of the example have no voice with OSRM**, which sends no texts
   for it.

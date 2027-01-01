@@ -8,22 +8,32 @@ import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/routing/routing_exception.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 
 typedef _Json = Map<String, Object?>;
 
 /// Reads the routes of an OSRM response.
 @internal
-List<NavigationRoute> readOsrmResponse(String response, int precision) {
+List<NavigationRoute> readOsrmResponse(
+  String response,
+  List<RoutePoint>? points,
+  int precision,
+) {
   final json = jsonDecode(response);
   if (json is! _Json) throw const FormatException('Not an OSRM response');
-  if (json['code'] != 'Ok') {
-    throw FormatException('${json['code']}: ${json['message']}');
+  switch (json['code']) {
+    case 'Ok':
+      break;
+    case final String code:
+      throw RoutingException(json.text('message') ?? code, code);
+    case _:
+      throw const FormatException('Not an OSRM response');
   }
   try {
     return [
       for (final route in json.objects('routes'))
-        _readRoute(route, json.objects('waypoints'), precision),
+        _readRoute(route, json.objects('waypoints'), points, precision),
     ];
     // Wrong types and missing values.
     // ignore: avoid_catching_errors
@@ -32,7 +42,12 @@ List<NavigationRoute> readOsrmResponse(String response, int precision) {
   }
 }
 
-NavigationRoute _readRoute(_Json json, List<_Json> waypoints, int precision) {
+NavigationRoute _readRoute(
+  _Json json,
+  List<_Json> waypoints,
+  List<RoutePoint>? points,
+  int precision,
+) {
   final geometry = <GeoPoint>[];
   final steps = <RouteStep>[];
   final annotations = <SegmentAnnotation>[];
@@ -51,9 +66,9 @@ NavigationRoute _readRoute(_Json json, List<_Json> waypoints, int precision) {
     var legSegment = 0;
     final legSteps = leg.objects('steps');
     for (final (i, step) in legSteps.indexed) {
-      final points = decodePolyline(step['geometry']! as String, precision);
+      final line = decodePolyline(step['geometry']! as String, precision);
       final start = max(0, geometry.length - 1);
-      for (final (i, point) in points.indexed) {
+      for (final (i, point) in line.indexed) {
         if (i == 0 && geometry.lastOrNull == point) continue;
         geometry.add(point);
         if (geometry.length == 1) continue;
@@ -87,54 +102,95 @@ NavigationRoute _readRoute(_Json json, List<_Json> waypoints, int precision) {
   }
 
   final isAnnotated = annotations.any((value) => value.json.isNotEmpty);
-  var stop = 0;
-  var lastVia = 0;
-  // OSRM doesn't tell which waypoints are without a leg, nor where they are.
-  final hasUnknownVias = waypoints.length > stops.length + vias.length;
-  int? findVia(int waypoint, GeoPoint position) {
-    final isEnd = waypoint == 0 || waypoint == waypoints.length - 1;
-    if (!hasUnknownVias || isEnd) return null;
-    final end = stops[stop];
-    if (geometry[end].distanceTo(position) < _samePlace) return null;
-    final start = max(stops[stop - 1], lastVia);
-    return lastVia = Iterable<int>.generate(end - start + 1, (i) => start + i)
-        .reduce(
-          (a, b) =>
-              geometry[b].distanceTo(position) <
-                  geometry[a].distanceTo(position)
-              ? b
-              : a,
-        );
-  }
-
   return NavigationRoute(
     geometry: geometry,
     steps: steps,
     annotations: isAnnotated ? annotations : const [],
     incidents: incidents,
-    waypoints: [
-      for (final (i, waypoint) in waypoints.indexed)
-        if (_readPosition(waypoint['location']! as List) case final position)
-          if (vias[i] ?? findVia(i, position) case final index?)
-            Waypoint(
-              position: position,
-              index: index,
-              isStop: false,
-              name: waypoint.text('name'),
-            )
-          else
-            Waypoint(
-              position: position,
-              index: stops[stop++],
-              name: waypoint.text('name'),
-            ),
-    ],
+    waypoints: _readWaypoints(
+      waypoints,
+      points,
+      geometry: geometry,
+      legEnds: stops,
+      vias: vias,
+    ),
   );
+}
+
+/// Finds the place of each waypoint on the line. [legEnds] are the places of
+/// those with a leg, and [vias] those that the service tells for others.
+List<Waypoint> _readWaypoints(
+  List<_Json> json,
+  List<RoutePoint>? points, {
+  required List<GeoPoint> geometry,
+  required List<int> legEnds,
+  required Map<int, int> vias,
+}) {
+  final requested = points?.length == json.length ? points : null;
+  final hasAllLegs = legEnds.length == json.length;
+  final last = json.length - 1;
+  // OSRM doesn't tell which waypoints are without a leg, nor where they are.
+  var unknown = json.length - legEnds.length - vias.length;
+  var leg = 0;
+  var index = 0;
+
+  bool hasLeg(int i, GeoPoint position) {
+    if (i == 0 || i == last || hasAllLegs) return true;
+    if (vias.containsKey(i)) return false;
+    if (requested != null) return requested[i].isStop;
+    if (unknown == 0) return true;
+    final isLeft = leg < legEnds.length - 1;
+    if (isLeft && geometry[legEnds[leg]].distanceTo(position) < _samePlace) {
+      return true;
+    }
+    unknown--;
+    return false;
+  }
+
+  return [
+    for (final (i, waypoint) in json.indexed)
+      if (_readPosition(waypoint['location']! as List) case final position)
+        if (hasLeg(i, position))
+          Waypoint(
+            position: position,
+            index: index = legEnds[leg++],
+            isStop: i == 0 || i == last || (requested?[i].isStop ?? true),
+            name: waypoint.text('name'),
+          )
+        else
+          Waypoint(
+            position: position,
+            index: index =
+                vias[i] ?? _findPlace(geometry, position, index, legEnds[leg]),
+            isStop: false,
+            name: waypoint.text('name'),
+          ),
+  ];
+}
+
+/// The end of the segment between the points [from] and [to] of the line that
+/// [position] is on, so that the user doesn't pass it too early.
+///
+/// The first one counts if the line passes there several times.
+int _findPlace(List<GeoPoint> line, GeoPoint position, int from, int to) {
+  var best = to;
+  var bestDistance = double.infinity;
+  for (var i = from; i < to; i++) {
+    final distance = position.distanceToSegment(line[i], line[i + 1]);
+    if (distance < bestDistance - _sameDistance) {
+      best = i + 1;
+      bestDistance = distance;
+    }
+  }
+  return best;
 }
 
 /// The distance in meters between the end of a leg and its waypoint. Both come
 /// from the same point, with different decimals.
 const _samePlace = 2.0;
+
+/// How much closer a later part of the line must be, in meters.
+const _sameDistance = 0.5;
 
 RouteStep _readStep(
   _Json json,

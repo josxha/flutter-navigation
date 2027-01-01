@@ -31,7 +31,7 @@ class OsrmService extends RoutingService {
   @override
   http.Request createRequest(
     List<RoutePoint> points, {
-    required double? course,
+    required int? course,
     required int alternatives,
   }) {
     final coordinates = [
@@ -57,8 +57,7 @@ class OsrmService extends RoutingService {
           'geometries': 'polyline6',
           'annotations': 'duration',
           if (alternatives > 0) 'alternatives': '$alternatives',
-          if (course != null)
-            'bearings': '${course.round() % 360},60${';' * last}',
+          if (course != null) 'bearings': '$course,60${';' * last}',
           if (stops.length < points.length) 'waypoints': stops.join(';'),
           ...parameters,
         },

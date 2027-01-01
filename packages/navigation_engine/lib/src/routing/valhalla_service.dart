@@ -41,10 +41,11 @@ class ValhallaService extends RoutingService {
   @override
   http.Request createRequest(
     List<RoutePoint> points, {
-    required double? course,
+    required int? course,
     required int alternatives,
   }) => http.Request('POST', url)
-    ..headers['Content-Type'] = 'application/json'
+    // Without the content type of JSON, for which browsers first ask for
+    // permission. Valhalla doesn't answer that.
     ..body = jsonEncode({
       'locations': [
         for (final (i, point) in points.indexed)
@@ -52,7 +53,7 @@ class ValhallaService extends RoutingService {
             'lat': point.position.lat,
             'lon': point.position.lon,
             if (!point.isStop) 'type': 'via',
-            if (i == 0 && course != null) 'heading': course.round() % 360,
+            if (i == 0 && course != null) 'heading': course,
           },
       ],
       'costing': costing,
