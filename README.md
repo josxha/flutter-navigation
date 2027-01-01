@@ -1,6 +1,7 @@
 # Flutter Navigation
 
 [![codecov](https://codecov.io/gh/josxha/flutter-navigation/graph/badge.svg)](https://codecov.io/gh/josxha/flutter-navigation)
+[![GitHub stars](https://img.shields.io/github/stars/josxha/flutter-navigation?logo=github)](https://github.com/josxha/flutter-navigation)
 
 Turn-by-turn navigation for Flutter in pure Dart, on Android, iOS, macOS,
 Windows, Linux and web.
@@ -12,10 +13,10 @@ Windows, Linux and web.
   <img src="docs/images/wide.webp" width="541" alt="Navigation on a wide screen">
 </p>
 
-| Package                                                | Content                                                         |
-|--------------------------------------------------------|-----------------------------------------------------------------|
-| [navigation_engine](packages/navigation_engine/)       | The navigation and its widgets, for any map and routing service |
-| [maplibre_navigation](packages/maplibre_navigation/)   | The navigation on a [MapLibre](https://pub.dev/packages/maplibre) map |
+| Package                                              | Version                                                                                                                          | Content                                                               |
+|------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [navigation_engine](packages/navigation_engine/)     | [![pub.dev](https://img.shields.io/pub/v/navigation_engine?include_prereleases)](https://pub.dev/packages/navigation_engine)     | The navigation and its widgets, for any map and routing service       |
+| [maplibre_navigation](packages/maplibre_navigation/) | [![pub.dev](https://img.shields.io/pub/v/maplibre_navigation?include_prereleases)](https://pub.dev/packages/maplibre_navigation) | The navigation on a [MapLibre](https://pub.dev/packages/maplibre) map |
 
 - [Documentation](https://josxha.github.io/flutter-navigation/)
 - [Demo](https://josxha.github.io/flutter-navigation/demo/)
