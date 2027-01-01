@@ -146,6 +146,59 @@ void main() {
       expect(banner.sub!.lanes.single.activeDirection, 'left');
     });
 
+    test('writes the instructions for a response of OSRM', () {
+      Map<String, Object?> step(
+        String geometry,
+        Map<String, Object?> maneuver, {
+        String? ref,
+      }) => {
+        'geometry': geometry,
+        'duration': 10,
+        'name': '',
+        'ref': ref,
+        'driving_side': 'right',
+        'maneuver': maneuver,
+      };
+      final route = NavigationRoute.parseOsrm(
+        jsonEncode({
+          'code': 'Ok',
+          'routes': [
+            {
+              'legs': [
+                {
+                  'steps': [
+                    step('???_ibE', {'type': 'depart'}),
+                    step('?_ibE?_ibE', {
+                      'type': 'roundabout',
+                      'exit': 1,
+                      'bearing_before': 350,
+                    }, ref: 'B 1'),
+                    step('?_seK?_ibE', {
+                      'type': 'exit roundabout',
+                      'bearing_after': 80,
+                    }),
+                    step('?_}hQ', {'type': 'arrive'}),
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+        polylinePrecision: 5,
+      ).single;
+      final banners = [
+        for (final step in route.steps) step.visualInstructions.firstOrNull,
+      ];
+      expect(banners[0]!.primary.text, 'B 1');
+      expect(banners[0]!.primary.maneuverType, ManeuverType.roundabout);
+      // To the right, counterclockwise.
+      expect(banners[0]!.primary.roundaboutDegrees, 90);
+      expect(banners[1]!.primary.text, isEmpty);
+      expect(banners[2]!.primary.maneuverType, ManeuverType.arrive);
+      expect(banners[3], isNull);
+      expect(route.steps[1].roadName, 'B 1');
+    });
+
     test('throws a FormatException for anything else', () {
       for (final response in [
         'no json',

@@ -1,4 +1,4 @@
-import 'package:navigation_engine/src/user_location.dart';
+import 'package:navigation_engine/src/device_location.dart';
 
 /// Decides when the user is off the route.
 ///
@@ -18,7 +18,7 @@ class const OffRouteRule({
   /// several times for one location, with the distance to different parts of
   /// the route.
   bool isOffRoute(
-    UserLocation location, {
+    DeviceLocation location, {
     required double distanceToRoute,
     required bool wasOffRoute,
   }) => location.accuracy > minAccuracy

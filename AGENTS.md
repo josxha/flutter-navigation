@@ -9,18 +9,20 @@ link to it instead of repeating it.
 
 Read the file of an area before you change it.
 
-| Area                                                  | File                                |
-|-------------------------------------------------------|-------------------------------------|
-| Packages, dependencies, licenses                      | `.agents/decisions/packages.md`     |
-| The engine: routes, progress, instructions, off-route | `.agents/decisions/engine.md`       |
-| Docs site, demo, CI                                   | `.agents/decisions/docs-and-ci.md`  |
+| Area                                                  | File                                   |
+|-------------------------------------------------------|----------------------------------------|
+| Packages, dependencies, licenses                      | `.agents/decisions/packages.md`        |
+| The engine: routes, progress, instructions, off-route | `.agents/decisions/engine.md`          |
+| The controller, the widgets, the map, the example app | `.agents/decisions/widgets-and-map.md` |
+| Docs site, demo, CI                                   | `.agents/decisions/docs-and-ci.md`     |
 
 ## Layout
 
 - `packages/navigation_engine`: the engine and the widgets, for any map.
 - `packages/maplibre_navigation`: the navigation on a MapLibre map.
 - `example/`: the app of both packages, and the demo on the website.
-- `docs/`, `zensical.toml`: the docs site.
+- `docs/`, `zensical.toml`: the docs site. The README files use the screenshots in
+  `docs/images/` too.
 
 ## Commands
 
@@ -29,7 +31,9 @@ flutter pub get
 dart format .
 dart analyze --fatal-infos
 cd packages/navigation_engine && flutter test
+cd packages/maplibre_navigation && flutter test
 cd example && flutter test
+cd example && flutter test integration_test/navigation_test.dart -d linux  # or another device
 cd example && flutter build web --wasm
 pip install zensical && zensical serve      # the docs site
 ```

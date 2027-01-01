@@ -44,13 +44,15 @@ Ferrostar is the reference for the behavior (`common/ferrostar` in
 - **Off-route is checked with the new location.** Ferrostar checks the one before.
 - **Without GPS, the position moves on with the last speed**, for 2 minutes at
   most and marked as estimated. Locations that are less accurate than 50 m count
-  as no GPS, as phones report such ones in tunnels. The app calls for an estimate,
-  so the engine has no timer.
+  as no GPS, as phones report such ones in tunnels. The session has no timer, so
+  it stays a plain calculation. The controller calls for the estimates.
 - **An estimate never changes the trip.** The next location continues from the
   last measured place.
 - **The time left comes from the durations of the road segments** if the routing
   service sends them, scaled to the duration of the step. Ferrostar spreads the
   duration of a step evenly.
+- **Plain OSRM responses get banners made from their maneuvers.** Ferrostar shows
+  nothing for them. An app would otherwise have to do that for each OSRM server.
 - **A saved trip doesn't include the route**, which can have megabytes and never
   changes. The app saves the response of the routing service once.
 - **Spoken instructions have no id.** The state returns the same object until the

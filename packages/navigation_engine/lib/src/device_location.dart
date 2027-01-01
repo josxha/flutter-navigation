@@ -1,7 +1,7 @@
 import 'package:navigation_engine/src/geo.dart';
 
 /// A location of the user, as the device reports it.
-final class const UserLocation({
+final class const DeviceLocation({
   /// Where the user is.
   required final GeoPoint position,
 
@@ -20,7 +20,7 @@ final class const UserLocation({
   final double? speed,
 }) {
   /// Reads the JSON that [toJson] writes.
-  factory fromJson(Map<String, Object?> json) => UserLocation(
+  factory fromJson(Map<String, Object?> json) => DeviceLocation(
     position: GeoPoint(
       lat: (json['lat']! as num).toDouble(),
       lon: (json['lon']! as num).toDouble(),
@@ -46,7 +46,7 @@ double? _known(double? value) =>
     value != null && value.isFinite && value >= 0 ? value : null;
 
 /// Leaves out the values that mean "unknown".
-extension KnownMotion on UserLocation {
+extension KnownMotion on DeviceLocation {
   /// The [course], if the device knows it.
   double? get knownCourse => _known(course);
 

@@ -1,0 +1,197 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:navigation_engine/navigation_engine.dart';
+import 'package:navigation_engine/src/widgets/maneuver_icon.dart';
+
+import 'routes.dart';
+
+void main() {
+  final session = NavigationSession(northAndEast)..update(location(at(0, 0)));
+  final state = session.update(location(at(0, 500)));
+
+  Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
+    Directionality(
+      textDirection: .ltr,
+      child: MediaQuery(
+        data: const MediaQueryData(alwaysUse24HourFormat: true),
+        child: Align(child: child),
+      ),
+    ),
+  );
+
+  testWidgets('InstructionBanner shows the next maneuver', (tester) async {
+    await pump(tester, InstructionBanner(state: state));
+    expect(find.text('500 m'), findsOne);
+    expect(find.text('East Road'), findsOne);
+    final icon = tester.widget<ManeuverIcon>(find.byType(ManeuverIcon));
+    expect(icon.modifier, ManeuverModifier.right);
+    expect(find.byType(LaneGuidance), findsOne);
+
+    await pump(tester, InstructionBanner(state: state, isRerouting: true));
+    expect(find.text('Finding a new route'), findsOne);
+    await pump(tester, const InstructionBanner(state: null));
+    expect(find.text('Waiting for your location'), findsOne);
+  });
+
+  testWidgets('InstructionBanner sends the user back to the route', (
+    tester,
+  ) async {
+    final session = NavigationSession(northAndEast);
+    await pump(
+      tester,
+      InstructionBanner(state: session.update(location(at(500, 0)))),
+    );
+    expect(find.text('Return to the route'), findsOne);
+  });
+
+  testWidgets('InstructionBanner shows maneuvers without texts', (
+    tester,
+  ) async {
+    NavigationRoute route(RouteStep next) => NavigationRoute(
+      geometry: [at(0, 0), at(0, 500), at(500, 500)],
+      steps: [const RouteStep(startIndex: 0, endIndex: 1, duration: 9), next],
+    );
+    Future<void> show(RouteStep next) => pump(
+      tester,
+      InstructionBanner(
+        state: NavigationSession(route(next)).update(location(at(0, 0))),
+      ),
+    );
+    await show(
+      const RouteStep(
+        startIndex: 1,
+        endIndex: 2,
+        duration: 9,
+        maneuverType: .roundabout,
+        roundaboutExit: 2,
+        roadName: 'B 1',
+      ),
+    );
+    expect(find.text('B 1'), findsOne);
+    expect(find.text('Exit 2'), findsOne);
+    expect(find.byType(ManeuverIcon), findsOne);
+    await show(
+      const RouteStep(
+        startIndex: 1,
+        endIndex: 2,
+        duration: 9,
+        maneuverType: .arrive,
+      ),
+    );
+    expect(find.text('Your destination'), findsOne);
+  });
+
+  testWidgets('InstructionBanner announces the maneuver without the distance', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester, InstructionBanner(state: state));
+    expect(
+      tester.getSemantics(
+        find.bySemanticsLabel('Turn right, East Road, Lane 2 of 2'),
+      ),
+      isSemantics(isLiveRegion: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('500 m')),
+      isSemantics(isLiveRegion: false),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('LaneGuidance shows the lanes from left to right', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: .rtl,
+        child: LaneGuidance(
+          lanes: [
+            Lane(isActive: false, directions: ['left']),
+            Lane(isActive: true, directions: ['right']),
+          ],
+        ),
+      ),
+    );
+    final lanes = find.descendant(
+      of: find.byType(LaneGuidance),
+      matching: find.byType(CustomPaint),
+    );
+    expect(
+      tester.getTopLeft(lanes.first).dx,
+      lessThan(tester.getTopLeft(lanes.last).dx),
+    );
+  });
+
+  test('roundaboutDegrees goes around for a U-turn', () {
+    double degrees(double? exit, [ManeuverModifier? modifier]) =>
+        roundaboutDegrees(exit, modifier, leftHand: false);
+    expect(degrees(90), 90);
+    expect([0.0, 1.0, 359.0].map(degrees), everyElement(340));
+    expect(degrees(null, .uTurn), 340);
+    expect(roundaboutDegrees(null, .uTurn, leftHand: true), 340);
+    expect(degrees(null, .right), 90);
+  });
+
+  testWidgets('SpeedLimitSign shows the speed in the units of the labels', (
+    tester,
+  ) async {
+    const limit = MaximumSpeed(50, .kilometersPerHour);
+    await pump(tester, const SpeedLimitSign(speedLimit: limit));
+    expect(find.text('50'), findsOne);
+    await pump(
+      tester,
+      const SpeedLimitSign(
+        speedLimit: limit,
+        style: NavigationStyle(speedLimitDesign: .unitedStates),
+        labels: NavigationLabels(units: .imperial),
+      ),
+    );
+    expect(find.text('31'), findsOne);
+    expect(find.text('SPEED\nLIMIT'), findsOne);
+  });
+
+  testWidgets('TripProgressBar shows what is left', (tester) async {
+    var ended = 0;
+    await pump(tester, TripProgressBar(state: state, onEnd: () => ended++));
+    expect(find.text('3 min · 1.5 km'), findsOne);
+    await tester.tap(find.bySemanticsLabel('End navigation'));
+    expect(ended, 1);
+  });
+
+  testWidgets('ManeuverIcon paints every maneuver', (tester) async {
+    await pump(
+      tester,
+      Wrap(
+        children: [
+          for (final type in [null, ...ManeuverType.values])
+            for (final modifier in [null, ...ManeuverModifier.values])
+              for (final side in DrivingSide.values)
+                ManeuverIcon(type: type, modifier: modifier, drivingSide: side),
+        ],
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  test('NavigationLabels formats distances, durations and times', () {
+    const metric = NavigationLabels();
+    expect(
+      [4, 47, 120, 960, 990, 1049, 9940, 12600].map(
+        (m) => metric.distance(m.toDouble()),
+      ),
+      ['0 m', '50 m', '120 m', '950 m', '1.0 km', '1.0 km', '9.9 km', '13 km'],
+    );
+    const imperial = NavigationLabels(units: .imperial);
+    expect(<double>[30.48, 200, 1609.344].map(imperial.distance), [
+      '100 ft',
+      '650 ft',
+      '1.0 mi',
+    ]);
+    expect(metric.duration(const Duration(seconds: 61)), '2 min');
+    expect(metric.duration(const Duration(minutes: 135)), '2 h 15 min');
+    final time = DateTime(2027, 1, 1, 0, 5);
+    expect(metric.time(time, use24HourFormat: true), '0:05');
+    expect(metric.time(time, use24HourFormat: false), '12:05 AM');
+  });
+}

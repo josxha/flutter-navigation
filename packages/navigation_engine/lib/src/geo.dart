@@ -42,8 +42,7 @@ final class const GeoPoint({
     );
   }
 
-  /// The point between this one (0) and [other] (1).
-  @internal
+  /// The point between this one and [other], where [t] goes from 0 to 1.
   GeoPoint lerp(GeoPoint other, double t) {
     final lonDelta = (other.lon - lon + 540) % 360 - 180;
     return GeoPoint(
