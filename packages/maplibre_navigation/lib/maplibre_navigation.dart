@@ -6,6 +6,7 @@ library;
 
 export 'package:navigation_engine/navigation_engine.dart';
 
+export 'src/camera_zoom.dart';
 export 'src/conversions.dart';
 export 'src/navigation_layer.dart';
 export 'src/navigation_view.dart';

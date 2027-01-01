@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
+import 'package:maplibre_navigation/src/alternative_labels.dart';
+import 'package:maplibre_navigation/src/camera_zoom.dart';
 import 'package:maplibre_navigation/src/conversions.dart';
+import 'package:maplibre_navigation/src/traffic_lines.dart';
+import 'package:maplibre_navigation/src/turn_arrow.dart';
 import 'package:maplibre_navigation/src/user_arrow.dart';
 import 'package:maplibre_navigation/src/user_motion.dart';
 import 'package:navigation_engine/navigation_engine.dart';
@@ -41,13 +45,23 @@ class const NavigationLayer({
   final NavigationStyle style = const NavigationStyle(),
 
   /// The zoom while following.
-  final double zoom = 17,
+  final CameraZoom zoom = const .dynamic(),
 
   /// The pitch in degrees while following.
   final double pitch = 50,
 
   /// Where the user is in the visible area of the map while following.
   final Alignment alignment = const Alignment(0, 0.6),
+
+  /// The texts on the map.
+  final NavigationLabels labels = const NavigationLabels(),
+
+  /// Called with the alternative that the user taps, for example to ask before
+  /// the change. By default, it is [NavigationController.chooseAlternative].
+  final ValueChanged<RouteAlternative>? onAlternativeTap,
+
+  /// The parts to leave out. Only those on the map count here.
+  final Set<NavigationPart> hidden = const {},
 }) extends StatefulWidget {
   @override
   State<NavigationLayer> createState() => _NavigationLayerState();
@@ -64,10 +78,14 @@ class _NavigationLayerState extends State<NavigationLayer>
   /// How fast the camera catches up with the user when it starts to track.
   static const _catchUpSeconds = 0.25;
 
+  /// How fast the tracking camera changes its zoom.
+  static const _zoomSeconds = 0.8;
+
   /// The route that [_line] shows.
   NavigationRoute? _route;
   List<Feature<LineString>> _line = const [];
   List<Feature<Point>> _destination = const [];
+  Map<Congestion, List<Feature<LineString>>> _traffic = const {};
 
   /// The line that the user has done. It can be long, so only its end changes
   /// with each location.
@@ -76,6 +94,14 @@ class _NavigationLayerState extends State<NavigationLayer>
 
   /// How many points of the route [_traveled] has.
   int _traveledPoints = 0;
+
+  /// The arrow at the next maneuver, and the step that it is for.
+  List<Feature<LineString>> _turnArrow = const [];
+  int? _turnArrowStep;
+
+  /// The other routes, and their lines.
+  List<RouteAlternative> _alternatives = const [];
+  List<Feature<LineString>> _alternativeLines = const [];
 
   TripState? _current;
 
@@ -103,7 +129,7 @@ class _NavigationLayerState extends State<NavigationLayer>
   double _offsetLat = 0;
   double _offsetLng = 0;
   double _offsetBearing = 0;
-  double _offsetZoom = 0;
+  double _trackedZoom = 0;
   double _offsetPitch = 0;
 
   @override
@@ -168,10 +194,27 @@ class _NavigationLayerState extends State<NavigationLayer>
       _current = null;
       _traveled = _traveledEnd = const [];
       _traveledPoints = 0;
+      _turnArrow = const [];
+      _turnArrowStep = null;
       _line = route == null ? const [] : [_feature(route.geometry)];
+      _traffic = {
+        if (route != null)
+          for (final MapEntry(:key, :value) in createTrafficLines(
+            route,
+          ).entries)
+            key: [for (final line in value) _feature(line)],
+      };
       _destination = [
         if (route?.geometry.last case final end?)
           Feature(geometry: Point(end.toGeographic())),
+      ];
+    }
+    final alternatives = controller.alternatives;
+    if (!listEquals(alternatives, _alternatives)) {
+      _alternatives = alternatives;
+      _alternativeLines = [
+        for (final alternative in alternatives)
+          _feature(alternative.lineFromFork),
       ];
     }
     final state = controller.state;
@@ -183,12 +226,22 @@ class _NavigationLayerState extends State<NavigationLayer>
     if (previous != null && previous.status != .offRoute) {
       _showTraveled(previous);
     }
+    final step = state.status == .onRoute ? state.stepIndex : null;
+    if (step != _turnArrowStep) {
+      _turnArrowStep = step;
+      _turnArrow = [
+        if (step != null)
+          for (final line in createTurnArrow(state.route, step)) _feature(line),
+      ];
+    }
     _moveUser(state);
   }
 
   /// Forgets the user, so that the next trip starts where it is.
   void _reset() {
     _current = null;
+    _turnArrow = const [];
+    _turnArrowStep = null;
     _motion = UserMotion();
     _progress = 1;
     _isTracking = false;
@@ -226,6 +279,9 @@ class _NavigationLayerState extends State<NavigationLayer>
     if (_progress == 1 && hasArrived) _ticker.stop();
   }
 
+  /// The zoom while following.
+  double get _zoom => widget.zoom.zoomFor(_current);
+
   /// Moves the camera with the user. Returns whether it has arrived.
   bool _trackUser(double seconds) {
     final user = _shown.value;
@@ -235,8 +291,9 @@ class _NavigationLayerState extends State<NavigationLayer>
     _offsetLat *= left;
     _offsetLng *= left;
     _offsetBearing *= left;
-    _offsetZoom *= left;
     _offsetPitch *= left;
+    final zoom = _zoom;
+    _trackedZoom = zoom + (_trackedZoom - zoom) * exp(-seconds / _zoomSeconds);
     final course = user.course;
     unawaited(
       map.moveCamera(
@@ -246,14 +303,14 @@ class _NavigationLayerState extends State<NavigationLayer>
             lat: user.position.lat + _offsetLat,
           ),
           bearing: course == null ? null : course + _offsetBearing,
-          zoom: widget.zoom + _offsetZoom,
+          zoom: _trackedZoom,
           pitch: widget.pitch + _offsetPitch,
           focus: widget.alignment,
         ),
       ),
     );
     return max(_offsetLat.abs(), _offsetLng.abs()) < 1e-7 &&
-        _offsetZoom.abs() < 0.001 &&
+        (_trackedZoom - zoom).abs() < 0.001 &&
         max(_offsetBearing.abs(), _offsetPitch.abs()) < 0.1;
   }
 
@@ -266,7 +323,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     _offsetLat = camera.center.lat - user.position.lat;
     _offsetLng = turn(user.position.lon, camera.center.lon);
     _offsetBearing = turn(user.course ?? camera.bearing, camera.bearing);
-    _offsetZoom = camera.zoom - widget.zoom;
+    _trackedZoom = camera.zoom;
     _offsetPitch = camera.pitch - widget.pitch;
     _isTracking = true;
     _startTicker();
@@ -302,7 +359,7 @@ class _NavigationLayerState extends State<NavigationLayer>
               .animateCamera(
                 .position(
                   center: user.position.toGeographic(),
-                  zoom: widget.zoom,
+                  zoom: _zoom,
                   bearing: user.course,
                   pitch: widget.pitch,
                   focus: widget.alignment,
@@ -339,6 +396,11 @@ class _NavigationLayerState extends State<NavigationLayer>
     widget.onCameraChanged?.call(.free);
   }
 
+  void _onAlternativeTap(RouteAlternative alternative) =>
+      (widget.onAlternativeTap ?? widget.controller.chooseAlternative)(
+        alternative,
+      );
+
   Future<void> _loadArrow() async {
     final color = _arrowColor = widget.style.routeColor;
     final arrow = await drawArrow(color);
@@ -348,17 +410,62 @@ class _NavigationLayerState extends State<NavigationLayer>
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
+    final showsTraveled = !widget.hidden.contains(NavigationPart.traveledRoute);
+    final turnArrow = widget.hidden.contains(NavigationPart.turnArrow)
+        ? const <Feature<LineString>>[]
+        : _turnArrow;
+    final showsTraffic = !widget.hidden.contains(NavigationPart.traffic);
+    final showsAlternatives = !widget.hidden.contains(
+      NavigationPart.alternatives,
+    );
     return MapChild(
       onCameraMoveStart: _onCameraMoveStart,
       layers: [
+        _RouteLineLayer(
+          list: showsAlternatives ? _alternativeLines : const [],
+          color: style.alternativeColor,
+          onClick: (event) {
+            final alternative = _alternatives.elementAtOrNull(event.index);
+            if (alternative == null) return;
+            event.stopPropagation();
+            _onAlternativeTap(alternative);
+          },
+        ),
         _RouteLineLayer(
           list: _line,
           color: style.routeBorderColor,
           scale: 1.4,
         ),
         _RouteLineLayer(list: _line, color: style.routeColor),
-        _RouteLineLayer(list: _traveled, color: style.traveledColor),
-        _RouteLineLayer(list: _traveledEnd, color: style.traveledColor),
+        for (final (congestion, color) in [
+          (Congestion.moderate, style.moderateTrafficColor),
+          (Congestion.heavy, style.heavyTrafficColor),
+          (Congestion.severe, style.severeTrafficColor),
+        ])
+          _RouteLineLayer(
+            list: showsTraffic ? _traffic[congestion] ?? const [] : const [],
+            color: color,
+          ),
+        _RouteLineLayer(
+          list: showsTraveled ? _traveled : const [],
+          color: style.traveledColor,
+        ),
+        _RouteLineLayer(
+          list: showsTraveled ? _traveledEnd : const [],
+          color: style.traveledColor,
+        ),
+        _RouteLineLayer(
+          list: turnArrow,
+          color: style.routeBorderColor,
+          scale: 0.8,
+          minZoom: _turnArrowMinZoom,
+        ),
+        _RouteLineLayer(
+          list: turnArrow,
+          color: style.turnArrowColor,
+          scale: 0.5,
+          minZoom: _turnArrowMinZoom,
+        ),
         CircleLayer(
           anchor: _belowLabelsAndUser,
           points: _destination,
@@ -368,13 +475,24 @@ class _NavigationLayerState extends State<NavigationLayer>
           strokeColor: .literal(style.routeBorderColor),
         ),
       ],
-      child: switch (_arrow) {
-        null => null,
-        final arrow => UserArrow(user: _shown, image: arrow),
-      },
+      child: Stack(
+        children: [
+          if (_arrow case final arrow?) UserArrow(user: _shown, image: arrow),
+          if (showsAlternatives && _alternatives.isNotEmpty)
+            AlternativeLabels(
+              alternatives: _alternatives,
+              onTap: _onAlternativeTap,
+              style: style,
+              labels: widget.labels,
+            ),
+        ],
+      ),
     );
   }
 }
+
+/// The arrow is too small to see below it.
+const double _turnArrowMinZoom = 14;
 
 Feature<LineString> _feature(List<GeoPoint> line) => Feature(
   geometry: LineString.from([for (final point in line) point.toGeographic()]),
@@ -395,6 +513,8 @@ class const _RouteLineLayer({
 
   /// Scales the width.
   final double scale = 1,
+  super.minZoom,
+  super.onClick,
 }) extends Layer<Feature<LineString>> {
   this : super(anchor: _belowLabelsAndUser);
 
@@ -403,6 +523,7 @@ class const _RouteLineLayer({
       LineStyleLayer(
         id: id,
         sourceId: sourceId,
+        minZoom: minZoom,
         cap: const .literal(LineCap.round),
         join: const .literal(LineJoin.round),
         color: .literal(color),

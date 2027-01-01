@@ -29,6 +29,9 @@ class const InstructionBanner({
   /// Without it, the user can't show the next steps.
   final ValueChanged<bool>? onExpandedChanged,
 
+  /// Whether to show the lanes to take.
+  final bool showsLanes = true,
+
   /// The colors and text styles.
   final NavigationStyle style = const NavigationStyle(),
 
@@ -133,7 +136,9 @@ class const InstructionBanner({
     final content = instruction?.primary;
     final drivingSide = step.drivingSide ?? DrivingSide.right;
     final sub = instruction?.sub;
-    final lanes = sub != null && sub.lanes.isNotEmpty
+    final lanes = !showsLanes
+        ? const <Lane>[]
+        : sub != null && sub.lanes.isNotEmpty
         ? sub.lanes
         : content?.lanes ?? const <Lane>[];
     final details =
@@ -224,7 +229,7 @@ class const InstructionBanner({
             drivingSide: drivingSide,
             color: style.onBannerColor,
           )
-        else if (sub != null)
+        else if (sub != null && sub.lanes.isEmpty)
           ExcludeSemantics(
             child: Row(
               spacing: 8,

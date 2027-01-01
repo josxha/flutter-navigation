@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest something new
+labels: [ "enhancement" ]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      description: What do you want to do with it in your app?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you solve it now?
+  - type: textarea
+    id: context
+    attributes:
+      label: Examples
+      description: Screenshots or links, for example to other apps or SDKs that have it.

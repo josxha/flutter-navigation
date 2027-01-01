@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -26,6 +28,8 @@ void main() {
         textDirection: .ltr,
         child: NavigationView(
           controller: controller,
+          // The same zoom everywhere, to compare it.
+          zoom: const .fixed(17),
           // Without tiles, so that the test needs no network.
           mapStyle: const .json('{"version":8,"sources":{},"layers":[]}'),
         ),
@@ -91,6 +95,96 @@ void main() {
     );
     await pumpUntil('the camera follows the next trip', isNearUser);
     controller.stop();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('changes to the alternative that the user taps', (tester) async {
+    // Both go 1 km north, one of them with a way around in the east.
+    NavigationRoute routeOf(List<GeoPoint> line, double duration) =>
+        NavigationRoute(
+          geometry: line,
+          steps: [
+            RouteStep(
+              startIndex: 0,
+              endIndex: line.length - 1,
+              duration: duration,
+            ),
+          ],
+        );
+    const start = GeoPoint(lat: 47.8, lon: 13);
+    const end = GeoPoint(lat: 47.809, lon: 13);
+    final route = routeOf(const [start, end], 100);
+    final other = routeOf(const [
+      start,
+      GeoPoint(lat: 47.801, lon: 13),
+      GeoPoint(lat: 47.801, lon: 13.004),
+      GeoPoint(lat: 47.809, lon: 13.004),
+      end,
+    ], 220);
+    final locations = StreamController<DeviceLocation>();
+    final controller = NavigationController();
+    addTearDown(locations.close);
+    addTearDown(controller.dispose);
+    controller.start(
+      NavigationSession(route),
+      locations.stream,
+      alternatives: [other],
+    );
+    locations.add(
+      DeviceLocation(
+        position: start,
+        accuracy: 5,
+        time: DateTime(2027),
+        course: 0,
+      ),
+    );
+
+    Future<void> show({
+      Set<NavigationPart> hidden = const {},
+      ValueChanged<RouteAlternative>? onAlternativeTap,
+    }) => tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: NavigationView(
+          controller: controller,
+          zoom: const .fixed(15),
+          pitch: 0,
+          alignment: .center,
+          mapStyle: const .json('{"version":8,"sources":{},"layers":[]}'),
+          hidden: hidden,
+          onAlternativeTap: onAlternativeTap,
+        ),
+      ),
+    );
+    final label = find.bySemanticsLabel('Another route, 2 min longer');
+    Future<void> tapLabel() async {
+      final timeout = Stopwatch()..start();
+      while (label.evaluate().isEmpty ||
+          label.hitTestable().evaluate().isEmpty) {
+        if (timeout.elapsed > const Duration(seconds: 20)) fail('No label');
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      // The camera still moves.
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(label);
+      await tester.pump();
+    }
+
+    RouteAlternative? tapped;
+    await show(onAlternativeTap: (alternative) => tapped = alternative);
+    await tapLabel();
+    expect(tapped?.route, other);
+    expect(controller.route, route);
+
+    await show(hidden: const {.alternatives});
+    await tester.pump();
+    expect(label, findsNothing);
+
+    await show();
+    await tapLabel();
+    expect(controller.route, other);
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/widgets/speed_limit_sign.dart';
 
 /// The colors and text styles of the navigation widgets.
@@ -19,6 +20,18 @@ class const NavigationStyle({
   /// The line of the route.
   final Color routeColor = const Color(0xFF2F7DF6),
 
+  /// The parts of the route with [Congestion.moderate].
+  final Color moderateTrafficColor = const Color(0xFFF5A623),
+
+  /// The parts of the route with [Congestion.heavy].
+  final Color heavyTrafficColor = const Color(0xFFE5532D),
+
+  /// The parts of the route with [Congestion.severe].
+  final Color severeTrafficColor = const Color(0xFF9B1C1C),
+
+  /// The lines of the other routes.
+  final Color alternativeColor = const Color(0xFF8FA9C9),
+
   /// The name of the road, on [routeColor].
   final Color onRouteColor = const Color(0xFFFFFFFF),
 
@@ -28,14 +41,18 @@ class const NavigationStyle({
   /// The part of the route that the user has done.
   final Color traveledColor = const Color(0xFF9AA5B1),
 
+  /// The arrow on the route at the next maneuver, with a border in
+  /// [routeBorderColor].
+  final Color turnArrowColor = const Color(0xFFFFFFFF),
+
   /// The button that ends the navigation.
   final Color endColor = const Color(0xFFC62828),
 
   /// The icon on [endColor].
   final Color onEndColor = const Color(0xFFFFFFFF),
 
-  /// Whether to show the speed limit, if the routing service sends it.
-  final bool showsSpeedLimit = true,
+  /// The speed of the user above the speed limit.
+  final Color speedingColor = const Color(0xFFC62828),
 
   /// The sign for the speed limit.
   final SpeedLimitDesign speedLimitDesign = .vienna,
@@ -49,6 +66,7 @@ class const NavigationStyle({
     surfaceColor: Color(0xFF1E2329),
     onSurfaceColor: Color(0xFFF1F3F5),
     traveledColor: Color(0xFF5B6570),
+    speedingColor: Color(0xFFFF8A80),
   );
 
   /// A copy with other values.
@@ -58,12 +76,17 @@ class const NavigationStyle({
     Color? surfaceColor,
     Color? onSurfaceColor,
     Color? routeColor,
+    Color? moderateTrafficColor,
+    Color? heavyTrafficColor,
+    Color? severeTrafficColor,
+    Color? alternativeColor,
     Color? onRouteColor,
     Color? routeBorderColor,
     Color? traveledColor,
+    Color? turnArrowColor,
     Color? endColor,
     Color? onEndColor,
-    bool? showsSpeedLimit,
+    Color? speedingColor,
     SpeedLimitDesign? speedLimitDesign,
     TextStyle? textStyle,
   }) => NavigationStyle(
@@ -72,12 +95,17 @@ class const NavigationStyle({
     surfaceColor: surfaceColor ?? this.surfaceColor,
     onSurfaceColor: onSurfaceColor ?? this.onSurfaceColor,
     routeColor: routeColor ?? this.routeColor,
+    moderateTrafficColor: moderateTrafficColor ?? this.moderateTrafficColor,
+    heavyTrafficColor: heavyTrafficColor ?? this.heavyTrafficColor,
+    severeTrafficColor: severeTrafficColor ?? this.severeTrafficColor,
+    alternativeColor: alternativeColor ?? this.alternativeColor,
     onRouteColor: onRouteColor ?? this.onRouteColor,
     routeBorderColor: routeBorderColor ?? this.routeBorderColor,
     traveledColor: traveledColor ?? this.traveledColor,
+    turnArrowColor: turnArrowColor ?? this.turnArrowColor,
     endColor: endColor ?? this.endColor,
     onEndColor: onEndColor ?? this.onEndColor,
-    showsSpeedLimit: showsSpeedLimit ?? this.showsSpeedLimit,
+    speedingColor: speedingColor ?? this.speedingColor,
     speedLimitDesign: speedLimitDesign ?? this.speedLimitDesign,
     textStyle: textStyle ?? this.textStyle,
   );

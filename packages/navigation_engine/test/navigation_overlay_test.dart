@@ -38,7 +38,7 @@ void main() {
       expect(find.text('Waiting for your location'), findsOne);
 
       controller.start(NavigationSession(northAndEast), locations.stream);
-      locations.add(location(at(0, 0)));
+      locations.add(location(at(0, 0), speed: 10));
       await tester.pump();
       await tester.pump();
       expect(find.text('East Road'), findsOne);
@@ -54,6 +54,7 @@ void main() {
       );
 
       expect(find.bySemanticsLabel('Speed limit 50 km/h'), findsOne);
+      expect(find.bySemanticsLabel('Your speed 36 km/h'), findsOne);
       await tester.tap(find.bySemanticsLabel('Zoom in'));
       await tester.tap(find.bySemanticsLabel('Zoom out'));
       expect(zooms, [1, -1]);
@@ -123,6 +124,72 @@ void main() {
         controller.dispose();
       });
     }
+  }
+
+  for (final size in const [Size(360, 640), Size(1100, 500)]) {
+    testWidgets('hides each part on $size', (tester) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final controller = NavigationController(onSpokenInstruction: (_) {})
+        ..start(
+          NavigationSession(northAndEast)
+            ..update(location(at(0, 0), speed: 10)),
+          const Stream.empty(),
+        );
+      addTearDown(controller.dispose);
+      Future<void> pump(Set<NavigationPart> hidden) => tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: MediaQuery.fromView(
+            view: tester.view,
+            child: NavigationOverlay(
+              controller: controller,
+              onFollowingChanged: (_) {},
+              onZoom: (_) {},
+              onEnd: () {},
+              hidden: hidden,
+            ),
+          ),
+        ),
+      );
+      final finders = {
+        NavigationPart.instructions: find.byType(InstructionBanner),
+        NavigationPart.tripProgress: find.byType(TripProgressBar),
+        NavigationPart.speedLimit: find.byType(SpeedLimitSign),
+        NavigationPart.speed: find.byType(Speedometer),
+        NavigationPart.roadName: find.text('North Road'),
+        NavigationPart.muteButton: find.bySemanticsLabel('Mute the voice'),
+        NavigationPart.cameraButton: find.bySemanticsLabel(
+          'Show the whole route',
+        ),
+        NavigationPart.zoomButtons: find.bySemanticsLabel('Zoom in'),
+      };
+      for (final MapEntry(key: part, value: finder) in finders.entries) {
+        await pump(const {});
+        expect(finder, findsOne, reason: part.name);
+        await pump({part});
+        expect(finder, findsNothing, reason: part.name);
+      }
+      final banner = find.byType(InstructionBanner);
+      await pump(const {.steps});
+      expect(
+        tester.widget<InstructionBanner>(banner).onExpandedChanged,
+        isNull,
+      );
+      await pump(const {.lanes});
+      expect(tester.widget<InstructionBanner>(banner).showsLanes, isFalse);
+      await pump(NavigationPart.values.toSet());
+      expect(tester.takeException(), isNull);
+      expect(
+        NavigationOverlay.coveredBy(
+          size,
+          hidden: NavigationPart.values.toSet(),
+        ),
+        EdgeInsets.zero,
+      );
+    });
   }
 
   testWidgets('has the layout of coveredBy next to a notch', (tester) async {

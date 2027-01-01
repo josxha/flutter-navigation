@@ -26,16 +26,19 @@ class const SpeedLimitSign({
   /// The texts, and the units of the speed.
   final NavigationLabels labels = const NavigationLabels(),
 }) extends StatelessWidget {
+  /// The height of the largest design.
+  static const maxHeight = 68.0;
+
   static const _black = Color(0xFF000000);
   static const _white = Color(0xFFFFFFFF);
   static const _shadow = [BoxShadow(color: Color(0x33000000), blurRadius: 6)];
 
   @override
   Widget build(BuildContext context) {
-    final speed = '${labels.speed(speedLimit)}';
+    final speed = '${labels.speed(speedLimit.metersPerSecond)}';
     return Semantics(
       container: true,
-      label: '${labels.speedLimit} $speed ${labels.speedUnit}',
+      label: '${labels.speedLimit} $speed ${labels.speedSymbol}',
       excludeSemantics: true,
       // A sign has one size, so its text doesn't scale.
       child: MediaQuery.withNoTextScaling(
@@ -62,7 +65,7 @@ class const SpeedLimitSign({
 
   Widget _buildUnitedStates(String speed) => Container(
     width: 52,
-    height: 68,
+    height: maxHeight,
     padding: const .symmetric(vertical: 4),
     decoration: BoxDecoration(
       color: _white,
@@ -76,7 +79,8 @@ class const SpeedLimitSign({
         FittedBox(
           fit: .scaleDown,
           child: Text(
-            labels.speedLimit.toUpperCase().replaceAll(' ', '\n'),
+            // The sign has this text in every language.
+            'SPEED\nLIMIT',
             textAlign: .center,
             style: _text(9, .w700).copyWith(height: 1.1),
           ),

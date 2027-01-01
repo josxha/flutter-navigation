@@ -151,6 +151,47 @@ void main() {
     expect(find.text('SPEED\nLIMIT'), findsOne);
   });
 
+  testWidgets('Speedometer changes its color above the speed limit', (
+    tester,
+  ) async {
+    Future<Color?> colorAt(double kilometersPerHour) async {
+      await pump(
+        tester,
+        Speedometer(
+          speed: kilometersPerHour / 3.6,
+          speedLimit: const MaximumSpeed(50, .kilometersPerHour),
+        ),
+      );
+      return tester.widget<Text>(find.text('km/h')).style?.color;
+    }
+
+    const style = NavigationStyle();
+    expect(await colorAt(50.4), style.onSurfaceColor);
+    expect(find.bySemanticsLabel('Your speed 50 km/h'), findsOne);
+    expect(await colorAt(51), style.speedingColor);
+  });
+
+  testWidgets('ElevationChart shows what is left to climb', (tester) async {
+    final profile = ElevationProfile(
+      distance: 300,
+      elevations: const [500, 600, 550, 800],
+    );
+    await pump(tester, ElevationChart(profile: profile));
+    expect(find.text('↑ 350 m   ↓ 50 m'), findsOne);
+    expect(find.text('500 m – 800 m'), findsOne);
+    expect(find.bySemanticsLabel('350 m uphill, 50 m downhill'), findsOne);
+    await pump(
+      tester,
+      ElevationChart(
+        profile: profile,
+        distanceOnRoute: 200,
+        labels: const NavigationLabels(units: .imperial),
+      ),
+    );
+    expect(find.text('↑ 820 ft   ↓ 0 ft'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('TripProgressBar shows what is left', (tester) async {
     var ended = 0;
     await pump(tester, TripProgressBar(state: state, onEnd: () => ended++));
@@ -174,6 +215,87 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('NavigationLabels translates every text', () {
+    List<String> textsOf(NavigationLabels labels) => [
+      labels.arrived,
+      labels.destination,
+      labels.roundaboutExit(2),
+      for (final type in const <ManeuverType>[.fork, .roundabout, .turn])
+        for (final modifier in ManeuverModifier.values)
+          labels.maneuver(type, modifier),
+      for (final count in [1, 2])
+        labels.lanes([
+          for (var i = 0; i < 3; i++)
+            Lane(isActive: i < count, directions: const []),
+        ]),
+      labels.rerouting,
+      labels.offRoute,
+      labels.waitingForLocation,
+      labels.end,
+      labels.mute,
+      labels.unmute,
+      labels.overview,
+      labels.recenter,
+      labels.zoomIn,
+      labels.zoomOut,
+      labels.showSteps,
+      labels.hideSteps,
+      labels.speedLimit,
+      labels.yourSpeed,
+      labels.sameTime,
+      labels.anotherRoute,
+      labels.longer('1 min'),
+      labels.shorter('1 min'),
+      labels.elevationSummary(ascent: '1 m', descent: '2 m'),
+    ];
+    final english = textsOf(const NavigationLabels());
+    for (final code in NavigationLabels.languageCodes) {
+      final labels = NavigationLabels.forLocale(Locale(code));
+      if (code == 'en') {
+        expect(textsOf(labels), english);
+        continue;
+      }
+      for (final (i, text) in textsOf(labels).indexed) {
+        expect(text, isNot(english[i]), reason: code);
+      }
+      expect(labels.distance(1234), '1,2 km', reason: code);
+    }
+  });
+
+  test('NavigationLabels uses the formats of the country', () {
+    String distance(String language, [String? country]) =>
+        NavigationLabels.forLocale(Locale(language, country)).distance(2000);
+    expect(distance('en', 'US'), '1.2 mi');
+    expect(distance('en', 'GB'), '1.2 mi');
+    expect(distance('es', 'US'), '1.2 mi');
+    expect(distance('es', 'MX'), '2.0 km');
+    expect(distance('de', 'AT'), '2,0 km');
+    expect(distance('de', 'CH'), '2.0 km');
+    expect(distance('sv', 'SE'), '2.0 km');
+    expect(distance('es', '419'), '2.0 km');
+    expect(distance('es', 'CO'), '2,0 km');
+    expect(distance('es', ''), '2,0 km');
+    expect(distance('en', 'ZA'), '2,0 km');
+    expect(distance('en', 'IE'), '2.0 km');
+    String roundabout([String? country]) =>
+        NavigationLabels.forLocale(Locale('pt', country)).roundabout;
+    expect([roundabout(), roundabout('BR')], ['Rotatória', 'Rotatória']);
+    expect(roundabout('PT'), 'Rotunda');
+    final labels = NavigationLabels.forLocale(
+      const Locale('en', 'GB'),
+      speedUnit: .kilometersPerHour,
+    );
+    expect(labels.distance(100), '110 yd');
+    expect(labels.speedSymbol, 'km/h');
+    expect(
+      NavigationLabels.forLocale(
+        const Locale('en', 'US'),
+        units: .metric,
+      ).distance(2000),
+      '2.0 km',
+    );
+  });
+
   test('NavigationLabels formats distances, durations and times', () {
     const metric = NavigationLabels();
     expect(
@@ -188,6 +310,25 @@ void main() {
       '650 ft',
       '1.0 mi',
     ]);
+    expect(
+      [20, 90, -130].map((s) => metric.timeDifference(Duration(seconds: s))),
+      ['Same time', '+2 min', '−2 min'],
+    );
+    expect(
+      [20, 90, -130].map((s) => metric.alternative(Duration(seconds: s))),
+      [
+        'Another route, Same time',
+        'Another route, 2 min longer',
+        'Another route, 2 min shorter',
+      ],
+    );
+    const yards = NavigationLabels(units: .imperialYards);
+    expect(<double>[91.44, 1609.344].map(yards.distance), ['100 yd', '1.0 mi']);
+    const nautical = NavigationLabels(units: .nautical);
+    expect(<double>[200, 3704].map(nautical.distance), ['200 m', '2.0 nmi']);
+    expect((nautical.speed(10), nautical.speedSymbol), (19, 'kn'));
+    const mixed = NavigationLabels(speedUnit: .metersPerSecond);
+    expect((mixed.speed(10), mixed.speedSymbol), (10, 'm/s'));
     expect(metric.duration(const Duration(seconds: 61)), '2 min');
     expect(metric.duration(const Duration(minutes: 135)), '2 h 15 min');
     final time = DateTime(2027, 1, 1, 0, 5);

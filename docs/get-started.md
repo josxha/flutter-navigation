@@ -46,6 +46,11 @@ NavigationView(
 
 [Routes](routing.md) explains the routing services.
 
+## New versions
+
+New values of enums and new variants of sealed classes don't count as breaking
+changes. So add a default case if you `switch` over one of them.
+
 ## For a real trip
 
 These parts need plugins with native code, so they are up to your app:

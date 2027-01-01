@@ -20,10 +20,14 @@ void main() {
   tearDown(() => unawaited(locations.close()));
 
   NavigationController create({
-    Future<NavigationRoute?> Function()? requestRoute,
+    Future<List<NavigationRoute>> Function()? requestRoute,
     Duration rerouteInterval = const Duration(seconds: 10),
+    Duration? alternativesInterval,
+    bool followsAlternatives = true,
   }) => NavigationController(
+    followsAlternatives: followsAlternatives,
     rerouteInterval: rerouteInterval,
+    alternativesInterval: alternativesInterval,
     requestRoute: requestRoute == null
         ? null
         : (from, waypoints) {
@@ -34,8 +38,14 @@ void main() {
     onError: (error, _) => errors.add(error),
   );
 
-  void start(NavigationController controller) =>
-      controller.start(NavigationSession(northAndEast), locations.stream);
+  void start(
+    NavigationController controller, {
+    List<NavigationRoute> alternatives = const [],
+  }) => controller.start(
+    NavigationSession(northAndEast),
+    locations.stream,
+    alternatives: alternatives,
+  );
 
   void send(double east, double north, {double? speed}) =>
       locations.add(location(at(east, north), speed: speed));
@@ -115,7 +125,7 @@ void main() {
   });
 
   testWidgets('waits between two requests', (tester) async {
-    final controller = create(requestRoute: () async => null);
+    final controller = create(requestRoute: () async => const []);
     start(controller);
     send(0, 0);
     send(200, 0);
@@ -131,7 +141,7 @@ void main() {
   testWidgets('requests a new route when the user leaves the current one', (
     tester,
   ) async {
-    final answer = Completer<NavigationRoute?>();
+    final answer = Completer<List<NavigationRoute>>();
     final controller = create(requestRoute: () => answer.future);
     start(controller);
     send(0, 0);
@@ -145,7 +155,7 @@ void main() {
     final route = routeOf([
       [at(500, 0), at(1000, 1000)],
     ]);
-    answer.complete(route);
+    answer.complete([route]);
     await tester.pump();
     expect(controller.isRerouting, isFalse);
     expect(controller.route, route);
@@ -175,7 +185,7 @@ void main() {
   testWidgets('requests no second route from the same place', (tester) async {
     final controller = create(
       rerouteInterval: .zero,
-      requestRoute: () async => null,
+      requestRoute: () async => const [],
     );
     start(controller);
     send(0, 0);
@@ -193,7 +203,7 @@ void main() {
   testWidgets('replaces the route and ignores the one on its way', (
     tester,
   ) async {
-    final answer = Completer<NavigationRoute?>();
+    final answer = Completer<List<NavigationRoute>>();
     final controller = create(requestRoute: () => answer.future);
     expect(() => controller.replaceRoute(northAndEast), throwsStateError);
     start(controller);
@@ -206,7 +216,7 @@ void main() {
     ]);
     controller.replaceRoute(route);
     expect(controller.isRerouting, isFalse);
-    answer.complete(northAndEast);
+    answer.complete([northAndEast]);
     await tester.pump();
     expect(controller.route, route);
     expect(controller.state!.status, TripStatus.onRoute);
@@ -214,17 +224,17 @@ void main() {
   });
 
   testWidgets('ignores a new route if the user came back', (tester) async {
-    final answer = Completer<NavigationRoute?>();
+    final answer = Completer<List<NavigationRoute>>();
     final controller = create(requestRoute: () => answer.future);
     start(controller);
     send(0, 0);
     send(100, 100);
     send(0, 200);
-    answer.complete(
+    answer.complete([
       routeOf([
         [at(100, 100), at(1000, 1000)],
       ]),
-    );
+    ]);
     await tester.pump();
     expect(controller.route, northAndEast);
     expect(controller.isRerouting, isFalse);
@@ -235,7 +245,7 @@ void main() {
     tester,
   ) async {
     final controller = create(
-      requestRoute: () => Completer<NavigationRoute?>().future,
+      requestRoute: () => Completer<List<NavigationRoute>>().future,
     );
     start(controller);
     send(0, 0);
@@ -252,7 +262,7 @@ void main() {
 
   testWidgets('gives up a request that takes too long', (tester) async {
     final controller = create(
-      requestRoute: () => Completer<NavigationRoute?>().future,
+      requestRoute: () => Completer<List<NavigationRoute>>().future,
     );
     start(controller);
     send(0, 0);
@@ -263,6 +273,200 @@ void main() {
     send(500, 0);
     expect(requests, hasLength(2));
     controller.dispose();
+  });
+
+  group('alternatives', () {
+    // Leaves the route after 500 m, and comes back to its end.
+    final other = routeOf([
+      [at(0, 0), at(0, 500), at(1000, 500), at(1000, 1000)],
+    ]);
+
+    testWidgets('can be chosen until the fork', (tester) async {
+      final controller = create();
+      // The same route is no alternative.
+      start(controller, alternatives: [other, northAndEast]);
+      final alternative = controller.alternatives.single;
+      expect(alternative.route, other);
+      expect(alternative.forkDistance, closeTo(500, 20));
+      expect(alternative.ownForkDistance, closeTo(500, 20));
+      // Both are 2 km with 10 m/s.
+      expect(alternative.timeDifference.inSeconds.abs(), lessThan(5));
+      expect(
+        alternative.lineFromFork.last.distanceTo(at(1000, 1000)),
+        lessThan(0.1),
+      );
+
+      send(0, 300);
+      controller.chooseAlternative(alternative);
+      expect(controller.route, other);
+      expect(controller.state!.distanceOnRoute, closeTo(300, 1));
+      expect(controller.alternatives.single.route, northAndEast);
+      send(0, 400);
+      send(0, 490);
+      send(50, 500);
+      expect(controller.alternatives, isEmpty);
+      expect(controller.state!.status, TripStatus.onRoute);
+      controller.stop();
+      expect(controller.alternatives, isEmpty);
+      controller.dispose();
+    });
+
+    testWidgets('are followed if the user takes them', (tester) async {
+      final controller = create(requestRoute: () async => const []);
+      start(controller, alternatives: [other]);
+      send(0, 400);
+      send(0, 500);
+      send(40, 500);
+      expect(controller.route, northAndEast);
+      send(80, 500);
+      expect(controller.route, other);
+      expect(controller.state!.status, TripStatus.onRoute);
+      expect(requests, isEmpty);
+      controller.dispose();
+    });
+
+    testWidgets('are not followed if this is off', (tester) async {
+      final controller = create(
+        requestRoute: () async => const [],
+        followsAlternatives: false,
+      );
+      start(controller, alternatives: [other]);
+      send(0, 500);
+      send(80, 500);
+      expect(controller.route, northAndEast);
+      expect(controller.state!.status, TripStatus.offRoute);
+      expect(requests, hasLength(1));
+      await tester.pump();
+      controller.dispose();
+    });
+
+    testWidgets('keep the current route after a choice', (tester) async {
+      // The answer starts where the user was at the request.
+      final later = routeOf([
+        [at(0, 200), at(0, 500), at(1000, 500), at(1000, 1000)],
+      ]);
+      final controller = create(
+        requestRoute: () async => [later],
+        alternativesInterval: const Duration(seconds: 1),
+      );
+      start(controller);
+      await tester.pump(const Duration(seconds: 2));
+      send(0, 200);
+      await tester.pump();
+      send(0, 250);
+      controller.chooseAlternative(controller.alternatives.single);
+      expect(controller.route, later);
+      final back = controller.alternatives.single;
+      expect(back.route, northAndEast);
+      expect(back.forkDistance, closeTo(300, 20));
+      expect(back.ownForkDistance, closeTo(500, 20));
+      controller.chooseAlternative(back);
+      expect(controller.route, northAndEast);
+      expect(controller.state!.distanceOnRoute, closeTo(250, 1));
+      controller.dispose();
+    });
+
+    testWidgets('use the new time of the current route', (tester) async {
+      NavigationRoute slower(NavigationRoute route, double factor) =>
+          NavigationRoute(
+            geometry: route.geometry,
+            waypoints: route.waypoints,
+            steps: [
+              for (final step in route.steps)
+                RouteStep(
+                  startIndex: step.startIndex,
+                  endIndex: step.endIndex,
+                  duration: step.duration * factor,
+                ),
+            ],
+          );
+      final controller = create(
+        requestRoute: () async => [
+          slower(other, 1.5),
+          slower(northAndEast, 10),
+        ],
+        alternativesInterval: const Duration(seconds: 1),
+      );
+      start(controller);
+      await tester.pump(const Duration(seconds: 2));
+      send(0, 0);
+      await tester.pump();
+      // 1500 m with 10 m/s, 1.5 and 10 times as long.
+      final alternative = controller.alternatives.single;
+      expect(alternative.timeDifference.inSeconds, closeTo(225 - 1500, 20));
+      controller.chooseAlternative(alternative);
+      expect(
+        controller.alternatives.single.timeDifference.inSeconds,
+        closeTo(1500 - 225, 20),
+      );
+      controller.dispose();
+    });
+
+    test('know where they leave each other', () {
+      // Leaves the other one 600 m after the fork.
+      final third = routeOf([
+        [at(0, 0), at(0, 500), at(600, 500), at(600, 1100), at(1000, 1000)],
+      ]);
+      final controller = create();
+      start(controller, alternatives: [other, third]);
+      for (final alternative in controller.alternatives) {
+        expect(alternative.ownForkDistance, closeTo(500, 20));
+        expect(alternative.separateDistance, closeTo(1100, 20));
+      }
+      expect(controller.alternatives, hasLength(2));
+      controller.dispose();
+    });
+
+    testWidgets('are ignored after the trip ended', (tester) async {
+      final answers = <Completer<List<NavigationRoute>>>[];
+      final controller = create(
+        requestRoute: () {
+          answers.add(Completer());
+          return answers.last.future;
+        },
+        alternativesInterval: const Duration(seconds: 1),
+      );
+      start(controller);
+      await tester.pump(const Duration(seconds: 2));
+      send(0, 100);
+      controller.stop();
+      // The next trip asks again, although the first request still runs.
+      unawaited(locations.close());
+      locations = StreamController(sync: true);
+      start(controller);
+      await tester.pump(const Duration(seconds: 2));
+      send(0, 100);
+      expect(answers, hasLength(2));
+      answers.first.complete([other]);
+      await tester.pump();
+      expect(controller.alternatives, isEmpty);
+      controller.dispose();
+      answers.last.complete([other]);
+      await tester.pump();
+      expect(errors, isEmpty);
+    });
+
+    testWidgets('come with a new route, and from time to time', (tester) async {
+      final controller = create(
+        requestRoute: () async => [northAndEast, other],
+        alternativesInterval: const Duration(minutes: 5),
+      );
+      start(controller);
+      send(0, 0);
+      await tester.pump(const Duration(minutes: 4));
+      send(0, 100);
+      expect(requests, isEmpty);
+      await tester.pump(const Duration(minutes: 1));
+      send(0, 200);
+      send(0, 210);
+      await tester.pump();
+      expect(requests, hasLength(1));
+      expect(controller.route, northAndEast);
+      expect(controller.alternatives.single.route, other);
+      send(0, 600);
+      expect(controller.alternatives, isEmpty);
+      controller.dispose();
+    });
   });
 
   testWidgets('takes no new route after the arrival', (tester) async {
@@ -281,7 +485,7 @@ void main() {
   });
 
   testWidgets('ignores an answer after the trip ended', (tester) async {
-    final answer = Completer<NavigationRoute?>();
+    final answer = Completer<List<NavigationRoute>>();
     final controller = create(requestRoute: () => answer.future);
     start(controller);
     send(0, 0);
@@ -289,7 +493,7 @@ void main() {
     controller.stop();
     expect(controller.isRerouting, isFalse);
     controller.dispose();
-    answer.complete(northAndEast);
+    answer.complete([northAndEast]);
     await tester.pump();
     expect(controller.route, isNull);
   });

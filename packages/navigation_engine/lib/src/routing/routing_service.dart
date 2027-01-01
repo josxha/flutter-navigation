@@ -7,6 +7,7 @@ import 'package:navigation_engine/src/device_location.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/route_cache.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
+import 'package:navigation_engine/src/routing/send_request.dart';
 
 /// Requests routes from a server.
 ///
@@ -69,25 +70,8 @@ abstract class RoutingService {
   /// Reads the error from the [body] of a response with another [statusCode]
   /// than 200.
   @protected
-  RoutingException readError(int statusCode, String body) {
-    Object? json;
-    try {
-      json = jsonDecode(body);
-    } on FormatException catch (_) {
-      // For example the HTML page of a proxy.
-    }
-    final fields = json is Map<String, Object?>
-        ? json
-        : const <String, Object?>{};
-    return RoutingException(
-      '${fields['message'] ?? fields['error'] ?? 'Status $statusCode'}',
-      switch (fields['code'] ?? fields['error_code']) {
-        null => null,
-        final code => '$code',
-      },
-      statusCode,
-    );
-  }
+  RoutingException readError(int statusCode, String body) =>
+      readJsonError(statusCode, body);
 
   /// Requests the routes over [points], with the best one first. The first
   /// point is the start, and the last one the destination.
@@ -123,21 +107,29 @@ abstract class RoutingService {
       ) ??
       false;
 
-  /// Requests the best route from the location [from] over the [waypoints] that
-  /// are left, or returns null if the service finds none. Pass it as the
-  /// `requestRoute` of a `NavigationController`. It doesn't use the [cache].
-  Future<NavigationRoute?> reroute(
+  /// Requests routes from the location [from] over the [waypoints] that are
+  /// left, with the best one first. The list is empty if the service finds
+  /// none.
+  ///
+  /// Pass it as the `requestRoute` of a `NavigationController`. It doesn't use
+  /// the [cache]. [alternatives] is the same as in [requestRoutes].
+  Future<List<NavigationRoute>> reroute(
     DeviceLocation from,
-    List<Waypoint> waypoints,
-  ) async {
+    List<Waypoint> waypoints, {
+    int alternatives = 0,
+  }) async {
     // The GPS only knows the direction of a user who moves.
     final isMoving = (from.knownSpeed ?? _movingSpeed) >= _movingSpeed;
     final points = [RoutePoint(position: from.position), ...waypoints];
     try {
-      final request = _request(points, isMoving ? from.course : null, 0);
-      return (await _send(request, points)).first;
+      final request = _request(
+        points,
+        isMoving ? from.course : null,
+        alternatives,
+      );
+      return await _send(request, points);
     } on RoutingException catch (error) {
-      if (error.isNoRoute) return null;
+      if (error.isNoRoute) return const [];
       rethrow;
     }
   }
@@ -177,17 +169,12 @@ abstract class RoutingService {
   Future<List<NavigationRoute>> _send(
     http.Request request,
     List<RoutePoint> points,
-  ) async {
-    final client = this.client ?? http.Client();
-    try {
-      final response = await client
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(timeout);
-      final body = utf8.decode(response.bodyBytes, allowMalformed: true);
-      if (response.statusCode != 200) {
-        throw readError(response.statusCode, body);
-      }
+  ) => sendRequest(
+    request,
+    client: client,
+    timeout: timeout,
+    readError: readError,
+    read: (body) {
       final routes = readRoutes(body, points);
       if (routes.isEmpty) {
         throw const RoutingException(
@@ -196,10 +183,6 @@ abstract class RoutingService {
         );
       }
       return List.unmodifiable(routes);
-    } on FormatException catch (error) {
-      throw RoutingException('The response is not valid: ${error.message}');
-    } finally {
-      if (this.client == null) client.close();
-    }
-  }
+    },
+  );
 }

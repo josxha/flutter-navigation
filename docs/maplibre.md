@@ -8,8 +8,33 @@
 ## The whole screen
 
 `NavigationView` has the map and all [widgets](widgets.md#widgets) above it. Its
-`zoom` and `pitch` set the camera while it follows the user. `mapChildren` adds
+[`zoom`](#zoom), `pitch` and `alignment` set the camera while it follows the user.
+[`hidden`](widgets.md#hide-parts) leaves out parts of it. `mapChildren` adds
 widgets and layers of your own to the map.
+
+### Zoom
+
+By default, the camera shows more of the road ahead on fast roads, and zooms in to the
+next maneuver while it comes closer:
+
+| `zoom`                                | The camera                                       |
+|---------------------------------------|--------------------------------------------------|
+| `.dynamic()`                          | Uses the expected speed, up to the speed limit   |
+| `.dynamic(speed: .user)`              | Uses the speed of the user                       |
+| `.dynamic(speed: null)`               | Uses only the next maneuver                      |
+| `.dynamic(showsManeuver: false)`      | Uses only the speed                              |
+| `.fixed(17)`                          | Keeps the same zoom                              |
+
+`min` and `max` limit the dynamic zoom, and `lookAhead` is the time of the road ahead
+that it shows.
+
+### Alternatives and traffic
+
+The map shows the [alternatives](widgets.md#alternatives) with the difference of their
+time. A tap on one changes to it. `onAlternativeTap` replaces that, for example to ask
+the user first.
+
+With [Mapbox](routing.md), the route also shows the traffic in other colors.
 
 ## Your own map
 

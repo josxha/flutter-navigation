@@ -1,0 +1,79 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [ "bug" ]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happens?
+      description: Also say what you expect instead. Screenshots and videos help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest code that shows the bug, or the steps in the demo app.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - maplibre_navigation
+        - navigation_engine
+        - I don't know
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version of the package, or the commit.
+    validations:
+      required: true
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: Platforms
+      multiple: true
+      options:
+        - Android
+        - iOS
+        - Web
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: service
+    attributes:
+      label: Routing service
+      description: If the bug depends on the route.
+      multiple: true
+      options:
+        - Valhalla
+        - Stadia Maps
+        - OSRM
+        - GraphHopper
+        - Mapbox
+        - MapTiler
+        - Another one
+  - type: textarea
+    id: route
+    attributes:
+      label: Route and recording
+      description: |
+        The response of the routing service, and a recording of the trip (`TripRecording`).
+        Both show where you were, and everybody can read them here. Leave them out, or use another place, if you don't want that.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output
+      description: The error message, and the output of `flutter doctor`.
+      render: text

@@ -163,10 +163,14 @@ void main() {
   test(
     'MapboxService asks for the instructions and the speed limits',
     () async {
-      Future<Map<String, String>> send(String profile) async {
+      Future<Map<String, String>> send(
+        String profile, {
+        DistanceUnits units = .metric,
+      }) async {
         final routing = MapboxService(
           accessToken: 'token',
           profile: profile,
+          units: units,
           parameters: const {'exclude': 'toll'},
           client: client,
         );
@@ -198,6 +202,14 @@ void main() {
         'exclude': 'toll',
         'alternatives': 'true',
       });
+      expect(
+        await send('driving-traffic'),
+        containsPair('annotations', 'duration,maxspeed,congestion'),
+      );
+      expect(
+        await send('driving', units: .imperialYards),
+        containsPair('voice_units', 'british_imperial'),
+      );
       // Mapbox has no speed limits and alternatives there.
       final walking = await send('walking');
       expect(walking, containsPair('annotations', 'duration'));
@@ -431,7 +443,7 @@ void main() {
 
   group('reroute', () {
     final routing = ValhallaService(url: url, client: client);
-    Future<NavigationRoute?> reroute({double? speed}) => routing.reroute(
+    Future<List<NavigationRoute>> reroute({double? speed}) => routing.reroute(
       DeviceLocation(
         position: start.position,
         accuracy: 5,
@@ -447,7 +459,7 @@ void main() {
     };
 
     test('sends the direction of a user who moves', () async {
-      expect(await reroute(speed: 10), isNotNull);
+      expect(await reroute(speed: 10), hasLength(1));
       expect(heading(), 90);
       await reroute(speed: 0);
       expect(heading(), isNull);
@@ -472,7 +484,7 @@ void main() {
 
     test('returns null if there is no route', () async {
       answer = () => http.Response('{"code":"NoRoute","message":"No"}', 400);
-      expect(await reroute(), isNull);
+      expect(await reroute(), isEmpty);
       answer = () => http.Response('{"message":"Wrong key"}', 401);
       await expectLater(reroute(), throwsA(isA<RoutingException>()));
     });

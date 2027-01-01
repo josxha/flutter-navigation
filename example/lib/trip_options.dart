@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import 'package:maplibre/maplibre.dart' show MapStyle;
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 
@@ -75,6 +77,13 @@ enum VoiceLanguage {
 
   final String label;
   final String tag;
+
+  /// The texts of the widgets. The distances are metric in every language, as
+  /// in the voice instructions.
+  NavigationLabels get labels {
+    final [language, country] = tag.split('-');
+    return .forLocale(Locale(language, country), units: .metric);
+  }
 }
 
 /// The routes to try without choosing points.
@@ -87,7 +96,8 @@ enum ExampleRoute {
   berlin(
     'Berlin',
     GeoPoint(lat: 52.5163, lon: 13.3777),
-    GeoPoint(lat: 52.5219, lon: 13.4132),
+    // Far enough for alternatives.
+    GeoPoint(lat: 52.5074, lon: 13.4390),
   ),
   maloja(
     'Maloja Pass',
@@ -125,7 +135,7 @@ enum MapChoice {
     'Mapterhorn imagery in 3D',
     MapStyle.json(_imagery),
     // Farther away, as the images are only sharp in and around Switzerland.
-    zoom: 16,
+    zoom: .dynamic(max: 16),
     pitch: 60,
   );
 
@@ -133,7 +143,7 @@ enum MapChoice {
     this.label,
     this.style, {
     this.isDark = false,
-    this.zoom = 17,
+    this.zoom = const .dynamic(),
     this.pitch = 50,
   });
 
@@ -144,7 +154,7 @@ enum MapChoice {
   final bool isDark;
 
   /// The camera while it follows the user.
-  final double zoom;
+  final CameraZoom zoom;
   final double pitch;
 }
 

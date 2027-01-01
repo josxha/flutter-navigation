@@ -12,11 +12,28 @@
   can move the time. The package comes with `flutter_test` and has no dependencies.
 - **Rerouting needs 10 seconds and 50 meters between two requests.** From the same
   place, the answer would be the same. Public servers also limit requests.
+- **The user can take an alternative by driving along it.** The controller compares the
+  location with the alternatives before it requests a new route. It doesn't change back
+  from one that doesn't fit, but requests a route then.
+- **The time of an alternative is compared with the current route of the same answer**, if
+  it has that one, as the traffic can be different by now. The trip itself keeps its
+  route and its times.
+- **An alternative starts where it is more than 15 m away from the route.** Two answers
+  of a service can have slightly different lines for the same road.
 - **The location type is called `DeviceLocation`.** `maplibre` exports a
   `UserLocation`, and an app would have to hide one of them in each import.
 
 ## Widgets
 
+- **Parts to hide are a set of `NavigationPart`**, not a `bool` for each. One value
+  goes through all widgets, and a new part needs no new parameter.
+- **The speed is red by the rounded numbers that the user sees.** Otherwise, 50 of 50
+  could be red.
+- **The translations are classes in Dart.** The widgets have about 30 short texts.
+  ARB files and `intl` would add a dependency and generated code, and each app would
+  have to add a delegate. The only number with decimals is a distance.
+- **The language is a parameter.** The instructions of the routing service have a
+  language too, and the app has to ask for the same one.
 - **All texts are in `NavigationLabels`, and all colors in `NavigationStyle`.** The
   widgets use no theme, as there is no design library. The colors of road signs are
   the exception, as the law sets them.
@@ -24,7 +41,6 @@
   for the map. The parts that don't fit leave out the less important ones.
 - **The panels beside the map are at the left in every language**, so that the map
   knows its free area without the language.
-
 - **Screen readers announce the maneuver, but not the distance.** The distance
   changes every second near a turn, and would talk over the voice.
 
@@ -33,13 +49,20 @@
 - **The user moves along the route instead of straight from one location to the
   next**, as in the Android SDK of Ferrostar. `UserLocationLayer` of `maplibre` can't
   do that, so `NavigationLayer` has an arrow of its own.
-- **The arrow lies flat on the map**, also as on Android. The map turns an upright
+- **The arrow of the user lies flat on the map**, also as on Android. The map turns an upright
   icon by the direction of east on the screen, which is up to 12 degrees off at a
   pitch of 50.
-- **The arrow is a source and a layer of the style, with `synchronousTiling`.** The
+- **The arrow of the user is a source and a layer of the style, with `synchronousTiling`.** The
   `layers` of a map show a change some frames late, so the camera would turn before
   the arrow does.
-- **The arrow is half transparent while the position is estimated.**
+- **The arrow at the next maneuver is made of lines in meters**, not of an icon. It
+  lies on the road at each pitch, and needs no image.
+- **The camera shows 12 seconds of the road ahead, or up to the next maneuver if that
+  is closer.** A phone shows about 150 m at the zoom 17. By default, the speed is the
+  expected one of the road, as the zoom would change at each traffic light with the one
+  of the user. The speed limit only lowers it. It is for cars, and Valhalla also sends it
+  to pedestrians.
+- **The arrow of the user is half transparent while the position is estimated.**
 
 ## Example app
 

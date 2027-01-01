@@ -15,12 +15,13 @@ class const StartPanel({
 
   /// The route, or null if there is none or while it is loading.
   required final NavigationRoute? route,
+
+  /// The elevations of [route], or null if they are not known.
+  required final ElevationProfile? elevations,
   required final bool isLoading,
   required final VoidCallback onStart,
   super.key,
 }) extends StatelessWidget {
-  static const _labels = NavigationLabels();
-
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
@@ -31,6 +32,17 @@ class const StartPanel({
             padding: const .all(16),
             children: [
               _Section(title: 'Route', child: _buildRoute(context)),
+              if (elevations case final elevations?)
+                _Section(
+                  title: 'Elevations',
+                  child: ElevationChart(
+                    profile: elevations,
+                    style: Theme.of(context).brightness == .dark
+                        ? NavigationStyle.dark
+                        : const NavigationStyle(),
+                    labels: settings.language.labels,
+                  ),
+                ),
               _Section(
                 title: 'Travel by',
                 child: _Choice(
@@ -72,18 +84,24 @@ class const StartPanel({
               ),
               _Section(title: 'Routing service', child: _buildService(context)),
               _Section(
-                title: 'Language of the instructions',
-                child: settings.service.hasVoice
-                    ? _Menu(
-                        values: VoiceLanguage.values,
-                        selected: settings.language,
-                        label: (language) => language.label,
-                        onChanged: (language) =>
-                            onChanged(settings.copyWith(language: language)),
-                      )
-                    : Text(
+                title: 'Language of the navigation',
+                child: Column(
+                  crossAxisAlignment: .stretch,
+                  spacing: 8,
+                  children: [
+                    _Menu(
+                      values: VoiceLanguage.values,
+                      selected: settings.language,
+                      label: (language) => language.label,
+                      onChanged: (language) =>
+                          onChanged(settings.copyWith(language: language)),
+                    ),
+                    if (!settings.service.hasVoice)
+                      Text(
                         '${settings.service.label} has no voice instructions.',
                       ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -177,6 +195,7 @@ class const StartPanel({
 
   Widget _buildStart(BuildContext context) {
     final route = this.route;
+    final labels = settings.language.labels;
     return Row(
       spacing: 16,
       children: [
@@ -185,8 +204,8 @@ class const StartPanel({
             switch (route) {
               _ when isLoading => 'Loading the route…',
               final route? =>
-                '${_labels.duration(.new(seconds: route.duration.round()))} · '
-                    '${_labels.distance(route.distance)}',
+                '${labels.duration(.new(seconds: route.duration.round()))} · '
+                    '${labels.distance(route.distance)}',
               null when settings.points == null =>
                 'Choose a start and a destination',
               null => 'No route',

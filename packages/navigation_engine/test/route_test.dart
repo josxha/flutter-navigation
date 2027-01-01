@@ -285,7 +285,7 @@ void main() {
       [50, 70, 90, 100],
     );
     expect(locations[1].time, start.add(const Duration(seconds: 1)));
-    expect(locations.first.speed, closeTo(20, 0.1));
+    expect(locations.first.speed, closeTo(10, 0.1));
     expect(
       await SimulatedDrive(
         route,

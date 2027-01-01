@@ -1,18 +1,100 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter/foundation.dart';
 import 'package:navigation_engine/src/distance_units.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
+import 'package:navigation_engine/src/widgets/translated_labels.dart';
 
-/// The texts of the widgets in English.
+/// The texts of the widgets in English. Use [NavigationLabels.forLocale] for
+/// other languages.
 ///
-/// Extend it to translate them or to format numbers differently. The
-/// instructions come from the routing service, which usually takes a language.
+/// Extend it, or one of the translations, to change texts or to add a language.
+/// The instructions come from the routing service, which usually takes a
+/// language.
 @immutable
 class const NavigationLabels({
   /// The units of [distance] and [speed].
   final DistanceUnits units = .metric,
+
+  /// The unit of [speed]. Without it, the one of [units].
+  final SpeedUnit? speedUnit,
+
+  /// What separates the decimals of a number.
+  final String decimalSeparator = '.',
 }) {
+  /// The texts in the language of [locale], with its format of numbers and the
+  /// units that are usual in its country. In English if there is no
+  /// translation.
+  ///
+  /// Pass `Localizations.localeOf(context)` for the language of the app.
+  factory forLocale(
+    Locale locale, {
+    DistanceUnits? units,
+    SpeedUnit? speedUnit,
+  }) {
+    final languageCode = locale.languageCode;
+    final countryCode = locale.countryCode ?? '';
+    final create = switch (languageCode) {
+      'de' => GermanLabels.new,
+      'es' => SpanishLabels.new,
+      'fr' => FrenchLabels.new,
+      'it' => ItalianLabels.new,
+      'nl' => DutchLabels.new,
+      'pl' => PolishLabels.new,
+      // As in other apps, Portuguese without a country is the one of Brazil.
+      'pt' when const {'', 'BR'}.contains(countryCode) => BrazilianLabels.new,
+      'pt' => PortugueseLabels.new,
+      _ => NavigationLabels.new,
+    };
+    return create(
+      units:
+          units ??
+          switch (countryCode) {
+            'US' || 'LR' => .imperial,
+            'GB' => .imperialYards,
+            _ => .metric,
+          },
+      speedUnit: speedUnit,
+      decimalSeparator: switch ((languageCode, countryCode)) {
+        ('de' || 'it', 'CH' || 'LI') => '.',
+        ('es', final country) when _countriesWithPoint.contains(country) => '.',
+        ('en', final country) when _countriesWithComma.contains(country) => ',',
+        ('de' || 'es' || 'fr' || 'it' || 'nl' || 'pl' || 'pt', _) => ',',
+        _ => '.',
+      },
+    );
+  }
+
+  /// The languages that [NavigationLabels.forLocale] has.
+  static const languageCodes = ['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt'];
+
+  /// The countries that write Spanish with a decimal point. `419` is Latin
+  /// America.
+  static const _countriesWithPoint = {
+    '419',
+    'CU',
+    'DO',
+    'GT',
+    'HN',
+    'MX',
+    'NI',
+    'PA',
+    'PE',
+    'PR',
+    'SV',
+    'US',
+  };
+
+  /// The countries where English has a decimal comma, as in the CLDR. Most are
+  /// in Europe.
+  static const _countriesWithComma = {
+    ...{'AT', 'BE', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GE', 'HU'},
+    ...{'ID', 'IT', 'LT', 'LV', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI'},
+    ...{'SK', 'UA', 'ZA'},
+  };
+
   /// Shown in place of the instruction after the arrival.
   String get arrived => 'You have arrived';
 
@@ -36,24 +118,40 @@ class const NavigationLabels({
   String maneuver(ManeuverType? type, ManeuverModifier? modifier) =>
       switch (type) {
         .arrive || .depart => '',
-        .roundabout || .rotary || .roundaboutTurn => 'Roundabout',
+        .roundabout || .rotary || .roundaboutTurn => roundabout,
         .fork || .merge || .onRamp || .offRamp => switch (modifier) {
-          .slightLeft || .left || .sharpLeft => 'Keep left',
-          .slightRight || .right || .sharpRight => 'Keep right',
-          _ => 'Go straight on',
+          .slightLeft || .left || .sharpLeft => keepLeft,
+          .slightRight || .right || .sharpRight => keepRight,
+          _ => goStraight,
         },
-        _ => switch (modifier) {
-          .uTurn => 'Turn around',
-          .sharpRight => 'Turn right sharply',
-          .right => 'Turn right',
-          .slightRight => 'Turn right slightly',
-          .straight => 'Go straight on',
-          .slightLeft => 'Turn left slightly',
-          .left => 'Turn left',
-          .sharpLeft => 'Turn left sharply',
-          null => '',
-        },
+        _ => modifier == null ? '' : turn(modifier),
       };
+
+  /// What screen readers say for a roundabout.
+  String get roundabout => 'Roundabout';
+
+  /// What screen readers say where the road splits, and the route goes to the
+  /// left.
+  String get keepLeft => 'Keep left';
+
+  /// What screen readers say where the road splits, and the route goes to the
+  /// right.
+  String get keepRight => 'Keep right';
+
+  /// What screen readers say if the route goes straight on.
+  String get goStraight => 'Go straight on';
+
+  /// What screen readers say for a turn.
+  String turn(ManeuverModifier modifier) => switch (modifier) {
+    .uTurn => 'Turn around',
+    .sharpRight => 'Turn right sharply',
+    .right => 'Turn right',
+    .slightRight => 'Turn right slightly',
+    .straight => goStraight,
+    .slightLeft => 'Turn left slightly',
+    .left => 'Turn left',
+    .sharpLeft => 'Turn left sharply',
+  };
 
   /// What screen readers say for [lanes], or an empty text if there are none to
   /// take.
@@ -62,12 +160,13 @@ class const NavigationLabels({
       for (final (index, lane) in lanes.indexed)
         if (lane.isActive) index + 1,
     ];
-    return switch (active) {
-      [] => '',
-      [final lane] => 'Lane $lane of ${lanes.length}',
-      _ => 'Lanes ${active.join(', ')} of ${lanes.length}',
-    };
+    return active.isEmpty ? '' : lanesOf(active, lanes.length);
   }
+
+  /// The numbers of the [active] lanes out of [count], for [lanes].
+  String lanesOf(List<int> active, int count) => active.length == 1
+      ? 'Lane ${active.single} of $count'
+      : 'Lanes ${active.join(', ')} of $count';
 
   /// What screen readers say for the maneuver with [content], which the step
   /// [next] starts with: the [maneuver] and the [instruction].
@@ -115,35 +214,75 @@ class const NavigationLabels({
   /// The instruction, which hides the next steps.
   String get hideSteps => 'Hide the next steps';
 
-  /// On the American speed limit sign, and for screen readers.
+  /// What screen readers say for a speed limit.
   String get speedLimit => 'Speed limit';
 
-  /// The unit of [speed], for screen readers.
-  String get speedUnit => switch (units) {
-    DistanceUnits.metric => 'km/h',
-    DistanceUnits.imperial => 'mph',
-  };
+  /// What screen readers say for the speed of the user.
+  String get yourSpeed => 'Your speed';
 
-  /// The number of a [speed] in [units].
-  int speed(MaximumSpeed speed) => speed.valueIn(switch (units) {
-    DistanceUnits.metric => .kilometersPerHour,
-    DistanceUnits.imperial => .milesPerHour,
-  }).round();
+  /// The symbol for the unit of [speed].
+  String get speedSymbol => (speedUnit ?? units.speed).symbol;
+
+  /// The number for a speed of [metersPerSecond].
+  int speed(double metersPerSecond) =>
+      (metersPerSecond / (speedUnit ?? units.speed).inMetersPerSecond).round();
 
   /// A distance of [meters].
   String distance(double meters) {
-    final (small, perSmall, large, perLarge) = switch (units) {
-      DistanceUnits.metric => ('m', 1.0, 'km', 1000.0),
-      DistanceUnits.imperial => ('ft', 0.3048, 'mi', 1609.344),
-    };
-    // Small units up to 950 m or 950 ft.
-    final count = meters / perSmall;
+    // The small unit up to 950, such as 950 m.
+    final count = meters / units.metersPerSmall;
     final step = count < 300 ? 10 : 50;
     final rounded = (count / step).round() * step;
-    if (rounded < 1000) return '$rounded $small';
-    final largeCount = meters / perLarge;
-    return '${largeCount.toStringAsFixed(largeCount < 9.95 ? 1 : 0)} $large';
+    if (rounded < 1000) return '$rounded ${units.smallSymbol}';
+    final largeCount = meters / units.metersPerLarge;
+    final number = largeCount
+        .toStringAsFixed(largeCount < 9.95 ? 1 : 0)
+        .replaceFirst('.', decimalSeparator);
+    return '$number ${units.largeSymbol}';
   }
+
+  /// How much longer another route takes. Negative if it is faster.
+  String timeDifference(Duration difference) {
+    final minutes = _roundToMinutes(difference);
+    if (minutes == 0) return sameTime;
+    return '${minutes > 0 ? '+' : '−'}${minutes.abs()} min';
+  }
+
+  /// What screen readers say for another route that takes [difference] longer.
+  String alternative(Duration difference) {
+    final minutes = _roundToMinutes(difference);
+    final time = duration(Duration(minutes: minutes.abs()));
+    return '$anotherRoute, ${switch (minutes) {
+      0 => sameTime,
+      > 0 => longer(time),
+      _ => shorter(time),
+    }}';
+  }
+
+  static int _roundToMinutes(Duration duration) =>
+      (duration.inSeconds / 60).round();
+
+  /// The start of the text for [alternative].
+  String get anotherRoute => 'Another route';
+
+  /// The end of the text for an [alternative] that takes [time] longer.
+  String longer(String time) => '$time longer';
+
+  /// The end of the text for an [alternative] that takes [time] less.
+  String shorter(String time) => '$time shorter';
+
+  /// Shown for another route that takes about the same time.
+  String get sameTime => 'Same time';
+
+  /// An elevation, or a change of it, of [meters].
+  String elevation(double meters) => units.isImperial
+      ? '${(meters / 0.3048).round()} ft'
+      : '${meters.round()} m';
+
+  /// What screen readers say for the elevations of a route, with the formatted
+  /// [ascent] and [descent].
+  String elevationSummary({required String ascent, required String descent}) =>
+      '$ascent uphill, $descent downhill';
 
   /// A time span, such as the rest of the trip.
   String duration(Duration duration) {

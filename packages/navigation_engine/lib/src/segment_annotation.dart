@@ -21,6 +21,12 @@ final class const SegmentAnnotation(
     _ => null,
   };
 
+  /// How much traffic there is, or null if it is unknown.
+  Congestion? get congestion => _congestions[json['congestion']];
+
+  static final Map<String, Congestion> _congestions = Congestion.values
+      .asNameMap();
+
   /// The expected speed in meters per second.
   double? get speed => (json['speed'] as num?)?.toDouble();
 
@@ -29,6 +35,21 @@ final class const SegmentAnnotation(
 
   /// The expected time in seconds.
   double? get duration => (json['duration'] as num?)?.toDouble();
+}
+
+/// How much traffic there is on a road.
+enum Congestion {
+  /// No delay.
+  low,
+
+  /// A small delay.
+  moderate,
+
+  /// A large delay.
+  heavy,
+
+  /// Hardly moving.
+  severe,
 }
 
 /// How fast traffic may go.
@@ -46,9 +67,8 @@ final class const MaximumSpeed(
   /// The unit of [value].
   final SpeedUnit unit,
 ) extends SpeedLimit {
-  /// The speed in another unit.
-  double valueIn(SpeedUnit other) =>
-      value * unit.metersPerSecond / other.metersPerSecond;
+  /// The speed in meters per second.
+  double get metersPerSecond => value * unit.inMetersPerSecond;
 
   @override
   bool operator ==(Object other) =>
@@ -64,16 +84,22 @@ final class const MaximumSpeed(
 /// The unit of a speed.
 enum SpeedUnit {
   /// Kilometers per hour.
-  kilometersPerHour(1 / 3.6),
+  kilometersPerHour('km/h', 1 / 3.6),
 
   /// Miles per hour.
-  milesPerHour(0.44704),
+  milesPerHour('mph', 0.44704),
 
   /// Nautical miles per hour.
-  knots(1852 / 3600);
+  knots('kn', 1852 / 3600),
 
-  const new(this.metersPerSecond);
+  /// Meters per second.
+  metersPerSecond('m/s', 1);
+
+  const new(this.symbol, this.inMetersPerSecond);
+
+  /// The symbol, such as `km/h`.
+  final String symbol;
 
   /// One of this unit in meters per second.
-  final double metersPerSecond;
+  final double inMetersPerSecond;
 }

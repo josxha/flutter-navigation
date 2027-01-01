@@ -22,6 +22,8 @@ class _StartPageState extends State<StartPage> {
   var _settings = const TripSettings();
 
   NavigationRoute? _route;
+  List<NavigationRoute> _alternatives = const [];
+  ElevationProfile? _elevations;
   bool _isLoading = true;
 
   /// Ignores a second tap while the GPS starts.
@@ -63,21 +65,22 @@ class _StartPageState extends State<StartPage> {
     final points = settings.points;
     setState(() {
       _route = null;
+      _elevations = null;
       _isLoading = points != null;
     });
     if (points != null) {
       final routing = createRouting(settings.options);
       // The servers take one request per second.
-      if (!settings.isBundled && !routing.isCached(points)) {
+      if (!settings.isBundled && !routing.isCached(points, alternatives: 2)) {
         await Future<void>.delayed(const .new(seconds: 1));
       }
       if (!mounted || request != _requests) return;
-      NavigationRoute? route;
+      var routes = const <NavigationRoute>[];
       String? error;
       try {
-        route = settings.isBundled
-            ? await loadExampleRoute()
-            : (await routing.requestRoutes(points)).first;
+        routes = settings.isBundled
+            ? [await loadExampleRoute()]
+            : await routing.requestRoutes(points, alternatives: 2);
       } on RoutingException catch (e) {
         error = e.isNoRoute
             ? 'There is no route between these points.'
@@ -86,13 +89,31 @@ class _StartPageState extends State<StartPage> {
         error = 'The route could not be loaded: $e';
       }
       if (!mounted || request != _requests) return;
+      final route = routes.firstOrNull;
       setState(() {
         _isLoading = false;
         _route = route;
+        _alternatives = routes.skip(1).toList();
       });
       if (error != null) _showMessage(error);
+      if (route != null && !settings.isBundled) {
+        unawaited(_loadElevations(route));
+      }
     }
     await _showRoute();
+  }
+
+  Future<void> _loadElevations(NavigationRoute route) async {
+    try {
+      // The servers take one request per second.
+      await Future<void>.delayed(const .new(seconds: 1));
+      if (route != _route) return;
+      final elevations = await elevationService.requestProfile(route);
+      if (mounted && route == _route) setState(() => _elevations = elevations);
+    } on Exception catch (error) {
+      // The navigation works without them.
+      debugPrint('The elevations could not be loaded: $error');
+    }
   }
 
   Future<void> _showRoute() async {
@@ -134,24 +155,24 @@ class _StartPageState extends State<StartPage> {
 
   Future<void> _navigate(NavigationRoute route) async {
     final settings = _settings;
+    final alternatives = _alternatives;
     final Stream<DeviceLocation>? locations;
     try {
-      locations = settings.isSimulated
-          ? SimulatedDrive(
-              route,
-              speedFactor: settings.speed.toDouble(),
-            ).play()
-          : await requestDeviceLocations();
+      locations = settings.isSimulated ? null : await requestDeviceLocations();
     } on Object catch (error) {
       return _showMessage('Your location is not available: $error');
     }
     if (!mounted) return;
-    if (locations == null) return _showMessage(_noPermission);
+    if (locations == null && !settings.isSimulated) {
+      return _showMessage(_noPermission);
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => NavigationPage(
           route: route,
-          locations: locations!,
+          alternatives: alternatives,
+          locations: locations,
+          speedFactor: settings.speed.toDouble(),
           options: settings.options,
           map: settings.map!,
         ),
@@ -174,6 +195,7 @@ class _StartPageState extends State<StartPage> {
       onChanged: _change,
       onUseDeviceLocation: _useDeviceLocation,
       route: _route,
+      elevations: _elevations,
       isLoading: _isLoading,
       onStart: _start,
     );

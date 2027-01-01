@@ -27,13 +27,39 @@ NavigationController(requestRoute: routing.reroute)
 ```
 
 `routing` is a [routing service](routing.md). You can also pass a function of your
-own, for example to let the user choose a route.
+own.
 
 It waits at least 10 seconds and 50 meters between two requests, and gives up a
 request after 30 seconds. Change that with `rerouteInterval`, `rerouteDistance` and
-`rerouteTimeout`. Return null to keep the current route.
+`rerouteTimeout`. Return an empty list to keep the
+current route.
 
 `replaceRoute` changes the route at any time, for example to add a stop.
+
+### Alternatives
+
+Pass other routes to the same destination, and the user can change to them:
+
+```dart
+final controller = NavigationController(
+  requestRoute: (from, waypoints) =>
+      routing.reroute(from, waypoints, alternatives: 2),
+  alternativesInterval: const Duration(minutes: 5),
+);
+
+controller.start(
+  NavigationSession(routes.first),
+  locations,
+  alternatives: routes.skip(1).toList(),
+);
+```
+
+`controller.alternatives` are those that the user can still take, with their
+`timeDifference`. `chooseAlternative` changes to one of them. If the user just drives
+along one, the controller follows it without a request. `followsAlternatives: false`
+turns that off.
+
+With `alternativesInterval`, the controller also asks for new ones during the trip.
 
 ### Voice
 
@@ -59,6 +85,8 @@ covers. Its parts also work on their own:
 | `InstructionBanner` | The next maneuver with its distance and lanes               |
 | `StepList`          | The maneuvers after it                                      |
 | `SpeedLimitSign`    | The speed limit of the road                                 |
+| `Speedometer`       | The speed of the user                                       |
+| `ElevationChart`    | The [climbs](routing.md#elevations) of the route            |
 | `TripProgressBar`   | The time of arrival, and the time and distance left         |
 | `ManeuverIcon`      | The arrow of a maneuver                                     |
 | `LaneGuidance`      | The lanes of a road, and which of them to take              |
@@ -71,20 +99,60 @@ dark maps. `copyWith` changes single values of a style.
 ### Languages and units
 
 The instructions come from the routing service, which usually takes a language.
-Extend `NavigationLabels` for the other texts:
+`NavigationLabels` has the other texts:
 
 ```dart
-class GermanLabels extends NavigationLabels {
+NavigationOverlay(
+  controller: controller,
+  labels: .forLocale(Localizations.localeOf(context)),
+)
+```
+
+`forLocale` has German, English, Spanish, French, Italian, Dutch, Polish, and the
+Portuguese of Portugal and Brazil. It also uses the format of numbers and the units of the country, such as
+`1,2 km` in Germany and `0.7 mi` in the United States.
+
+Extend `NavigationLabels` for another language, or a translation such as
+`GermanLabels` to change single texts:
+
+```dart
+class MyLabels extends GermanLabels {
   @override
-  String get arrived => 'Ziel erreicht';
+  String get arrived => 'Da!';
 }
 ```
 
-`NavigationLabels(units: .imperial)` shows miles, feet and mph.
+`units` sets the units yourself:
 
-### Speed limits
+| `units`          | Distances              | Speeds |
+|------------------|------------------------|--------|
+| `.metric`        | Meters, kilometers     | km/h   |
+| `.imperial`      | Feet, miles            | mph    |
+| `.imperialYards` | Yards, miles           | mph    |
+| `.nautical`      | Meters, nautical miles | kn     |
 
-The overlay shows the speed limit if the [routing service](routing.md) sends it.
+`speedUnit` sets another unit for speeds, such as `.metersPerSecond`. Pass the same
+`units` to the [routing service](routing.md) for the voice. Most services only know
+metric and imperial units, so they use the closest ones.
 
-`NavigationStyle(speedLimitDesign: .unitedStates)` shows the American sign, and
-`showsSpeedLimit: false` none.
+### Speed
+
+The overlay shows the speed of the user, and the speed limit if the
+[routing service](routing.md) sends it. Above the limit, the speed has the
+`speedingColor` of the style.
+
+`NavigationStyle(speedLimitDesign: .unitedStates)` shows the American sign.
+
+### Hide parts
+
+`hidden` leaves out parts of the overlay and of the map, for example to replace them
+with your own:
+
+```dart
+NavigationOverlay(
+  controller: controller,
+  hidden: const {.speed, .zoomButtons},
+)
+```
+
+`NavigationPart` has all of them. Pass the same ones to `NavigationOverlay.coveredBy`.

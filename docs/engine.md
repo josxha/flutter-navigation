@@ -74,3 +74,22 @@ final session = NavigationSession(route, savedTrip: savedTrip);
 ```dart
 SimulatedDrive(route, speedFactor: 3).play().listen(session.update);
 ```
+
+## Record a trip
+
+A recording has the locations of a trip, for example to look for an error later:
+
+```dart
+final recording = TripRecording();
+controller.start(session, recording.record(locations));
+
+// Later, on the same route:
+final recording = TripRecording.fromJson(json);
+controller.start(NavigationSession(route), recording.play(speedFactor: 3));
+```
+
+A trip with a new route can't be played exactly, as the recording has no routes. The
+controller requests a new one again then, and the answer can be different.
+
+`recording.toJson()` is what to save, together with the response of the routing service.
+It has every place that the user was at, so ask before you send it.

@@ -26,6 +26,12 @@
   it if that happened too early.
 - **Each service reads its own errors.** GraphHopper has one code for all, so only the
   text tells that there is no route.
+- **Elevations are a request of their own.** The OSRM format has none, also from
+  Valhalla (checked with `elevation_interval`). We send points along the route with
+  the same distance between them, so the profile fits to any route and service, and a
+  long route stays a small request.
+- **Climbs below 10 m don't count**, as the noise of the data would add up. With 3 m,
+  the road up to the Maloja Pass got 123 m of descent instead of 63 m.
 - **Stadia Maps has no class**, as `ValhallaService` only needs its address and the
   content type of JSON, which the docs of Stadia Maps use.
 - **`MapboxService` takes no cache.** The Product Terms of Mapbox forbid to store
