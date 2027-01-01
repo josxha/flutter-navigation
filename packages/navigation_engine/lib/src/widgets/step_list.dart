@@ -53,6 +53,7 @@ class const StepList({
   Widget _buildStep(int index) {
     final route = state.route;
     final step = route.steps[index];
+    final next = route.steps.elementAtOrNull(index + 1);
     final content = step.visualInstructions.firstOrNull?.primary;
     return Padding(
       padding: const .symmetric(vertical: 10),
@@ -79,10 +80,8 @@ class const StepList({
                   style: _text(16, .w700),
                 ),
                 Text(
-                  labels.instruction(
-                    content,
-                    route.steps.elementAtOrNull(index + 1),
-                  ),
+                  labels.instruction(content, next),
+                  semanticsLabel: labels.announcement(content, next),
                   maxLines: 2,
                   overflow: .ellipsis,
                   style: _text(15, .w400),

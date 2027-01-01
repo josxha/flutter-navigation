@@ -39,6 +39,54 @@ class const NavigationLabels({
     return text.isEmpty && type == .arrive ? destination : text;
   }
 
+  /// What screen readers say for the arrow of a maneuver, or an empty text if
+  /// the [instruction] is enough.
+  String maneuver(ManeuverType? type, ManeuverModifier? modifier) =>
+      switch (type) {
+        .arrive || .depart => '',
+        .roundabout || .rotary || .roundaboutTurn => 'Roundabout',
+        .fork || .merge || .onRamp || .offRamp => switch (modifier) {
+          .slightLeft || .left || .sharpLeft => 'Keep left',
+          .slightRight || .right || .sharpRight => 'Keep right',
+          _ => 'Go straight on',
+        },
+        _ => switch (modifier) {
+          .uTurn => 'Turn around',
+          .sharpRight => 'Turn right sharply',
+          .right => 'Turn right',
+          .slightRight => 'Turn right slightly',
+          .straight => 'Go straight on',
+          .slightLeft => 'Turn left slightly',
+          .left => 'Turn left',
+          .sharpLeft => 'Turn left sharply',
+          null => '',
+        },
+      };
+
+  /// What screen readers say for [lanes], or an empty text if there are none to
+  /// take.
+  String lanes(List<Lane> lanes) {
+    final active = [
+      for (final (index, lane) in lanes.indexed)
+        if (lane.isActive) index + 1,
+    ];
+    return switch (active) {
+      [] => '',
+      [final lane] => 'Lane $lane of ${lanes.length}',
+      _ => 'Lanes ${active.join(', ')} of ${lanes.length}',
+    };
+  }
+
+  /// What screen readers say for the maneuver with [content], which the step
+  /// [next] starts with: the [maneuver] and the [instruction].
+  String announcement(InstructionContent? content, RouteStep? next) => [
+    maneuver(
+      content?.maneuverType ?? next?.maneuverType,
+      content?.maneuverModifier ?? next?.maneuverModifier,
+    ),
+    instruction(content, next),
+  ].where((text) => text.isNotEmpty).join(', ');
+
   /// Shown while a new route is on its way.
   String get rerouting => 'Finding a new route';
 

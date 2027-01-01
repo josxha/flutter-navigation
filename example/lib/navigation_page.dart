@@ -31,6 +31,8 @@ class _NavigationPageState extends State<NavigationPage> {
     onError: (error, _) => _showError(error),
   );
 
+  bool _wasMuted = false;
+
   @override
   void initState() {
     super.initState();
@@ -49,7 +51,9 @@ class _NavigationPageState extends State<NavigationPage> {
   }
 
   void _onTrip() {
-    if (_controller.isMuted) unawaited(_voice.stop());
+    final isMuted = _controller.isMuted;
+    if (isMuted && !_wasMuted) unawaited(_voice.stop());
+    _wasMuted = isMuted;
   }
 
   void _showError(Object error) {

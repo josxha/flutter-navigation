@@ -31,8 +31,9 @@ NavigationController(
 )
 ```
 
-It waits at least 10 seconds and 50 meters between two requests. Change that with
-`rerouteInterval` and `rerouteDistance`. Return null to keep the current route.
+It waits at least 10 seconds and 50 meters between two requests, and gives up a
+request after 30 seconds. Change that with `rerouteInterval`, `rerouteDistance` and
+`rerouteTimeout`. Return null to keep the current route.
 
 `replaceRoute` changes the route at any time, for example to add a stop.
 
@@ -70,7 +71,7 @@ covers. Its parts also work on their own:
 ### Colors
 
 `NavigationStyle` sets the colors and the text style. `NavigationStyle.dark` fits
-dark maps.
+dark maps. `copyWith` changes single values of a style.
 
 ### Languages and units
 
@@ -99,4 +100,4 @@ with this in the request:
 ```
 
 `NavigationStyle(speedLimitDesign: .unitedStates)` shows the American sign, and
-null none.
+`showsSpeedLimit: false` none.

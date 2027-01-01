@@ -18,7 +18,15 @@
 ## Widgets
 
 - **All texts are in `NavigationLabels`, and all colors in `NavigationStyle`.** The
-  widgets use no theme, as there is no design library.
+  widgets use no theme, as there is no design library. The colors of road signs are
+  the exception, as the law sets them.
+- **The text of the overlay grows by 30 % at most.** With more, a phone has no space
+  for the map. The parts that don't fit leave out the less important ones.
+- **The panels beside the map are at the left in every language**, so that the map
+  knows its free area without the language.
+
+- **Screen readers announce the maneuver, but not the distance.** The distance
+  changes every second near a turn, and would talk over the voice.
 
 ## Map
 

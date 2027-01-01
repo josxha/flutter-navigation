@@ -41,7 +41,7 @@ class const SpeedLimitSign({
       child: MediaQuery.withNoTextScaling(
         child: switch (style.speedLimitDesign) {
           .unitedStates => _buildUnitedStates(speed),
-          .vienna || null => _buildVienna(speed),
+          .vienna => _buildVienna(speed),
         },
       ),
     );

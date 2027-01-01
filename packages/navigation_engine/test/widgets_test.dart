@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navigation_engine/navigation_engine.dart';
+import 'package:navigation_engine/src/widgets/maneuver_icon.dart';
 
 import 'routes.dart';
 
@@ -78,6 +79,58 @@ void main() {
       ),
     );
     expect(find.text('Your destination'), findsOne);
+  });
+
+  testWidgets('InstructionBanner announces the maneuver without the distance', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester, InstructionBanner(state: state));
+    expect(
+      tester.getSemantics(
+        find.bySemanticsLabel('Turn right, East Road, Lane 2 of 2'),
+      ),
+      isSemantics(isLiveRegion: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('500 m')),
+      isSemantics(isLiveRegion: false),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('LaneGuidance shows the lanes from left to right', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: .rtl,
+        child: LaneGuidance(
+          lanes: [
+            Lane(isActive: false, directions: ['left']),
+            Lane(isActive: true, directions: ['right']),
+          ],
+        ),
+      ),
+    );
+    final lanes = find.descendant(
+      of: find.byType(LaneGuidance),
+      matching: find.byType(CustomPaint),
+    );
+    expect(
+      tester.getTopLeft(lanes.first).dx,
+      lessThan(tester.getTopLeft(lanes.last).dx),
+    );
+  });
+
+  test('roundaboutDegrees goes around for a U-turn', () {
+    double degrees(double? exit, [ManeuverModifier? modifier]) =>
+        roundaboutDegrees(exit, modifier, leftHand: false);
+    expect(degrees(90), 90);
+    expect([0.0, 1.0, 359.0].map(degrees), everyElement(340));
+    expect(degrees(null, .uTurn), 340);
+    expect(roundaboutDegrees(null, .uTurn, leftHand: true), 340);
+    expect(degrees(null, .right), 90);
   });
 
   testWidgets('SpeedLimitSign shows the speed in the units of the labels', (

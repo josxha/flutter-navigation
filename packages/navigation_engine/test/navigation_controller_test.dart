@@ -227,6 +227,54 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('stops to wait for a route when the user comes back', (
+    tester,
+  ) async {
+    final controller = create(
+      requestRoute: () => Completer<NavigationRoute?>().future,
+    );
+    start(controller);
+    send(0, 0);
+    send(500, 0);
+    expect(controller.isRerouting, isTrue);
+    send(0, 100);
+    expect(controller.isRerouting, isFalse);
+    await tester.pump(const Duration(seconds: 10));
+    send(500, 100);
+    expect(requests, hasLength(2));
+    controller.dispose();
+  });
+
+  testWidgets('gives up a request that takes too long', (tester) async {
+    final controller = create(
+      requestRoute: () => Completer<NavigationRoute?>().future,
+    );
+    start(controller);
+    send(0, 0);
+    send(500, 0);
+    await tester.pump(const Duration(seconds: 30));
+    expect(controller.isRerouting, isFalse);
+    expect(errors.single, isA<TimeoutException>());
+    send(500, 0);
+    expect(requests, hasLength(2));
+    controller.dispose();
+  });
+
+  testWidgets('takes no new route after the arrival', (tester) async {
+    final controller = create();
+    start(controller);
+    send(0, 0);
+    for (var north = 100.0; north <= 1000; north += 100) {
+      send(0, north);
+    }
+    for (var east = 100.0; east <= 1000; east += 100) {
+      send(east, 1000);
+    }
+    expect(controller.state!.status, TripStatus.arrived);
+    expect(() => controller.replaceRoute(northAndEast), throwsStateError);
+    controller.dispose();
+  });
+
   testWidgets('ignores an answer after the trip ended', (tester) async {
     final answer = Completer<NavigationRoute?>();
     final controller = create(requestRoute: () => answer.future);

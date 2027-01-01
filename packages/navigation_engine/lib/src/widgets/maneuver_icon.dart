@@ -69,6 +69,19 @@ double maneuverAngle(ManeuverModifier? modifier) => switch (modifier) {
   .slightLeft => -45,
 };
 
+/// How far the arrow of a roundabout goes around. [exitDegrees] are those of
+/// the routing service.
+double roundaboutDegrees(
+  double? exitDegrees,
+  ManeuverModifier? modifier, {
+  required bool leftHand,
+}) {
+  final angle = maneuverAngle(modifier);
+  final degrees = exitDegrees ?? (leftHand ? 180 + angle : 180 - angle);
+  // No exit is that close to the entry, so the user turns around.
+  return degrees < 20 ? 340 : min(degrees, 340);
+}
+
 class const _ManeuverPainter({
   required final ManeuverType? type,
   required final ManeuverModifier? modifier,
@@ -134,14 +147,14 @@ class const _ManeuverPainter({
       radius,
       arrowPaint(color.withValues(alpha: color.a * 0.4)),
     );
-    final degrees =
-        exitDegrees ??
-        switch (maneuverAngle(modifier)) {
-          final angle => leftHand ? 180 + angle : 180 - angle,
-        };
+    final degrees = roundaboutDegrees(
+      exitDegrees,
+      modifier,
+      leftHand: leftHand,
+    );
     // The angle that the user enters at, at the bottom of the circle.
     const start = pi / 2;
-    final sweep = degrees.clamp(20.0, 340.0) * pi / 180 * (leftHand ? 1 : -1);
+    final sweep = degrees * pi / 180 * (leftHand ? 1 : -1);
     final end = start + sweep;
     final direction = Offset(cos(end), sin(end));
     final path = Path()

@@ -76,6 +76,79 @@ void main() {
     });
   }
 
+  for (final direction in TextDirection.values) {
+    for (final size in const [
+      Size(360, 640),
+      Size(375, 667),
+      Size(540, 360),
+      Size(640, 360),
+      Size(800, 360),
+      Size(1100, 500),
+    ]) {
+      testWidgets('fits on $size with large text, $direction', (tester) async {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final controller = NavigationController(onSpokenInstruction: (_) {})
+          ..start(
+            NavigationSession(northAndEast)..update(location(at(0, 0))),
+            const Stream.empty(),
+          );
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: direction,
+            child: MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                textScaler: const .linear(2),
+              ),
+              child: NavigationOverlay(
+                controller: controller,
+                onFollowingChanged: (_) {},
+                onZoom: (_) {},
+                onEnd: () {},
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final covered = NavigationOverlay.coveredBy(size);
+        if (covered.left > 0) {
+          expect(
+            tester.getRect(find.byType(InstructionBanner)).right,
+            lessThanOrEqualTo(covered.left),
+          );
+        }
+        controller.dispose();
+      });
+    }
+  }
+
+  testWidgets('has the layout of coveredBy next to a notch', (tester) async {
+    const size = Size(592, 360);
+    const notch = EdgeInsets.only(top: 24, right: 48);
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = NavigationController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: MediaQuery(
+          data: const MediaQueryData(size: size, padding: notch),
+          child: NavigationOverlay(controller: controller),
+        ),
+      ),
+    );
+    expect(
+      tester.getRect(find.byType(InstructionBanner)).right,
+      lessThan(NavigationOverlay.coveredBy(size, safeArea: notch).left),
+    );
+  });
+
   testWidgets('fits on a small screen with many steps', (tester) async {
     tester.view
       ..physicalSize = const Size(360, 500)

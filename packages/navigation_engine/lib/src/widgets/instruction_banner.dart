@@ -53,14 +53,14 @@ class const InstructionBanner({
 
   Widget _steps(TripState state) {
     final onExpandedChanged = this.onExpandedChanged;
-    if (StepList.lengthOf(state) == 0) return _current(_instruction(state));
+    if (StepList.lengthOf(state) == 0) return _instruction(state);
     void toggle() => onExpandedChanged?.call(!isExpanded);
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       children: [
         if (onExpandedChanged == null)
-          _current(_instruction(state))
+          _instruction(state)
         else
           MouseRegion(
             cursor: SystemMouseCursors.click,
@@ -70,8 +70,8 @@ class const InstructionBanner({
               onTap: toggle,
               child: Stack(
                 children: [
-                  _current(
-                    _instruction(state),
+                  _instruction(
+                    state,
                     onTap: toggle,
                     tapHint: isExpanded ? labels.hideSteps : labels.showSteps,
                   ),
@@ -106,29 +106,27 @@ class const InstructionBanner({
     ),
   );
 
-  /// What screen readers read whenever it changes.
-  Widget _current(Widget child, {VoidCallback? onTap, String? tapHint}) =>
-      Semantics(
-        container: true,
-        liveRegion: true,
-        button: onTap == null ? null : true,
-        onTap: onTap,
-        onTapHint: tapHint,
-        child: Padding(padding: const .all(16), child: child),
-      );
-
-  Widget _message(String text, {ManeuverType? type}) => _current(
-    Row(
-      spacing: 16,
-      children: [
-        if (type != null)
-          ManeuverIcon(type: type, size: 40, color: style.onBannerColor),
-        Expanded(child: Text(text, style: _text(20, .w600))),
-      ],
+  Widget _message(String text, {ManeuverType? type}) => Semantics(
+    container: true,
+    liveRegion: true,
+    child: Padding(
+      padding: const .all(16),
+      child: Row(
+        spacing: 16,
+        children: [
+          if (type != null)
+            ManeuverIcon(type: type, size: 40, color: style.onBannerColor),
+          Expanded(child: Text(text, style: _text(20, .w600))),
+        ],
+      ),
     ),
   );
 
-  Widget _instruction(TripState state) {
+  Widget _instruction(
+    TripState state, {
+    VoidCallback? onTap,
+    String? tapHint,
+  }) {
     final step = state.step;
     final next = state.nextStep;
     final instruction = state.visualInstruction;
@@ -148,7 +146,13 @@ class const InstructionBanner({
             labels.roundaboutExit(roundaboutExit),
           _ => null,
         };
-    return Column(
+    // Screen readers say it whenever it changes. So the distance is not in it.
+    final announcement = [
+      labels.announcement(content, next),
+      ?details,
+      if (lanes.isNotEmpty) labels.lanes(lanes) else ?sub?.text,
+    ].where((text) => text.isNotEmpty).join(', ');
+    final column = Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       spacing: 8,
@@ -175,52 +179,76 @@ class const InstructionBanner({
               child: Column(
                 crossAxisAlignment: .start,
                 children: [
-                  Text(
-                    labels.distance(state.distanceToManeuver),
-                    style: _text(28, .w700),
-                  ),
-                  Text(
-                    labels.instruction(content, next),
-                    maxLines: 2,
-                    overflow: .ellipsis,
-                    style: _text(18, .w500),
-                  ),
-                  if (details != null)
-                    Text(
-                      details,
-                      maxLines: 1,
-                      overflow: .ellipsis,
-                      style: _text(15, .w400),
+                  Semantics(
+                    container: true,
+                    child: Text(
+                      labels.distance(state.distanceToManeuver),
+                      style: _text(28, .w700),
                     ),
+                  ),
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    button: onTap == null ? null : true,
+                    label: announcement,
+                    onTap: onTap,
+                    onTapHint: tapHint,
+                    excludeSemantics: true,
+                    child: Column(
+                      crossAxisAlignment: .start,
+                      children: [
+                        Text(
+                          labels.instruction(content, next),
+                          maxLines: 2,
+                          overflow: .ellipsis,
+                          style: _text(18, .w500),
+                        ),
+                        if (details != null)
+                          Text(
+                            details,
+                            maxLines: 1,
+                            overflow: .ellipsis,
+                            style: _text(15, .w400),
+                          ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
           ],
         ),
         if (lanes.isNotEmpty)
-          LaneGuidance(lanes: lanes, color: style.onBannerColor)
+          LaneGuidance(
+            lanes: lanes,
+            drivingSide: drivingSide,
+            color: style.onBannerColor,
+          )
         else if (sub != null)
-          Row(
-            spacing: 8,
-            children: [
-              ManeuverIcon.of(
-                sub,
-                size: 24,
-                drivingSide: drivingSide,
-                color: style.onBannerColor,
-              ),
-              Expanded(
-                child: Text(
-                  sub.text,
-                  maxLines: 1,
-                  overflow: .ellipsis,
-                  style: _text(15, .w500),
+          ExcludeSemantics(
+            child: Row(
+              spacing: 8,
+              children: [
+                ManeuverIcon.of(
+                  sub,
+                  size: 24,
+                  drivingSide: drivingSide,
+                  color: style.onBannerColor,
                 ),
-              ),
-            ],
+                Expanded(
+                  child: Text(
+                    sub.text,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: _text(15, .w500),
+                  ),
+                ),
+              ],
+            ),
           ),
       ],
     );
+    return Padding(padding: const .all(16), child: column);
   }
 
   TextStyle _text(double size, FontWeight weight) =>

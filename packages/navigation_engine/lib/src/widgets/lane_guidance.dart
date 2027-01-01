@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:navigation_engine/src/instruction.dart';
+import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/widgets/maneuver_icon.dart';
 
 /// The lanes of the road from left to right, with the ones to take
@@ -10,6 +11,9 @@ class const LaneGuidance({
 
   super.key,
 
+  /// The side that traffic drives on, which tells the direction of a U-turn.
+  final DrivingSide drivingSide = .right,
+
   /// The width and height of a lane.
   final double size = 32,
 
@@ -18,12 +22,18 @@ class const LaneGuidance({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
+    // As on the road, in every language.
+    textDirection: .ltr,
     spacing: 8,
     children: [
       for (final lane in lanes)
         CustomPaint(
           size: .square(size),
-          painter: _LanePainter(lane: lane, color: color),
+          painter: _LanePainter(
+            lane: lane,
+            leftHand: drivingSide == .left,
+            color: color,
+          ),
         ),
     ],
   );
@@ -31,6 +41,7 @@ class const LaneGuidance({
 
 class const _LanePainter({
   required final Lane lane,
+  required final bool leftHand,
   required final Color color,
 }) extends CustomPainter {
   @override
@@ -50,23 +61,19 @@ class const _LanePainter({
   void _paintArrow(Canvas canvas, String direction, Color color) =>
       paintTurnArrow(
         canvas,
-        angle: switch (direction) {
-          'slight right' => 45,
-          'right' => 90,
-          'sharp right' => 135,
-          'uturn' => 180,
-          'sharp left' => -135,
-          'left' => -90,
-          'slight left' => -45,
-          _ => 0,
-        },
+        angle: maneuverAngle(_modifiers[direction]),
         color: color,
+        leftHand: leftHand,
         strokeWidth: 2.2,
         // All directions share the stem.
         stem: 12,
       );
 
+  static final Map<String, ManeuverModifier> _modifiers = {
+    for (final modifier in ManeuverModifier.values) modifier.osrmName: modifier,
+  };
+
   @override
   bool shouldRepaint(_LanePainter old) =>
-      lane != old.lane || color != old.color;
+      lane != old.lane || leftHand != old.leftHand || color != old.color;
 }

@@ -58,6 +58,9 @@ class _NavigationLayerState extends State<NavigationLayer>
   /// The usual time between two locations, for a steady movement.
   static const _glideSeconds = 1.0;
 
+  /// How many points the end of the traveled line has at most.
+  static const _traveledChunk = 200;
+
   /// How fast the camera catches up with the user when it starts to track.
   static const _catchUpSeconds = 0.25;
 
@@ -65,7 +68,14 @@ class _NavigationLayerState extends State<NavigationLayer>
   NavigationRoute? _route;
   List<Feature<LineString>> _line = const [];
   List<Feature<Point>> _destination = const [];
+
+  /// The line that the user has done. It can be long, so only its end changes
+  /// with each location.
   List<Feature<LineString>> _traveled = const [];
+  List<Feature<LineString>> _traveledEnd = const [];
+
+  /// How many points of the route [_traveled] has.
+  int _traveledPoints = 0;
 
   TripState? _current;
 
@@ -77,7 +87,7 @@ class _NavigationLayerState extends State<NavigationLayer>
   Uint8List? _arrow;
   Color? _arrowColor;
 
-  final _motion = UserMotion();
+  UserMotion _motion = UserMotion();
 
   /// The user as the map shows it.
   final _shown = ValueNotifier<UserPose?>(null);
@@ -89,10 +99,12 @@ class _NavigationLayerState extends State<NavigationLayer>
   late final Ticker _ticker = createTicker(_onTick);
   Duration _lastTick = .zero;
 
-  /// How many degrees the tracking camera is still away from the user.
+  /// How much the tracking camera is still away from its target.
   double _offsetLat = 0;
   double _offsetLng = 0;
   double _offsetBearing = 0;
+  double _offsetZoom = 0;
+  double _offsetPitch = 0;
 
   @override
   void initState() {
@@ -114,6 +126,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     if (widget.controller != old.controller) {
       old.controller.removeListener(_onTrip);
       widget.controller.addListener(_onTrip);
+      _reset();
       _readTrip();
     }
     if (widget.style.routeColor != old.style.routeColor) {
@@ -153,7 +166,8 @@ class _NavigationLayerState extends State<NavigationLayer>
     if (route != _route) {
       _route = route;
       _current = null;
-      _traveled = const [];
+      _traveled = _traveledEnd = const [];
+      _traveledPoints = 0;
       _line = route == null ? const [] : [_feature(route.geometry)];
       _destination = [
         if (route?.geometry.last case final end?)
@@ -161,14 +175,26 @@ class _NavigationLayerState extends State<NavigationLayer>
       ];
     }
     final state = controller.state;
+    if (state == null) return _reset();
     if (state == _current) return;
     final previous = _current;
     _current = state;
     // The user is still gliding from the previous place to the current one.
     if (previous != null && previous.status != .offRoute) {
-      _traveled = [_feature(_traveledLine(previous))];
+      _showTraveled(previous);
     }
-    if (state != null) _moveUser(state);
+    _moveUser(state);
+  }
+
+  /// Forgets the user, so that the next trip starts where it is.
+  void _reset() {
+    _current = null;
+    _motion = UserMotion();
+    _progress = 1;
+    _isTracking = false;
+    // The first move is still to come if it is 0.
+    if (_moves > 0) _moves++;
+    _shown.value = null;
   }
 
   void _moveUser(TripState state) {
@@ -209,6 +235,8 @@ class _NavigationLayerState extends State<NavigationLayer>
     _offsetLat *= left;
     _offsetLng *= left;
     _offsetBearing *= left;
+    _offsetZoom *= left;
+    _offsetPitch *= left;
     final course = user.course;
     unawaited(
       map.moveCamera(
@@ -218,32 +246,47 @@ class _NavigationLayerState extends State<NavigationLayer>
             lat: user.position.lat + _offsetLat,
           ),
           bearing: course == null ? null : course + _offsetBearing,
+          zoom: widget.zoom + _offsetZoom,
+          pitch: widget.pitch + _offsetPitch,
           focus: widget.alignment,
         ),
       ),
     );
     return max(_offsetLat.abs(), _offsetLng.abs()) < 1e-7 &&
-        _offsetBearing.abs() < 0.1;
+        _offsetZoom.abs() < 0.001 &&
+        max(_offsetBearing.abs(), _offsetPitch.abs()) < 0.1;
   }
 
   void _startTracking(MapController map) {
     final user = _shown.value;
     if (user == null) return;
-    // The user moved on while the camera came.
+    // The user moved on while the camera came, and a tap on the map stops it on
+    // its way.
     final camera = map.getCamera();
     _offsetLat = camera.center.lat - user.position.lat;
     _offsetLng = turn(user.position.lon, camera.center.lon);
     _offsetBearing = turn(user.course ?? camera.bearing, camera.bearing);
+    _offsetZoom = camera.zoom - widget.zoom;
+    _offsetPitch = camera.pitch - widget.pitch;
     _isTracking = true;
     _startTicker();
   }
 
-  static List<GeoPoint> _traveledLine(TripState state) => [
-    ...state.route.geometry.take(
-      state.route.segmentAt(state.distanceOnRoute) + 1,
-    ),
-    state.position,
-  ];
+  void _showTraveled(TripState state) {
+    final geometry = state.route.geometry;
+    final count = state.route.segmentAt(state.distanceOnRoute) + 1;
+    final done = count - count % _traveledChunk;
+    if (done != _traveledPoints) {
+      _traveledPoints = done;
+      _traveled = [if (done > 1) _feature(geometry.sublist(0, done))];
+    }
+    _traveledEnd = [
+      _feature([
+        ...geometry.getRange(max(0, done - 1), count),
+        state.position,
+      ]),
+    ];
+  }
 
   void _moveCamera() {
     final map = MapController.maybeOf(context);
@@ -315,6 +358,7 @@ class _NavigationLayerState extends State<NavigationLayer>
         ),
         _RouteLineLayer(list: _line, color: style.routeColor),
         _RouteLineLayer(list: _traveled, color: style.traveledColor),
+        _RouteLineLayer(list: _traveledEnd, color: style.traveledColor),
         CircleLayer(
           anchor: _belowLabelsAndUser,
           points: _destination,

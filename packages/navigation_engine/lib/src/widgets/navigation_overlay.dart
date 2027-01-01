@@ -30,7 +30,7 @@ class const NavigationOverlay({
   final ValueChanged<bool>? onFollowingChanged,
 
   /// Called with how many levels to zoom, 1 or -1. Without it, there are no
-  /// buttons for that. A small screen doesn't have them either.
+  /// buttons for that. Without enough space, there are none either.
   final ValueChanged<double>? onZoom,
 
   /// Called when the user ends the navigation. Without it, there is no button
@@ -51,13 +51,21 @@ class const NavigationOverlay({
   static const double _panelWidth = 380;
   static const double _margin = 12;
 
-  /// From this height on, there is space for the zoom buttons below the
-  /// banner.
-  static const double _tall = 560;
+  /// The height of a button with the space to the next one.
+  static const double _buttonHeight = 48 + _margin;
+
+  /// The height of the name of the road with the space above it.
+  static const double _roadHeight = 32 + _margin;
+
+  /// The limit for the size of the text. With more, a phone has no space for
+  /// the map.
+  static const double _maxTextScale = 1.3;
 
   /// How much of a map of [size] the overlay covers at each side, to keep the
   /// user and the route in the rest. [safeArea] is the [MediaQueryData.padding]
   /// around the map.
+  ///
+  /// The panels beside the map are at the left in every language.
   static EdgeInsets coveredBy(Size size, {EdgeInsets safeArea = .zero}) =>
       safeArea +
       (_isWide(size)
@@ -72,24 +80,23 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
   bool _showsSteps = false;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    minimum: const .all(NavigationOverlay._margin),
-    child: LayoutBuilder(
-      builder: (context, constraints) => ListenableBuilder(
-        listenable: widget.controller,
-        builder: (context, _) => _build(
-          isWide: NavigationOverlay._isWide(
-            const EdgeInsets.all(
-              NavigationOverlay._margin,
-            ).inflateSize(constraints.biggest),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SafeArea(
+      minimum: const .all(NavigationOverlay._margin),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: NavigationOverlay._maxTextScale,
+        child: ListenableBuilder(
+          listenable: widget.controller,
+          // With the size of the map, as in `coveredBy`.
+          builder: (context, _) => _build(
+            isWide: NavigationOverlay._isWide(constraints.biggest),
           ),
-          isTall: constraints.maxHeight >= NavigationOverlay._tall,
         ),
       ),
     ),
   );
 
-  Widget _build({required bool isWide, required bool isTall}) {
+  Widget _build({required bool isWide}) {
     final NavigationOverlay(:controller, :style, :labels) = widget;
     final state = controller.state;
     final banner = InstructionBanner(
@@ -107,12 +114,12 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
       style: style,
       labels: labels,
     );
-    final buttons = _buildButtons(hasZoom: isWide || isTall);
     final roadName = _buildRoadName();
     final speedLimit = _buildSpeedLimit();
 
     if (isWide) {
       return Row(
+        textDirection: .ltr,
         crossAxisAlignment: .start,
         children: [
           SizedBox(
@@ -130,7 +137,9 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
           Expanded(
             child: Align(alignment: .bottomCenter, child: roadName),
           ),
-          buttons,
+          LayoutBuilder(
+            builder: (_, constraints) => _buildButtons(constraints.maxHeight),
+          ),
         ],
       );
     }
@@ -153,23 +162,55 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
       spacing: 12,
       children: [
         banner,
-        Row(
-          crossAxisAlignment: .start,
-          children: [?speedLimit, const Spacer(), buttons],
-        ),
-        const Spacer(),
-        if (roadName != null)
-          Padding(
-            // A map shows its attribution in this corner.
-            padding: const .symmetric(horizontal: 36),
-            child: Center(child: roadName),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (_, constraints) => _buildBelowBanner(
+              constraints.maxHeight,
+              speedLimit: speedLimit,
+              roadName: roadName,
+            ),
           ),
+        ),
         progress,
       ],
     );
   }
 
-  Widget _buildButtons({required bool hasZoom}) {
+  /// The parts on the map that fit in [height], between the panels.
+  Widget _buildBelowBanner(
+    double height, {
+    required Widget? speedLimit,
+    required Widget? roadName,
+  }) {
+    // The buttons for the voice and the camera matter more than the road.
+    final hasRoadName =
+        height >=
+        2 * NavigationOverlay._buttonHeight + NavigationOverlay._roadHeight;
+    final left = hasRoadName ? height - NavigationOverlay._roadHeight : height;
+    return Column(
+      mainAxisAlignment: .spaceBetween,
+      children: [
+        Row(
+          crossAxisAlignment: .start,
+          mainAxisAlignment: .spaceBetween,
+          children: [
+            if (left >= 68) ?speedLimit,
+            const SizedBox(),
+            _buildButtons(left),
+          ],
+        ),
+        if (hasRoadName && roadName != null)
+          Padding(
+            // A map shows its attribution in this corner.
+            padding: const .symmetric(horizontal: 36),
+            child: Center(child: roadName),
+          ),
+      ],
+    );
+  }
+
+  /// The buttons that fit in [height], with the most important ones first.
+  Widget _buildButtons(double height) {
     final NavigationOverlay(
       :controller,
       :labels,
@@ -178,23 +219,28 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
       :onZoom,
     ) = widget;
     final isMuted = controller.isMuted;
+    final fitting =
+        (height + NavigationOverlay._margin) ~/ NavigationOverlay._buttonHeight;
+    final buttons = [
+      if (controller.onSpokenInstruction != null)
+        _button(
+          icon: isMuted ? .muted : .sound,
+          label: isMuted ? labels.unmute : labels.mute,
+          onPressed: () => controller.isMuted = !isMuted,
+        ),
+      if (onFollowingChanged != null)
+        _button(
+          icon: isFollowing ? .overview : .follow,
+          label: isFollowing ? labels.overview : labels.recenter,
+          onPressed: () => onFollowingChanged(!isFollowing),
+        ),
+    ];
     return Column(
       mainAxisSize: .min,
-      spacing: 12,
+      spacing: NavigationOverlay._margin,
       children: [
-        if (controller.onSpokenInstruction != null)
-          _button(
-            icon: isMuted ? .muted : .sound,
-            label: isMuted ? labels.unmute : labels.mute,
-            onPressed: () => controller.isMuted = !isMuted,
-          ),
-        if (onFollowingChanged != null)
-          _button(
-            icon: isFollowing ? .overview : .follow,
-            label: isFollowing ? labels.overview : labels.recenter,
-            onPressed: () => onFollowingChanged(!isFollowing),
-          ),
-        if (onZoom != null && hasZoom) ...[
+        ...buttons.take(fitting),
+        if (onZoom != null && buttons.length + 2 <= fitting) ...[
           _button(
             icon: .zoomIn,
             label: labels.zoomIn,
@@ -225,7 +271,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
   /// The speed limit, while the user is on the route.
   Widget? _buildSpeedLimit() {
     final NavigationOverlay(:style, :labels) = widget;
-    if (style.speedLimitDesign == null) return null;
+    if (!style.showsSpeedLimit) return null;
     return switch (widget.controller.state) {
       TripState(
         status: .onRoute,
@@ -256,7 +302,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
           name,
           maxLines: 1,
           overflow: .ellipsis,
-          style: style.text(const Color(0xFFFFFFFF), size: 14, weight: .w600),
+          style: style.text(style.onRouteColor, size: 14, weight: .w600),
         ),
       ),
     );

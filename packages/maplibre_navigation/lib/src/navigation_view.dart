@@ -85,7 +85,8 @@ class _NavigationViewState extends State<NavigationView> {
             options: MapOptions(
               style: widget.mapStyle,
               padding: covered,
-              initCamera: switch (widget.controller.route?.geometry.first) {
+              initCamera: switch (widget.controller.state?.position ??
+                  widget.controller.route?.geometry.first) {
                 null => null,
                 final start => .position(
                   center: start.toGeographic(),

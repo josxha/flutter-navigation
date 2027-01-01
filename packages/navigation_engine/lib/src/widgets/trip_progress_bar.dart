@@ -38,8 +38,8 @@ class const TripProgressBar({
               icon: .close,
               label: labels.end,
               onPressed: onEnd,
-              backgroundColor: const Color(0xFFC62828),
-              color: const Color(0xFFFFFFFF),
+              backgroundColor: style.endColor,
+              color: style.onEndColor,
               elevated: false,
             )
           else

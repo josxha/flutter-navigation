@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/maplibre_navigation.dart';
+import 'package:maplibre_navigation/src/user_arrow.dart';
 import 'package:navigation_example/routing.dart';
 
 void main() {
@@ -59,6 +60,12 @@ void main() {
           (camera.center.lon - user.lon).abs() < 0.003;
     }
 
+    // A tap stops the camera on its way to the user.
+    await pumpUntil(
+      'the map',
+      () => find.byType(NavigationLayer).evaluate().isNotEmpty,
+    );
+    await tester.tapAt(tester.getCenter(find.byType(NavigationView)));
     await pumpUntil('the camera follows', isNearUser);
     await tester.tap(find.bySemanticsLabel('Zoom in'));
     await pumpUntil(
@@ -73,6 +80,17 @@ void main() {
     await pumpUntil('the arrival', () => controller.state?.status == .arrived);
     await tester.pump();
     expect(find.text('You have arrived'), findsOne);
+
+    controller.stop();
+    await tester.pump();
+    final arrow = tester.widget<UserArrow>(find.byType(UserArrow));
+    expect(arrow.user.value, isNull);
+    controller.start(
+      NavigationSession(route),
+      SimulatedDrive(route, startDistance: 1000).play(),
+    );
+    await pumpUntil('the camera follows the next trip', isNearUser);
+    controller.stop();
     await tester.pumpWidget(const SizedBox());
   });
 }

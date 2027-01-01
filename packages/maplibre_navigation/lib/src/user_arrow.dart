@@ -80,7 +80,7 @@ class _UserArrowState extends State<UserArrow> {
   Future<void> _addTo(StyleController style) async {
     bool isCurrent() => mounted && style == _style;
     await _addImage(style);
-    if (!isCurrent()) return;
+    if (!isCurrent()) return style.removeImage(_id);
     await style.sources.add(
       GeoJsonSource.data(
         id: _id,
@@ -112,8 +112,12 @@ class _UserArrowState extends State<UserArrow> {
   }
 
   Future<void> _removeFrom(StyleController style) async {
-    // Both at once, before the map closes.
-    await (style.layers.remove(_id), style.sources.remove(_id)).wait;
+    // All at once, before the map closes.
+    await (
+      style.layers.remove(_id),
+      style.sources.remove(_id),
+      style.removeImage(_id),
+    ).wait;
   }
 
   void _update() {

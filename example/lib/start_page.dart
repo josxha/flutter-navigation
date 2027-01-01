@@ -24,6 +24,9 @@ class _StartPageState extends State<StartPage> {
   NavigationRoute? _route;
   bool _isLoading = true;
 
+  /// Ignores a second tap while the GPS starts.
+  bool _isStarting = false;
+
   /// Counts the requests, so that only the latest one shows its route.
   int _requests = 0;
 
@@ -116,7 +119,16 @@ class _StartPageState extends State<StartPage> {
 
   Future<void> _start() async {
     final route = _route;
-    if (route == null) return;
+    if (route == null || _isStarting) return;
+    _isStarting = true;
+    try {
+      await _navigate(route);
+    } finally {
+      _isStarting = false;
+    }
+  }
+
+  Future<void> _navigate(NavigationRoute route) async {
     final settings = _settings;
     final Stream<DeviceLocation>? locations;
     try {

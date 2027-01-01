@@ -19,14 +19,26 @@ class const NavigationStyle({
   /// The line of the route.
   final Color routeColor = const Color(0xFF2F7DF6),
 
+  /// The name of the road, on [routeColor].
+  final Color onRouteColor = const Color(0xFFFFFFFF),
+
   /// The border of the route.
   final Color routeBorderColor = const Color(0xFF1A4FB0),
 
   /// The part of the route that the user has done.
   final Color traveledColor = const Color(0xFF9AA5B1),
 
-  /// The sign for the speed limit, or null to show none.
-  final SpeedLimitDesign? speedLimitDesign = .vienna,
+  /// The button that ends the navigation.
+  final Color endColor = const Color(0xFFC62828),
+
+  /// The icon on [endColor].
+  final Color onEndColor = const Color(0xFFFFFFFF),
+
+  /// Whether to show the speed limit, if the routing service sends it.
+  final bool showsSpeedLimit = true,
+
+  /// The sign for the speed limit.
+  final SpeedLimitDesign speedLimitDesign = .vienna,
 
   /// The base of all text. The widgets set the size and the weight.
   final TextStyle textStyle = const TextStyle(),
@@ -37,6 +49,37 @@ class const NavigationStyle({
     surfaceColor: Color(0xFF1E2329),
     onSurfaceColor: Color(0xFFF1F3F5),
     traveledColor: Color(0xFF5B6570),
+  );
+
+  /// A copy with other values.
+  NavigationStyle copyWith({
+    Color? bannerColor,
+    Color? onBannerColor,
+    Color? surfaceColor,
+    Color? onSurfaceColor,
+    Color? routeColor,
+    Color? onRouteColor,
+    Color? routeBorderColor,
+    Color? traveledColor,
+    Color? endColor,
+    Color? onEndColor,
+    bool? showsSpeedLimit,
+    SpeedLimitDesign? speedLimitDesign,
+    TextStyle? textStyle,
+  }) => NavigationStyle(
+    bannerColor: bannerColor ?? this.bannerColor,
+    onBannerColor: onBannerColor ?? this.onBannerColor,
+    surfaceColor: surfaceColor ?? this.surfaceColor,
+    onSurfaceColor: onSurfaceColor ?? this.onSurfaceColor,
+    routeColor: routeColor ?? this.routeColor,
+    onRouteColor: onRouteColor ?? this.onRouteColor,
+    routeBorderColor: routeBorderColor ?? this.routeBorderColor,
+    traveledColor: traveledColor ?? this.traveledColor,
+    endColor: endColor ?? this.endColor,
+    onEndColor: onEndColor ?? this.onEndColor,
+    showsSpeedLimit: showsSpeedLimit ?? this.showsSpeedLimit,
+    speedLimitDesign: speedLimitDesign ?? this.speedLimitDesign,
+    textStyle: textStyle ?? this.textStyle,
   );
 
   /// The text style on [color].
