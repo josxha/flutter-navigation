@@ -49,7 +49,7 @@ NavigationController(
 
 ## Widgets
 
-<img src="../images/phone.webp" width="280" alt="Navigation on a phone">
+<img src="images/phone.webp" width="280" alt="Navigation on a phone">
 
 _© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
 [VersaTiles](https://versatiles.org)_
