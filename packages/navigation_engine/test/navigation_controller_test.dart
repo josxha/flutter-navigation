@@ -240,7 +240,8 @@ void main() {
     send(0, 100);
     expect(controller.isRerouting, isFalse);
     await tester.pump(const Duration(seconds: 10));
-    send(500, 100);
+    // Close to the first request, which had no answer.
+    send(500, 0);
     expect(requests, hasLength(2));
     controller.dispose();
   });

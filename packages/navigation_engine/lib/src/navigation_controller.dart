@@ -210,6 +210,8 @@ class NavigationController extends ChangeNotifier {
     _state = state;
     switch (state?.status) {
       case .onRoute:
+        // There was no answer yet, so ask again from the same place.
+        if (_isRerouting) _reroutedAt = null;
         _cancelRequest();
         _speak(state!.spokenInstruction);
       case .offRoute:
