@@ -291,20 +291,27 @@ final class const RouteStep({
   final List<SpokenInstruction> spokenInstructions = const [],
 });
 
-/// A point that the user wants to visit.
-final class const Waypoint({
-  /// Where the waypoint is.
+/// A place that a route goes to, for a request to a routing service.
+class const RoutePoint({
+  /// Where the place is.
   required final GeoPoint position,
+
+  /// Whether the user stops here. Otherwise, the route only passes through.
+  final bool isStop = true,
+});
+
+/// A place that the user wants to visit on a route.
+final class const Waypoint({
+  required super.position,
 
   /// The index of the point of the route that is closest to the waypoint.
   required final int index,
 
-  /// Whether the user stops here. Otherwise, the route only passes through.
-  final bool isStop = true,
+  super.isStop,
 
   /// The name of the road.
   final String? name,
-});
+}) extends RoutePoint;
 
 /// Which side of the road traffic drives on.
 enum DrivingSide {

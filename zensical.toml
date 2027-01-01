@@ -10,6 +10,7 @@ nav = [
   { "Home" = "index.md" },
   { "Get started" = "get-started.md" },
   { "On a MapLibre map" = "maplibre.md" },
+  { "Routes" = "routing.md" },
   { "Controller and widgets" = "widgets.md" },
   { "Engine" = "engine.md" },
   { "Demo" = "https://josxha.github.io/flutter-navigation/demo/" },

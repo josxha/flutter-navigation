@@ -1,16 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:navigation_engine/src/distance_units.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
-
-/// The units of the distances and speeds that the widgets show.
-enum DistanceUnits {
-  /// Kilometers and meters.
-  metric,
-
-  /// Miles and feet.
-  imperial,
-}
 
 /// The texts of the widgets in English.
 ///

@@ -10,9 +10,13 @@
   in another isolate.
 - **No native code and no generated bindings.** The same Dart code runs on all
   platforms.
-- **No design library and no plugins in the packages.** GPS, speech and requests
-  to routing services would add plugins that not every app wants. The packages
-  take streams and callbacks, and the example shows an implementation.
+- **What runs on every platform in pure Dart belongs in the packages.** Each app
+  would have to write it again otherwise. That includes requests to routing
+  services, with `package:http`.
+- **What needs a plugin with native code is up to the app**, such as GPS, speech and
+  running in the background. Not every app wants the same plugin. The packages take
+  streams and callbacks, and the example shows an implementation.
+- **No design library in the packages.**
 - **`navigation_engine` has its own `GeoPoint` instead of `Geographic` of
   geobase.** One type is not worth a dependency that adds six packages for apps
   with another map. `maplibre_navigation` converts between the two.

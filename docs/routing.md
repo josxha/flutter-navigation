@@ -1,0 +1,92 @@
+# Routes
+
+A routing service finds the route. `navigation_engine` has classes that ask
+Valhalla, OSRM and GraphHopper for everything that the navigation needs.
+
+## Request a route
+
+```dart
+final routing = ValhallaService(
+  url: Uri.parse('https://example.com/route'),
+  costing: 'auto',
+  language: 'en-US',
+);
+
+final routes = await routing.requestRoutes(const [
+  RoutePoint(position: GeoPoint(lat: 47.8128, lon: 13.0471)),
+  RoutePoint(position: GeoPoint(lat: 47.7947, lon: 13.0498)),
+]);
+```
+
+The first route is the best one. Ask for others with `alternatives`. Use
+`isStop: false` for a point that the route only passes through.
+
+| Class                | Service                                              | Voice | Speed limits |
+|----------------------|------------------------------------------------------|-------|--------------|
+| `ValhallaService`    | [Valhalla](https://valhalla.github.io/valhalla/)     | Yes   | Yes          |
+| `OsrmService`        | [OSRM](https://project-osrm.org/)                    | No    | No           |
+| `GraphHopperService` | [GraphHopper](https://www.graphhopper.com/)          | Yes   | Yes          |
+
+There is no default server. Run your own, or use a provider. Public test servers
+are for light use only.
+
+`options` and `parameters` add anything else that a service supports:
+
+```dart
+ValhallaService(
+  url: url,
+  options: const {
+    'costing_options': {
+      'auto': {'use_tolls': 0},
+    },
+  },
+)
+```
+
+OSRM sends no texts. The engine writes the instructions for it from the maneuvers
+and the names of the roads, but there is no voice.
+
+## During a trip
+
+Pass `reroute` to the [controller](widgets.md#a-new-route). It requests a new route
+when the user leaves the current one:
+
+```dart
+NavigationController(requestRoute: routing.reroute)
+```
+
+## Errors
+
+| Exception             | When                                                     |
+|-----------------------|----------------------------------------------------------|
+| `RoutingException`    | The service returned an error. `isNoRoute` is true if there is no way between the points |
+| `TimeoutException`    | No answer within `timeout`, 20 seconds by default        |
+| `ClientException`     | No connection. It is from `package:http`                 |
+
+## Cache
+
+A `RouteCache` keeps routes in memory, for example while the user compares options:
+
+```dart
+final cache = RouteCache(maxRequests: 20, maxAge: const Duration(minutes: 10));
+
+ValhallaService(url: url, costing: 'auto', cache: cache)
+```
+
+Several services can share one. Without it, each call asks the server.
+
+## Other services
+
+For a service with a response in the OSRM format, such as Mapbox, extend
+`RoutingService`, and create the request in `createRequest`. For another format,
+also override `readRoutes`, and create each `NavigationRoute` yourself.
+
+You can also read a response that you have already:
+
+```dart
+final route = NavigationRoute.parseOsrm(response).first;
+```
+
+Such a response needs the steps, and a geometry with 6 decimals
+(`geometries=polyline6`). Pass `polylinePrecision: 5` for one with 5. With the wrong
+number, the route is in another place.

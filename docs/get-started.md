@@ -27,10 +27,11 @@ Then set up [maplibre](https://maplibre.org/flutter-maplibre/) for your platform
 ```dart
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 
-// The response of a routing service.
-final route = NavigationRoute.parseOsrm(response).first;
+final routing = ValhallaService(url: Uri.parse('https://example.com/route'));
+final routes = await routing.requestRoutes([start, destination]);
+final route = routes.first;
 
-final controller = NavigationController();
+final controller = NavigationController(requestRoute: routing.reroute);
 controller.start(NavigationSession(route), SimulatedDrive(route).play());
 
 // In a build method:
@@ -43,18 +44,16 @@ NavigationView(
 )
 ```
 
-[Engine](engine.md#get-a-route) explains what to request from the routing service.
+[Routes](routing.md) explains the routing services.
 
 ## For a real trip
 
-These parts are up to your app, so that the packages need no plugins:
+These parts need plugins with native code, so they are up to your app:
 
 - **Locations**: a stream of `DeviceLocation` instead of `SimulatedDrive`
-- **Routes**: requests to a routing service, also when the user
-  [leaves the route](widgets.md#a-new-route)
 - **Voice**: a text-to-speech engine for the
   [spoken instructions](widgets.md#voice)
 - **Background**: keeping the app alive while the screen is off
 
 The [example app](https://github.com/josxha/flutter-navigation/tree/main/example)
-does the first three with `geolocator`, `http` and `flutter_tts`.
+does the first two with `geolocator` and `flutter_tts`.

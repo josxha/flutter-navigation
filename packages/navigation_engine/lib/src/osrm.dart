@@ -88,6 +88,25 @@ NavigationRoute _readRoute(_Json json, List<_Json> waypoints, int precision) {
 
   final isAnnotated = annotations.any((value) => value.json.isNotEmpty);
   var stop = 0;
+  var lastVia = 0;
+  // OSRM doesn't tell which waypoints are without a leg, nor where they are.
+  final hasUnknownVias = waypoints.length > stops.length + vias.length;
+  int? findVia(int waypoint, GeoPoint position) {
+    final isEnd = waypoint == 0 || waypoint == waypoints.length - 1;
+    if (!hasUnknownVias || isEnd) return null;
+    final end = stops[stop];
+    if (geometry[end].distanceTo(position) < _samePlace) return null;
+    final start = max(stops[stop - 1], lastVia);
+    return lastVia = Iterable<int>.generate(end - start + 1, (i) => start + i)
+        .reduce(
+          (a, b) =>
+              geometry[b].distanceTo(position) <
+                  geometry[a].distanceTo(position)
+              ? b
+              : a,
+        );
+  }
+
   return NavigationRoute(
     geometry: geometry,
     steps: steps,
@@ -95,15 +114,27 @@ NavigationRoute _readRoute(_Json json, List<_Json> waypoints, int precision) {
     incidents: incidents,
     waypoints: [
       for (final (i, waypoint) in waypoints.indexed)
-        Waypoint(
-          position: _readPosition(waypoint['location']! as List),
-          index: vias[i] ?? stops[stop++],
-          isStop: !vias.containsKey(i),
-          name: waypoint.text('name'),
-        ),
+        if (_readPosition(waypoint['location']! as List) case final position)
+          if (vias[i] ?? findVia(i, position) case final index?)
+            Waypoint(
+              position: position,
+              index: index,
+              isStop: false,
+              name: waypoint.text('name'),
+            )
+          else
+            Waypoint(
+              position: position,
+              index: stops[stop++],
+              name: waypoint.text('name'),
+            ),
     ],
   );
 }
+
+/// The distance in meters between the end of a leg and its waypoint. Both come
+/// from the same point, with different decimals.
+const _samePlace = 2.0;
 
 RouteStep _readStep(
   _Json json,

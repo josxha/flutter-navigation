@@ -24,6 +24,7 @@ resolution: workspace
 dependencies:
   clock: ^1.1.2
   flutter: { sdk: flutter }
+  http: ^1.2.2
   meta: ^1.16.0
 
 dev_dependencies:

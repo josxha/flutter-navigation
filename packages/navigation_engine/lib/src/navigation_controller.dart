@@ -1,3 +1,6 @@
+/// @docImport 'package:navigation_engine/src/routing/routing_service.dart';
+library;
+
 import 'dart:async';
 
 import 'package:clock/clock.dart';
@@ -32,9 +35,9 @@ class NavigationController extends ChangeNotifier {
     this.rerouteTimeout = const Duration(seconds: 30),
   });
 
-  /// Requests a new route while the user is off the current one. Without it,
-  /// the controller keeps the route. To offer a choice of routes, let the user
-  /// choose one in here.
+  /// Requests a new route while the user is off the current one, such as
+  /// [RoutingService.reroute]. Without it, the controller keeps the route. To
+  /// offer a choice of routes, let the user choose one in here.
   final RouteRequest? requestRoute;
 
   /// Called once for each instruction to speak, unless [isMuted].

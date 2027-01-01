@@ -66,8 +66,9 @@ class _StartPageState extends State<StartPage> {
       _isLoading = points != null;
     });
     if (points != null) {
+      final routing = createRouting(settings.options);
       // The servers take one request per second.
-      if (!settings.isBundled && !isRouteCached(points, settings.options)) {
+      if (!settings.isBundled && !routing.isCached(points)) {
         await Future<void>.delayed(const .new(seconds: 1));
       }
       if (!mounted || request != _requests) return;
@@ -76,8 +77,11 @@ class _StartPageState extends State<StartPage> {
       try {
         route = settings.isBundled
             ? await loadExampleRoute()
-            : await requestRoute(points, settings.options);
-        if (route == null) error = 'There is no route between these points.';
+            : (await routing.requestRoutes(points)).first;
+      } on RoutingException catch (e) {
+        error = e.isNoRoute
+            ? 'There is no route between these points.'
+            : 'The routing server says: ${e.message}';
       } on Object catch (e) {
         error = 'The route could not be loaded: $e';
       }

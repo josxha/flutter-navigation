@@ -152,7 +152,7 @@ class const StartPanel({
     spacing: 8,
     children: [
       _Choice(
-        values: RoutingService.values,
+        values: RoutingServer.values,
         selected: settings.service,
         label: (service) => service.label,
         onChanged: (service) => onChanged(settings.copyWith(service: service)),

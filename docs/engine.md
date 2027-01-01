@@ -1,25 +1,8 @@
 # Engine
 
-`NavigationSession` follows the user along a route. It needs a route, and the
-locations of the device. [NavigationController](widgets.md#controller) runs one for
+`NavigationSession` follows the user along a route. It needs a
+[route](routing.md), and the locations of the device. [NavigationController](widgets.md#controller) runs one for
 your widgets, so use a session directly only for something of your own.
-
-## Get a route
-
-Request it from a routing service with a response in the OSRM format, such as
-Valhalla, OSRM, Mapbox or GraphHopper:
-
-```dart
-final route = NavigationRoute.parseOsrm(response).first;
-```
-
-The geometry needs 6 decimals: request it with `geometries=polyline6`, or with
-`"shape_format": "polyline6"` from Valhalla. For a service that only sends 5, pass
-`polylinePrecision: 5`. With the wrong number, the route is in another place.
-
-Ask the service for the steps, and for banner and voice instructions. OSRM itself
-sends neither, so the engine writes the banners for it from the maneuvers and the
-names of the roads. There is no voice then.
 
 ## Follow the user
 
