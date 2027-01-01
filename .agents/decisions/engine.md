@@ -53,6 +53,8 @@ Ferrostar is the reference for the behavior (`common/ferrostar` in
   duration of a step evenly.
 - **Plain OSRM responses get banners made from their maneuvers.** Ferrostar shows
   nothing for them. An app would otherwise have to do that for each OSRM server.
+- **A recording only has the locations.** The same route and locations always give the
+  same states, so nothing else is needed.
 - **A saved trip doesn't include the route**, which can have megabytes and never
   changes. The app saves the response of the routing service once.
 - **The last instruction is spoken at the arrival at the latest.** The trip ends 30 m

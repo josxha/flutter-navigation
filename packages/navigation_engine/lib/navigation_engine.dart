@@ -23,6 +23,7 @@ export 'src/routing/routing_service.dart';
 export 'src/routing/valhalla_service.dart';
 export 'src/segment_annotation.dart';
 export 'src/simulated_drive.dart';
+export 'src/trip_recording.dart';
 export 'src/trip_state.dart';
 export 'src/widgets/elevation_chart.dart';
 export 'src/widgets/instruction_banner.dart';

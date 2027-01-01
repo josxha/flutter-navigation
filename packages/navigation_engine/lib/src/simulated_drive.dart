@@ -1,6 +1,5 @@
-import 'dart:async';
-
 import 'package:navigation_engine/src/device_location.dart';
+import 'package:navigation_engine/src/play_locations.dart';
 import 'package:navigation_engine/src/route.dart';
 
 /// A drive along [route], for demos and tests.
@@ -42,29 +41,6 @@ final class const SimulatedDrive(
   }
 
   /// The [locations] in real time, one every [interval].
-  Stream<DeviceLocation> play() {
-    final drive = locations(start: DateTime.now()).iterator;
-    final controller = StreamController<DeviceLocation>();
-    Timer? timer;
-    void next() {
-      if (drive.moveNext()) {
-        controller.add(drive.current);
-      } else {
-        timer?.cancel();
-        unawaited(controller.close());
-      }
-    }
-
-    void run() => timer = Timer.periodic(interval, (_) => next());
-
-    controller
-      ..onListen = () {
-        run();
-        next();
-      }
-      ..onPause = (() => timer?.cancel())
-      ..onResume = run
-      ..onCancel = () => timer?.cancel();
-    return controller.stream;
-  }
+  Stream<DeviceLocation> play() =>
+      playLocations(locations(start: DateTime.now()));
 }
