@@ -41,6 +41,11 @@ With [Mapbox](routing.md), the route also shows the traffic in other colors.
 The map shows the [traffic lights and signs](routing.md#traffic-lights-and-signs) ahead
 of the user from the zoom 13.5 on.
 
+### Accuracy
+
+A circle around the user shows how accurate the location is. Hide it with
+`NavigationPart.accuracy`.
+
 ## Your own map
 
 `NavigationLayer` adds the navigation to a `MapLibreMap` of yours:

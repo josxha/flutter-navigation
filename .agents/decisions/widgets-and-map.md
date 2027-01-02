@@ -12,6 +12,14 @@
   can move the time. The package comes with `flutter_test` and has no dependencies.
 - **Rerouting needs 10 seconds and 50 meters between two requests.** From the same
   place, the answer would be the same. Public servers also limit requests.
+- **Other stops need a new request instead of a change of the route.** The services decide
+  about the way to a stop. Until the answer arrives, the trip goes on, and there is no
+  other request if the user leaves the route.
+- **Errors of `changeWaypoints` go to its caller**, not to `onError`. The user waits for the
+  answer, and the app knows where to show it.
+- **A drive without a route has no `TripState`**, as nearly all of it is about the route.
+- **The GPS is only lost if the user was moving.** Some devices send no locations while
+  the user stands.
 - **The user can take an alternative by driving along it.** The controller compares the
   location with the alternatives before it requests a new route. It doesn't change back
   from one that doesn't fit, but requests a route then.
@@ -64,6 +72,8 @@
   to pedestrians.
 - **The icons of traffic lights and signs are drawn in code**, so the package has no
   image assets. They stand above their place, to not cover the route.
+- **The circle of the accuracy is a polygon in meters in the source of the arrow**, so that
+  it is right at each zoom and pitch, and moves in the same frame.
 - **The arrow of the user is half transparent while the position is estimated.**
 
 ## Example app

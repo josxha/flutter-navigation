@@ -67,4 +67,19 @@ void main() {
     expect(latAfter(0.0004), closeTo(0.0005, 1e-9));
     expect(latAfter(0.00025), closeTo(0.00025, 1e-9));
   });
+
+  test('moves straight on without a route', () {
+    DeviceLocation locationOf(double lat, {double? course}) => DeviceLocation(
+      position: GeoPoint(lat: lat, lon: 0),
+      accuracy: 5,
+      time: DateTime(2027),
+      course: course,
+    );
+    final motion = UserMotion()
+      ..moveToLocation(locationOf(0, course: 90), shown: null);
+    motion.moveToLocation(locationOf(1), shown: motion.at(1));
+    final pose = motion.at(0.5)!;
+    expect(pose.position.lat, closeTo(0.5, 1e-9));
+    expect(pose.course, 90);
+  });
 }

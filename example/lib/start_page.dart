@@ -21,6 +21,9 @@ class const StartPage({
 }
 
 class _StartPageState extends State<StartPage> {
+  /// The bay of San Francisco.
+  static const _center = GeoPoint(lat: 37.805, lon: -122.434);
+
   MapController? _map;
   var _settings = const TripSettings();
 
@@ -150,9 +153,8 @@ class _StartPageState extends State<StartPage> {
     }
   }
 
-  Future<void> _start() async {
-    final route = _route;
-    if (route == null || _isStarting) return;
+  Future<void> _start(NavigationRoute? route) async {
+    if (_isStarting) return;
     _isStarting = true;
     try {
       await _navigate(route);
@@ -161,9 +163,12 @@ class _StartPageState extends State<StartPage> {
     }
   }
 
-  Future<void> _navigate(NavigationRoute route) async {
+  /// Navigates along [route], or just follows the user without one.
+  Future<void> _navigate(NavigationRoute? route) async {
     final settings = _settings;
-    final alternatives = _alternatives;
+    final alternatives = route == null
+        ? const <NavigationRoute>[]
+        : _alternatives;
     final Stream<DeviceLocation>? locations;
     try {
       locations = settings.locationSource == .gps
@@ -180,6 +185,7 @@ class _StartPageState extends State<StartPage> {
       MaterialPageRoute<void>(
         builder: (_) => NavigationPage(
           route: route,
+          start: route?.geometry.first ?? settings.start ?? _center,
           alternatives: alternatives,
           locations: locations,
           isDriving: settings.locationSource == .drive,
@@ -213,7 +219,8 @@ class _StartPageState extends State<StartPage> {
       route: _route,
       elevations: _elevations,
       isLoading: _isLoading,
-      onStart: _start,
+      onStart: () => _start(_route),
+      onStartFreeDrive: () => _start(null),
     );
     return Scaffold(
       body: LayoutBuilder(
@@ -239,8 +246,8 @@ class _StartPageState extends State<StartPage> {
     return MapLibreMap(
       options: MapOptions(
         style: _settings.map!.style,
-        initCamera: const .position(
-          center: Geographic(lon: -122.434, lat: 37.805),
+        initCamera: .position(
+          center: _center.toGeographic(),
           zoom: 11.5,
         ),
       ),

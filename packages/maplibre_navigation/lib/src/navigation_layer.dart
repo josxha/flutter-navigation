@@ -85,7 +85,7 @@ class _NavigationLayerState extends State<NavigationLayer>
   /// The route that [_line] shows.
   NavigationRoute? _route;
   List<Feature<LineString>> _line = const [];
-  List<Feature<Point>> _destination = const [];
+  List<Feature<Point>> _stops = const [];
   Map<Congestion, List<Feature<LineString>>> _traffic = const {};
 
   /// The line that the user has done. It can be long, so only its end changes
@@ -113,6 +113,9 @@ class _NavigationLayerState extends State<NavigationLayer>
   Map<TrafficControlType, Uint8List> _trafficControlIcons = const {};
 
   TripState? _current;
+
+  /// The location that the user is moving to without a route.
+  DeviceLocation? _freeLocation;
 
   /// Whether the camera arrived at the user and moves along.
   bool _isTracking = false;
@@ -186,11 +189,11 @@ class _NavigationLayerState extends State<NavigationLayer>
   }
 
   void _onTrip() {
-    final hadLocation = _current != null;
+    final hadLocation = _shown.value != null;
     final route = _route;
     setState(_readTrip);
     final isNewRoute = route != _route;
-    if ((!hadLocation && _current != null) ||
+    if ((!hadLocation && _shown.value != null) ||
         (isNewRoute && widget.camera == .overview)) {
       _moveCamera();
     }
@@ -215,9 +218,13 @@ class _NavigationLayerState extends State<NavigationLayer>
           ).entries)
             key: [for (final line in value) _feature(line)],
       };
-      _destination = [
-        if (route?.geometry.last case final end?)
-          Feature(geometry: Point(end.toGeographic())),
+      _stops = [
+        if (route != null) ...[
+          for (final Waypoint(:index, :isStop) in route.waypoints)
+            if (isStop && index > 0 && index < route.geometry.length - 1)
+              Feature(geometry: Point(route.geometry[index].toGeographic())),
+          Feature(geometry: Point(route.geometry.last.toGeographic())),
+        ],
       ];
     }
     final alternatives = controller.alternatives;
@@ -255,7 +262,10 @@ class _NavigationLayerState extends State<NavigationLayer>
       };
     }
     final state = controller.state;
-    if (state == null) return _reset();
+    if (state == null) {
+      final location = controller.isFreeDrive ? controller.location : null;
+      return location == null ? _reset() : _moveFreely(location);
+    }
     if (state == _current) return;
     final previous = _current;
     _current = state;
@@ -279,6 +289,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     _current = null;
     _turnArrow = const [];
     _turnArrowStep = null;
+    _freeLocation = null;
     _motion = UserMotion();
     _progress = 1;
     _isTracking = false;
@@ -289,6 +300,17 @@ class _NavigationLayerState extends State<NavigationLayer>
 
   void _moveUser(TripState state) {
     _motion.moveTo(state, shown: _shown.value, progress: _progress);
+    _startMotion();
+  }
+
+  void _moveFreely(DeviceLocation location) {
+    if (identical(location, _freeLocation)) return;
+    _freeLocation = location;
+    _motion.moveToLocation(location, shown: _shown.value);
+    _startMotion();
+  }
+
+  void _startMotion() {
     if (_shown.value == null) {
       _progress = 1;
       _shown.value = _motion.at(1);
@@ -513,7 +535,7 @@ class _NavigationLayerState extends State<NavigationLayer>
         ),
         CircleLayer(
           anchor: _belowLabelsAndUser,
-          points: _destination,
+          points: _stops,
           radius: const .literal(8),
           color: const .literal(Color(0xFFFFFFFF)),
           strokeWidth: const .literal(4),

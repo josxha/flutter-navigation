@@ -19,6 +19,9 @@ import 'package:navigation_example/drive/car_layer.dart';
 class const DriveView({
   required final NavigationController controller,
 
+  /// Where the car starts.
+  required final GeoPoint start,
+
   /// Called each second with the place of the car.
   required final ValueChanged<DeviceLocation> onLocation,
   required final MapStyle mapStyle,
@@ -30,6 +33,9 @@ class const DriveView({
   required final NavigationStyle style,
   required final Set<NavigationPart> hidden,
   required final VoidCallback onEnd,
+
+  /// Further widgets and layers of the map.
+  final List<Widget> mapChildren = const [],
   super.key,
 }) extends StatefulWidget {
   @override
@@ -90,8 +96,11 @@ class _DriveViewState extends State<DriveView>
   @override
   void initState() {
     super.initState();
-    final route = widget.controller.route!;
-    _car = Car(position: route.geometry.first, heading: route.courseAt(0));
+    final route = widget.controller.route;
+    _car = Car(
+      position: widget.start,
+      heading: route?.courseAt(0) ?? 0,
+    );
     _bearing = _car.heading;
     widget.onLocation(_car.locate(DateTime.now()));
     _ticker.start();
@@ -224,10 +233,14 @@ class _DriveViewState extends State<DriveView>
         // The gas needs their place on a small phone or in landscape.
         if (constraints.maxHeight < 600) NavigationPart.zoomButtons,
       };
+      final hiddenOnScreen = {
+        ...hidden,
+        if (controller.isFreeDrive) ...NavigationOverlay.hiddenWithoutRoute,
+      };
       final covered = NavigationOverlay.coveredBy(
         constraints.biggest,
         safeArea: MediaQuery.paddingOf(context),
-        hidden: hidden,
+        hidden: hiddenOnScreen,
       );
       return Focus(
         autofocus: true,
@@ -268,6 +281,7 @@ class _DriveViewState extends State<DriveView>
                     changes: _changes,
                   ),
                 ),
+                ...widget.mapChildren,
                 SourceAttribution(
                   backgroundColor: style.surfaceColor,
                   iconColor: style.onSurfaceColor,

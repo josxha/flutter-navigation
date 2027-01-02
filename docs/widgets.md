@@ -34,7 +34,22 @@ request after 30 seconds. Change that with `rerouteInterval`, `rerouteDistance` 
 `rerouteTimeout`. Return an empty list to keep the
 current route.
 
-`replaceRoute` changes the route at any time, for example to add a stop.
+`replaceRoute` changes the route at any time.
+
+### Stops
+
+`changeWaypoints` requests a route over other places, and goes on with it. For example, to
+add a stop before the others:
+
+```dart
+final isChanged = await controller.changeWaypoints([
+  RoutePoint(position: gasStation),
+  ...controller.state!.remainingWaypoints,
+]);
+```
+
+Leave one out to remove it. The trip goes on until the new route arrives, and
+`isChangingWaypoints` is true meanwhile.
 
 ### Alternatives
 
@@ -60,6 +75,25 @@ along one, the controller follows it without a request. `followsAlternatives: fa
 turns that off.
 
 With `alternativesInterval`, the controller also asks for new ones during the trip.
+
+### Without a route
+
+`startFreeDrive` only follows the user, for example until they choose a destination:
+
+```dart
+controller.startFreeDrive(locations);
+```
+
+`controller.location` is where the user is, and `start` begins a trip. Use a broadcast
+stream to pass the same one to both. The widgets then show the speed and the GPS signal,
+and the map follows. For your own map, pass `NavigationOverlay.hiddenWithoutRoute` to
+`coveredBy`.
+
+### GPS signal
+
+`controller.gpsSignal` is `weak` with inaccurate locations, and `lost` after 10 seconds
+without one while the user was moving. The overlay shows both in place of the name of the
+road. `gpsTimeout` changes the time.
 
 ### Voice
 

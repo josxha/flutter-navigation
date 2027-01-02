@@ -22,6 +22,9 @@ class const StartPanel({
   required final ElevationProfile? elevations,
   required final bool isLoading,
   required final VoidCallback onStart,
+
+  /// Called to start without a route.
+  required final VoidCallback onStartFreeDrive,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -72,6 +75,14 @@ class const StartPanel({
                     title: texts.driveAnywhere,
                     child: Text(
                       texts.driveHint,
+                    ),
+                  ),
+                if (settings.locationSource != .simulation)
+                  Padding(
+                    padding: const .only(bottom: 20),
+                    child: OutlinedButton(
+                      onPressed: onStartFreeDrive,
+                      child: Text(texts.withoutRoute),
                     ),
                   ),
                 if (settings.locationSource == .simulation)

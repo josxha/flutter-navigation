@@ -41,6 +41,9 @@ Ferrostar is the reference for the behavior (`common/ferrostar` in
   even if it fits better there.
 - **A step only comes back if the user goes back 30 m.** Otherwise, the
   instructions change back and forth at a maneuver.
+- **The wrong direction counts as off the route**, from 50 m back along the route.
+  The user stays on the line then, so the distance to it tells nothing. The place where
+  the user turned is the start, as the error of the GPS adds up otherwise.
 - **Off-route is checked with the new location.** Ferrostar checks the one before.
 - **Without GPS, the position moves on with the last speed**, for 2 minutes at
   most and marked as estimated. Locations that are less accurate than 50 m count

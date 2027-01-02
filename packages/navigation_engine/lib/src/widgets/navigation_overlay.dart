@@ -67,6 +67,14 @@ class const NavigationOverlay({
   /// the map.
   static const double _maxTextScale = 1.3;
 
+  /// The parts that the overlay leaves out while
+  /// [NavigationController.isFreeDrive] is true. Pass them to [coveredBy] then.
+  static const Set<NavigationPart> hiddenWithoutRoute = {
+    .instructions,
+    .tripProgress,
+    .muteButton,
+  };
+
   /// How much of a map of [size] the overlay covers at each side, to keep the
   /// user and the route in the rest. [safeArea] is the [MediaQueryData.padding]
   /// around the map.
@@ -93,7 +101,10 @@ class const NavigationOverlay({
 class _NavigationOverlayState extends State<NavigationOverlay> {
   bool _showsSteps = false;
 
-  bool _shows(NavigationPart part) => !widget.hidden.contains(part);
+  bool _shows(NavigationPart part) =>
+      !widget.hidden.contains(part) &&
+      !(widget.controller.isFreeDrive &&
+          NavigationOverlay.hiddenWithoutRoute.contains(part));
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -254,7 +265,15 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
           label: isMuted ? labels.unmute : labels.mute,
           onPressed: () => controller.isMuted = !isMuted,
         ),
-      if (_shows(.cameraButton) && onFollowingChanged != null)
+      // It is in the progress of the trip otherwise.
+      if (controller.isFreeDrive &&
+          !widget.hidden.contains(NavigationPart.tripProgress))
+        if (widget.onEnd case final onEnd?)
+          _button(icon: .close, label: labels.end, onPressed: onEnd),
+      // There is no route to see without one.
+      if (_shows(.cameraButton) &&
+          onFollowingChanged != null &&
+          !(controller.isFreeDrive && isFollowing))
         _button(
           icon: isFollowing ? .overview : .follow,
           label: isFollowing ? labels.overview : labels.recenter,
@@ -309,9 +328,10 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
       _ => null,
     };
     // An estimate only has the speed of some time ago.
-    final speed = state == null || state.isEstimated || state.status == .arrived
+    final speed =
+        state != null && (state.isEstimated || state.status == .arrived)
         ? null
-        : state.location.knownSpeed;
+        : widget.controller.location?.knownSpeed;
     const signHeight = SpeedLimitSign.maxHeight;
     final showsSign =
         _shows(.speedLimit) && speedLimit != null && height >= signHeight;

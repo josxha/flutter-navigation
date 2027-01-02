@@ -121,6 +121,7 @@ void main() {
         home: Scaffold(
           body: DriveView(
             controller: controller,
+            start: controller.route!.geometry.first,
             onLocation: locations.add,
             mapStyle: const .json('{"version":8,"sources":{},"layers":[]}'),
             zoom: const .fixed(17),
@@ -248,6 +249,64 @@ void main() {
     await show();
     await tapLabel();
     expect(controller.route, other);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('follows the user without a route', (tester) async {
+    final locations = StreamController<DeviceLocation>(sync: true);
+    final controller = NavigationController()..startFreeDrive(locations.stream);
+    addTearDown(() {
+      controller.dispose();
+      unawaited(locations.close());
+    });
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: NavigationView(
+          controller: controller,
+          zoom: const .fixed(16),
+          mapStyle: const .json('{"version":8,"sources":{},"layers":[]}'),
+        ),
+      ),
+    );
+    void send(double lat) => locations.add(
+      DeviceLocation(
+        position: GeoPoint(lat: lat, lon: 13),
+        accuracy: 30,
+        time: DateTime.now(),
+        course: 90,
+        speed: 10,
+      ),
+    );
+    send(47);
+    Future<void> pumpUntilAt(double lat) async {
+      final timeout = Stopwatch()..start();
+      while (true) {
+        await tester.pump(const Duration(milliseconds: 50));
+        final layer = find.byType(NavigationLayer).evaluate().firstOrNull;
+        final map = layer == null ? null : MapController.maybeOf(layer);
+        final position = map?.getCamera();
+        if (position != null &&
+            (position.center.lat - lat).abs() < 1e-5 &&
+            (position.bearing - 90).abs() < 1) {
+          return;
+        }
+        if (timeout.elapsed > const Duration(seconds: 20)) {
+          fail('The camera is at $position');
+        }
+      }
+    }
+
+    await pumpUntilAt(47);
+    send(47.001);
+    await pumpUntilAt(47.001);
+    final style = StyleController.maybeOf(
+      tester.element(find.byType(UserArrow)),
+    )!;
+    expect(
+      style.layers.whereType<FillStyleLayer>().map((layer) => layer.id),
+      contains(endsWith('-accuracy')),
+    );
     await tester.pumpWidget(const SizedBox());
   });
 }

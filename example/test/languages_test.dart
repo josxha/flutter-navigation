@@ -33,6 +33,7 @@ void main() {
               elevations: null,
               isLoading: false,
               onStart: () {},
+              onStartFreeDrive: () {},
             ),
           ),
         ),

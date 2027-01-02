@@ -42,6 +42,8 @@ class const AppTexts({
   required final String joystick,
   required final String gas,
   required final String brake,
+  required final String withoutRoute,
+  required final String addStopHint,
 }) {
   /// The texts in the language of the app.
   static AppTexts of(BuildContext context) =>
@@ -126,6 +128,8 @@ const _english = AppTexts(
   joystick: 'Steering',
   gas: 'Gas',
   brake: 'Brake',
+  withoutRoute: 'Drive without a route',
+  addStopHint: 'Press and hold the map to add a stop.',
 );
 
 const _german = AppTexts(
@@ -173,6 +177,8 @@ const _german = AppTexts(
   joystick: 'Lenkung',
   gas: 'Gas',
   brake: 'Bremse',
+  withoutRoute: 'Ohne Route fahren',
+  addStopHint: 'Halte die Karte gedrückt, um einen Stopp hinzuzufügen.',
 );
 
 const _spanish = AppTexts(
@@ -220,6 +226,8 @@ const _spanish = AppTexts(
   joystick: 'Dirección',
   gas: 'Gas',
   brake: 'Freno',
+  withoutRoute: 'Conducir sin ruta',
+  addStopHint: 'Mantén pulsado el mapa para añadir una parada.',
 );
 
 const _french = AppTexts(
@@ -267,6 +275,8 @@ const _french = AppTexts(
   joystick: 'Direction',
   gas: 'Gaz',
   brake: 'Frein',
+  withoutRoute: 'Rouler sans itinéraire',
+  addStopHint: 'Appuie longuement sur la carte pour ajouter une étape.',
 );
 
 const _italian = AppTexts(
@@ -314,6 +324,8 @@ const _italian = AppTexts(
   joystick: 'Sterzo',
   gas: 'Gas',
   brake: 'Freno',
+  withoutRoute: 'Guida senza percorso',
+  addStopHint: 'Tieni premuto sulla mappa per aggiungere una tappa.',
 );
 
 const _dutch = AppTexts(
@@ -361,6 +373,8 @@ const _dutch = AppTexts(
   joystick: 'Sturen',
   gas: 'Gas',
   brake: 'Rem',
+  withoutRoute: 'Rijden zonder route',
+  addStopHint: 'Houd de kaart ingedrukt om een stop toe te voegen.',
 );
 
 const _polish = AppTexts(
@@ -408,6 +422,8 @@ const _polish = AppTexts(
   joystick: 'Kierownica',
   gas: 'Gaz',
   brake: 'Hamulec',
+  withoutRoute: 'Jedź bez trasy',
+  addStopHint: 'Przytrzymaj mapę, aby dodać przystanek.',
 );
 
 const _portuguese = AppTexts(
@@ -455,6 +471,8 @@ const _portuguese = AppTexts(
   joystick: 'Direção',
   gas: 'Acelerar',
   brake: 'Travar',
+  withoutRoute: 'Conduzir sem rota',
+  addStopHint: 'Mantenha o mapa premido para adicionar uma paragem.',
 );
 
 const _brazilian = AppTexts(
@@ -502,4 +520,6 @@ const _brazilian = AppTexts(
   joystick: 'Direção',
   gas: 'Acelerar',
   brake: 'Frear',
+  withoutRoute: 'Dirigir sem rota',
+  addStopHint: 'Mantenha o mapa pressionado para adicionar uma parada.',
 );

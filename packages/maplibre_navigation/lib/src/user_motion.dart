@@ -54,6 +54,22 @@ class UserMotion {
     );
   }
 
+  /// Starts to move straight on to [location] from [shown], without a route.
+  void moveToLocation(DeviceLocation location, {required UserPose? shown}) {
+    _route = null;
+    _fromDistance = _toDistance = null;
+    _from = shown;
+    final course = location.course;
+    _to = (
+      position: location.position,
+      course: course != null && course.isFinite && course >= 0
+          ? course
+          : shown?.course,
+      isEstimated: false,
+      accuracy: location.accuracy,
+    );
+  }
+
   /// Where the user is at [progress] of the way, from 0 to 1.
   UserPose? at(double progress) {
     final to = _to;

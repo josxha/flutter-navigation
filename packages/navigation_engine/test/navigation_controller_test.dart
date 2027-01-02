@@ -8,7 +8,7 @@ import 'routes.dart';
 void main() {
   late StreamController<DeviceLocation> locations;
   late List<String> spoken;
-  late List<(DeviceLocation, List<Waypoint>)> requests;
+  late List<(DeviceLocation, List<RoutePoint>)> requests;
   late List<Object> errors;
 
   setUp(() {
@@ -528,5 +528,79 @@ void main() {
     controller.stop();
     expect(controller.gpsSignal, isNull);
     controller.dispose();
+  });
+
+  testWidgets('follows the user without a route', (tester) async {
+    final controller = create()..startFreeDrive(locations.stream);
+    expect(controller.isFreeDrive, isTrue);
+    expect(controller.location, isNull);
+    send(0, 0, speed: 10);
+    send(0, 20, speed: 10);
+    expect(controller.location!.position, at(0, 20));
+    expect(controller.state, isNull);
+    locations.add(location(at(0, 200), accuracy: 80));
+    expect(controller.location!.position, at(0, 20));
+    expect(controller.gpsSignal, GpsSignal.weak);
+    await tester.pump(const Duration(seconds: 10));
+    expect(controller.gpsSignal, GpsSignal.lost);
+    controller.stop();
+    expect(controller.isFreeDrive, isFalse);
+    expect(controller.location, isNull);
+    controller.dispose();
+  });
+
+  group('other waypoints', () {
+    final stop = RoutePoint(position: at(500, 0));
+    final detour = routeOf([
+      [at(0, 0), at(500, 0), at(500, 1000), at(1000, 1000)],
+    ]);
+
+    testWidgets('change the route', (tester) async {
+      final answer = Completer<List<NavigationRoute>>();
+      final controller = create(requestRoute: () => answer.future);
+      start(controller);
+      await expectLater(controller.changeWaypoints([stop]), throwsStateError);
+      send(0, 0);
+      final destination = controller.state!.remainingWaypoints.last;
+      final change = controller.changeWaypoints([stop, destination]);
+      expect(controller.isChangingWaypoints, isTrue);
+      // The trip goes on, and leaving the route needs no other request.
+      send(0, 100);
+      send(200, 100);
+      expect(controller.state!.status, TripStatus.offRoute);
+      expect(controller.isChangingWaypoints, isTrue);
+      expect(requests, hasLength(1));
+      expect(requests.single.$2, [stop, destination]);
+      answer.complete([detour]);
+      expect(await change, isTrue);
+      expect(controller.route, detour);
+      expect(controller.isChangingWaypoints, isFalse);
+      controller.dispose();
+    });
+
+    testWidgets('keep the route without an answer', (tester) async {
+      var result = Future.value(const <NavigationRoute>[]);
+      final controller = create(requestRoute: () => result);
+      start(controller);
+      send(0, 0);
+      expect(await controller.changeWaypoints([stop]), isFalse);
+      result = Future.error('no connection');
+      await expectLater(
+        controller.changeWaypoints([stop]),
+        throwsA('no connection'),
+      );
+      expect(controller.route, northAndEast);
+      expect(controller.isChangingWaypoints, isFalse);
+      expect(errors, isEmpty);
+
+      final answer = Completer<List<NavigationRoute>>();
+      result = answer.future;
+      final change = controller.changeWaypoints([stop]);
+      controller.stop();
+      answer.complete([detour]);
+      expect(await change, isFalse);
+      expect(controller.route, isNull);
+      controller.dispose();
+    });
   });
 }

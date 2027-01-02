@@ -48,6 +48,9 @@ session.changeRoute(newRoute);
 By default, the user is off the route from 50 m. Pass an `OffRouteRule` with other
 values, or extend it for a rule of your own.
 
+`state.isWrongWay` is true if the user goes back along the route, which counts as off the
+route after 50 m. `OffRouteRule(maxWrongWay: null)` turns that off.
+
 ## Without GPS
 
 Call `estimate` about once per second while there is no location, for example in a

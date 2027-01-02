@@ -115,7 +115,7 @@ abstract class RoutingService {
   /// the [cache]. [alternatives] is the same as in [requestRoutes].
   Future<List<NavigationRoute>> reroute(
     DeviceLocation from,
-    List<Waypoint> waypoints, {
+    List<RoutePoint> waypoints, {
     int alternatives = 0,
   }) async {
     // The GPS only knows the direction of a user who moves.

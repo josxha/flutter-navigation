@@ -1,15 +1,21 @@
 import 'dart:async';
 
+import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:navigation_example/app_texts.dart';
 import 'package:navigation_example/drive/drive_view.dart';
 import 'package:navigation_example/routing.dart';
 import 'package:navigation_example/trip_options.dart';
 import 'package:navigation_example/voice.dart';
 
-/// Navigates along a route.
+/// Navigates along a route, or follows the user without one.
 class const NavigationPage({
-  required final NavigationRoute route,
+  /// Null to drive without a route.
+  required final NavigationRoute? route,
+
+  /// Where the car starts.
+  required final GeoPoint start,
   required final List<NavigationRoute> alternatives,
 
   /// The locations of the GPS, or null without it.
@@ -38,7 +44,7 @@ class _NavigationPageState extends State<NavigationPage> {
     requestTrafficControls: _requestTrafficControls,
     onSpokenInstruction: (instruction) =>
         unawaited(_voice.speak(instruction.text)),
-    onError: (error, _) => _showError(error),
+    onError: (error, _) => _showMessage('$error'),
   );
 
   bool _wasMuted = false;
@@ -52,11 +58,19 @@ class _NavigationPageState extends State<NavigationPage> {
   void initState() {
     super.initState();
     _controller.addListener(_onTrip);
-    _controller.start(
-      widget.options.mode.createSession(widget.route),
-      widget.locations ?? _simulatedLocations.stream,
-      alternatives: widget.alternatives,
-    );
+    final locations = widget.locations ?? _simulatedLocations.stream;
+    if (widget.route case final route?) {
+      _controller.start(
+        widget.options.mode.createSession(route),
+        locations,
+        alternatives: widget.alternatives,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showMessage(AppTexts.of(context).addStopHint);
+      });
+    } else {
+      _controller.startFreeDrive(locations);
+    }
   }
 
   @override
@@ -111,11 +125,32 @@ class _NavigationPageState extends State<NavigationPage> {
     _wasMuted = isMuted;
   }
 
-  void _showError(Object error) {
+  void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('$error')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  /// Drives over [position] next, before the other stops.
+  Future<void> _addStop(GeoPoint position) async {
+    final state = _controller.state;
+    if (state == null ||
+        state.status == .arrived ||
+        _controller.isChangingWaypoints) {
+      return;
+    }
+    try {
+      final isAdded = await _controller.changeWaypoints([
+        RoutePoint(position: position),
+        ...state.remainingWaypoints,
+      ]);
+      if (!isAdded && mounted && _controller.route != null) {
+        _showMessage(AppTexts.of(context).noRouteBetween);
+      }
+    } on Exception catch (error) {
+      _showMessage('$error');
+    }
   }
 
   @override
@@ -132,10 +167,17 @@ class _NavigationPageState extends State<NavigationPage> {
         ? const <NavigationPart>{}
         : const {NavigationPart.speedLimit};
     void end() => Navigator.of(context).pop();
+    final mapChildren = [
+      MapChild(
+        onLongClick: (event) => _addStop(event.point.toGeoPoint()),
+        child: const SizedBox.shrink(),
+      ),
+    ];
     return Scaffold(
       body: widget.isDriving
           ? DriveView(
               controller: _controller,
+              start: widget.start,
               onLocation: _simulatedLocations.add,
               mapStyle: map.style,
               zoom: map.zoom,
@@ -144,6 +186,7 @@ class _NavigationPageState extends State<NavigationPage> {
               style: style,
               hidden: hidden,
               onEnd: end,
+              mapChildren: mapChildren,
             )
           : NavigationView(
               controller: _controller,
@@ -154,6 +197,7 @@ class _NavigationPageState extends State<NavigationPage> {
               style: style,
               hidden: hidden,
               onEnd: end,
+              mapChildren: mapChildren,
             ),
     );
   }
