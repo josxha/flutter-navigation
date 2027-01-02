@@ -1117,6 +1117,54 @@ void main() {
       controller.dispose();
     });
 
+    testWidgets('reports a route with another line', (tester) async {
+      final controller = NavigationController(
+        requestTraffic: (_) async => other,
+        onError: (error, _) => errors.add(error),
+      );
+      start(controller);
+      await tester.pump();
+      expect(errors, [isStateError]);
+      expect(controller.route, northAndEast);
+      controller.dispose();
+    });
+
+    testWidgets('comes together with that of the service', (tester) async {
+      var isOffline = false;
+      final jam = northAndEast.copyWith(
+        annotations: const [
+          SegmentAnnotation(congestion: .low),
+          SegmentAnnotation(congestion: .low),
+        ],
+      );
+      final controller = NavigationController(
+        requestRoute: (_, _) async => [jam],
+        alternativesInterval: const Duration(seconds: 10),
+        requestTraffic: (route) async =>
+            isOffline ? throw StateError('offline') : slower(route),
+        onError: (error, _) => errors.add(error),
+      );
+      start(controller);
+      await tester.pump();
+      send(0, 0);
+      final durations = <int>{};
+      controller.addListener(
+        () => durations.add(controller.route!.duration.round()),
+      );
+      await tester.pump(const Duration(seconds: 11));
+      send(0, 10);
+      await tester.pump();
+      expect(controller.route!.annotations.first.congestion, Congestion.low);
+      isOffline = true;
+      await tester.pump(const Duration(seconds: 11));
+      send(0, 20);
+      await tester.pump();
+      expect(errors, [isStateError]);
+      expect(durations, {(northAndEast.duration + 120).round()});
+      expect(controller.alerts, hasLength(1));
+      controller.dispose();
+    });
+
     testWidgets('keeps the trip after an error or the end', (tester) async {
       final answers = <Completer<NavigationRoute>>[];
       final controller = NavigationController(

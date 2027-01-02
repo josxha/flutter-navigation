@@ -823,28 +823,31 @@ class NavigationController extends ChangeNotifier {
       );
       if (answer == null || _state?.status != .onRoute) return;
       _compare(answer.$1);
+      NavigationRoute? updated;
       if (_latestRoute case final latest? when updatesTraffic) {
         final current = routeWithoutTraffic!;
-        final updated = updateRouteData(
+        updated = updateRouteData(
           current,
           latest,
           distance: _state!.distanceOnRoute,
         );
-        if (updated != current) {
+        if (updated != current && requestTraffic == null) {
           _updateRoute(updated, [
             for (final other in _alternatives) other.route,
           ]);
         }
       }
       notifyListeners();
-      // The new routes have none yet.
-      unawaited(_loadTraffic());
+      // The new routes have none yet, and the current one gets both at once.
+      unawaited(_loadTraffic(updated));
     } on Object catch (error, stackTrace) {
       _reportError(error, stackTrace);
     }
   }
 
-  Future<void> _loadTraffic() async {
+  /// Adds the traffic to all routes, and the data of [update] to the current
+  /// one, if there is some.
+  Future<void> _loadTraffic([NavigationRoute? update]) async {
     final requestTraffic = this.requestTraffic;
     final route = this.route;
     if (requestTraffic == null || route == null) return;
@@ -852,10 +855,16 @@ class NavigationController extends ChangeNotifier {
       ..reset()
       ..start();
     final errors = <(Object, StackTrace)>[];
-    Future<NavigationRoute> addTo(NavigationRoute route) async {
-      final plain = _withoutTraffic[route] ?? route;
+    Future<NavigationRoute> addTo(
+      NavigationRoute route, [
+      NavigationRoute? update,
+    ]) async {
+      final plain = update ?? _withoutTraffic[route] ?? route;
       try {
         final busy = await requestTraffic(plain).timeout(rerouteTimeout);
+        if (!busy.hasLineOf(plain)) {
+          throw StateError('requestTraffic returned a route with another line');
+        }
         if (busy != plain) _withoutTraffic[busy] = plain;
         return busy;
       } on Object catch (error, stackTrace) {
@@ -867,7 +876,7 @@ class NavigationController extends ChangeNotifier {
 
     final answer = await _newTraffic.run(
       () => Future.wait([
-        addTo(route),
+        addTo(route, update),
         for (final other in _alternatives) addTo(other.route),
       ]),
     );

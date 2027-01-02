@@ -235,6 +235,8 @@ TrafficReport? _readReport(
   if (incidents.isEmpty) return null;
   return TrafficReport(
     line: line,
+    // It starts or ends on the autobahn, which stays open.
+    needsWholeLine: json['display_type'] == 'CLOSURE_ENTRY_EXIT',
     incidents: incidents,
     congestion: congestion,
     delay: 60 * (double.tryParse('${json['delayTimeValue']}') ?? 0),
@@ -281,6 +283,8 @@ List<(DateTime, DateTime)>? _readTimes(List<String> texts) {
     '^Jeden (.+) zwischen dem $date und dem $date von $time bis $time',
   );
   final single = RegExp('^(Beginn|Ende): $date um $time');
+  // Comes after "Die Baustelle gilt nicht an folgenden Tagen:".
+  final dayOff = RegExp('^$date\$');
   // The day at a group of a match, and the time of a day at another group.
   DateTime day(Match match, int i) => DateTime.utc(
     2000 + int.parse(match[i + 2]!),
@@ -297,6 +301,7 @@ List<(DateTime, DateTime)>? _readTimes(List<String> texts) {
 
   var hasTimes = false;
   final times = <(DateTime, DateTime)>[];
+  final daysOff = <(DateTime, DateTime)>[];
   DateTime? start;
   for (final text in texts) {
     if (period.firstMatch(text) case final match?) {
@@ -330,6 +335,12 @@ List<(DateTime, DateTime)>? _readTimes(List<String> texts) {
         times.add((start, time));
         start = null;
       }
+    } else if (dayOff.firstMatch(text) case final match?) {
+      final date = day(match, 1);
+      daysOff.add((
+        _germanTime(date.year, date.month, date.day, 0, 0),
+        _germanTime(date.year, date.month, date.day, 24, 0),
+      ));
     }
   }
   if (!hasTimes) return null;
@@ -345,7 +356,17 @@ List<(DateTime, DateTime)>? _readTimes(List<String> texts) {
       joined.add((from, to));
     }
   }
-  return joined;
+  return daysOff.fold<List<(DateTime, DateTime)>>(
+    joined,
+    (times, dayOff) => [
+      for (final (from, to) in times) ...[
+        if (from.isBefore(dayOff.$1))
+          (from, to.isBefore(dayOff.$1) ? to : dayOff.$1),
+        if (to.isAfter(dayOff.$2))
+          (from.isAfter(dayOff.$2) ? from : dayOff.$2, to),
+      ],
+    ],
+  );
 }
 
 const _weekdays = [

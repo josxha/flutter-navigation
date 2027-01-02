@@ -23,6 +23,10 @@ final class const TrafficReport({
 
   /// How many seconds longer it takes to drive along the whole [line].
   final double delay = 0,
+
+  /// Whether it only counts for a route along the whole [line], such as a
+  /// closed exit, which also has a part of the road before it.
+  final bool needsWholeLine = false,
 });
 
 /// Returns [route] with those [reports] that are on its way.
@@ -42,6 +46,10 @@ NavigationRoute addTrafficReports(
   for (final report in reports) {
     if (report.incidents.any((incident) => ids.contains(incident.id))) continue;
     if (finder.find(report.line) case (:final start, :final end)) {
+      if (report.needsWholeLine &&
+          end - start < 0.8 * RoutePartFinder.lengthOf(report.line)) {
+        continue;
+      }
       parts.add((report: report, start: start, end: end));
       ids.addAll([for (final incident in report.incidents) incident.id]);
     }

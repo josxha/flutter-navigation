@@ -101,4 +101,17 @@ void main() {
       [Congestion.severe, Congestion.severe, Congestion.moderate, null],
     );
   });
+
+  test('a closed exit is not for those who drive on', () {
+    final road = routeAlong(north(0, 5000));
+    final line = [at(0, 1000), at(0, 1300), at(200, 1500), at(600, 1500)];
+    final exit = TrafficReport(
+      line: line,
+      incidents: const [Incident(id: 'a', type: .roadClosure, startIndex: 0)],
+      needsWholeLine: true,
+    );
+    expect(addTrafficReports(road, [exit]), road);
+    final leaving = routeAlong([at(0, 0), ...line, at(2000, 1500)]);
+    expect(addTrafficReports(leaving, [exit]).incidents, hasLength(1));
+  });
 }

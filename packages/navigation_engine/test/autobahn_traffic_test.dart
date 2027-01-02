@@ -258,6 +258,20 @@ void main() {
         ]),
         [(DateTime.utc(2026, 8, 24, 22), DateTime.utc(2027, 1, 31, 23))],
       );
+      // Without a day, in summer time.
+      expect(
+        await timesOf([
+          'Beginn: 25.11.24 um 05:00 Uhr',
+          'Ende: 09.01.30 um 20:00 Uhr',
+          'Die Baustelle gilt nicht an folgenden Tagen:',
+          '04.06.27',
+          '(Ende der Gesamtmaßnahme: 09.01.30)',
+        ]),
+        [
+          (DateTime.utc(2024, 11, 25, 4), DateTime.utc(2027, 6, 3, 22)),
+          (DateTime.utc(2027, 6, 4, 22), DateTime.utc(2030, 1, 9, 19)),
+        ],
+      );
       // It is over, and a text that we don't know.
       expect(await timesOf(['04.01.27 von 07:00 bis 16:00 Uhr']), isEmpty);
       expect(await timesOf(['Immer bei Vollmond ab 22:00 Uhr']), isEmpty);

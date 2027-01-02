@@ -110,7 +110,7 @@ ValhallaElevationService(
 
 Mapbox sends the traffic with the route. `AutobahnTrafficService` adds the traffic jams,
 road works, closures and warnings of the autobahns in Germany to a route of any service
-that sends the numbers of the roads, such as Valhalla and OSRM:
+that sends the numbers of the roads, such as OSRM and Valhalla:
 
 ```dart
 final traffic = AutobahnTrafficService();
@@ -132,6 +132,9 @@ The data comes from the [Autobahn GmbH](https://www.autobahn.de), and needs no k
 found no terms of use for its API, so ask them before you rely on it in an app.
 
 If a request fails, the route still gets what the other ones returned.
+
+Valhalla sends only the first number if the road goes straight on as another autobahn,
+such as from the A 2 to the A 3 near Oberhausen. The second one has no traffic then.
 
 For another source, extend `TrafficService` or pass any function. `addTrafficReports` finds
 where the reports are on the route, and adds their delays, traffic and incidents. Check
