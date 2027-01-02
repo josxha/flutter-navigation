@@ -4,11 +4,11 @@
   `NavigationRoute.sections` and `countries`.
 - Alerts for toll booths and borders.
 - No warning about the GPS in tunnels, and the estimated position goes on up to their end.
-- `RouteList` tells about tolls, ferries and motorways.
+- `RouteList` tells about restricted roads, tolls, ferries and motorways.
 - The lanes of OSRM.
-- The speed limit has the sign of the country. `NavigationStyle.speedLimitDesign` is null by
+- The speed limit has the sign of the country, with a new one for Canada. `NavigationStyle.speedLimitDesign` is null by
   default, which means that.
-- Breaking: `GpsSignal`, `RouteAlert` and `TrafficControlType` have new values, which a `switch`
+- Breaking: `NavigationStyle.speedLimitDesign` can be null, and `GpsSignal`, `RouteAlert` and `TrafficControlType` have new values, which a `switch`
   over them needs.
 
 ## 0.1.0-dev.1

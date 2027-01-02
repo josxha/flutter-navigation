@@ -422,15 +422,16 @@ NavigationRoute _readRoute(
             admins.elementAtOrNull(index.toInt())?.text('iso_3166_1'),
           _ => null,
         };
-        if (types.isEmpty && !sections.changesAt(intersection, country)) {
-          continue;
-        }
-        final position = _readPosition(intersection['location']! as List);
-        final point = from = _findPoint(geometry, position, from, endIndex);
+        int findPoint() => from = _findPoint(
+          geometry,
+          _readPosition(intersection['location']! as List),
+          from,
+          endIndex,
+        );
         for (final type in types) {
-          controls.add((type, point));
+          controls.add((type, findPoint()));
         }
-        sections.add(intersection, country, point);
+        sections.add(intersection, country, findPoint);
       }
     }
     final last = geometry.length - 1;
@@ -520,37 +521,24 @@ class _SectionReader {
 
   static Map<RouteSectionType, String?> _read(_Json intersection) => {
     for (final type in RouteSectionType.values)
-      if (intersection.texts('classes').contains(type.name))
+      if (intersection.texts('classes').contains(type.osrmName))
         type: type == .tunnel ? intersection.text('tunnel_name') : null,
   };
 
-  /// Whether the road after [intersection] is another one than before.
-  bool changesAt(_Json intersection, String? country) {
-    final types = _read(intersection);
-    return (country != null && country != countries.lastOrNull?.$1) ||
-        types.length != _open.length ||
-        types.entries.any(
-          (entry) =>
-              !_open.containsKey(entry.key) ||
-              _open[entry.key]!.name != entry.value,
-        );
-  }
-
-  /// Adds the road after [intersection], which is at [point] of the line.
-  void add(_Json intersection, String? country, int point) {
+  /// Adds the road after [intersection]. It asks for the point of the line only
+  /// if the road is another one than before, as finding it takes time.
+  void add(_Json intersection, String? country, int Function() findPoint) {
     if (country != null && country != countries.lastOrNull?.$1) {
-      countries.add((country, point));
+      countries.add((country, findPoint()));
     }
     final types = _read(intersection);
     for (final type in RouteSectionType.values) {
       final open = _open[type];
-      if (open != null && types.containsKey(type) && types[type] == open.name) {
-        continue;
-      }
+      final isIn = types.containsKey(type);
+      if (isIn == (open != null) && types[type] == open?.name) continue;
+      final point = findPoint();
       if (open != null) _close(type, point);
-      if (types.containsKey(type)) {
-        _open[type] = (name: types[type], start: point);
-      }
+      if (isIn) _open[type] = (name: types[type], start: point);
     }
   }
 
@@ -784,11 +772,28 @@ List<Lane> _readLanes(_Json step, ManeuverModifier? modifier) => [
       Lane(
         isActive: lane['valid'] == true,
         directions: directions,
-        activeDirection: directions.contains(modifier?.osrmName)
-            ? modifier?.osrmName
-            : null,
+        activeDirection: _findDirection(directions, modifier),
       ),
 ];
+
+/// The one of the [directions] of a lane that fits best to [modifier]. They can
+/// differ, as the modifier is from the angle of the road, and the directions
+/// are from the signs.
+String? _findDirection(List<String> directions, ManeuverModifier? modifier) {
+  if (modifier == null) return null;
+  String? best;
+  var least = double.infinity;
+  for (final other in ManeuverModifier.values) {
+    if (!directions.contains(other.osrmName)) continue;
+    final turn = (other.angle - modifier.angle).abs();
+    final difference =
+        min(turn, 360 - turn) +
+        // Between two with the same difference, the one on the same side.
+        (other.angle.sign == modifier.angle.sign ? 0 : 1);
+    if (difference < least) (best, least) = (other.osrmName, difference);
+  }
+  return best;
+}
 
 InstructionContent _readContent(_Json json) {
   final components = json.objects('components');

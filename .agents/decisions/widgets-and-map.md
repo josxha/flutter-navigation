@@ -39,6 +39,8 @@
   the signal again.
 - **Toll booths stay when another service sends the traffic controls**, as
   `ValhallaTrafficControlService` only knows traffic lights.
+- **`findAlerts` gets the route with the traffic controls of the other service**, so that the
+  alerts and the map are about the same toll booths.
 - **Events come after the listeners are notified**, so that a callback sees the new state
   everywhere. It can also end the trip, which drops the events after it.
 - **An alert is no instruction.** It has no place in the steps, and can come from another
@@ -67,7 +69,7 @@
 - **The speed is red by the rounded numbers that the user sees.** Otherwise, 50 of 50
   could be red.
 - **The sign of the speed limit follows the country, not the units**, as the driver compares it with
-  those at the road. Only the United States have a sign of their own here.
+  those at the road. The United States and Canada have signs of their own here.
 - **The name of a country is its code**, as names for all languages would need a big table. An app
   that has one overrides `NavigationLabels.country`.
 - **The translations are classes in Dart.** The widgets have about 30 short texts.

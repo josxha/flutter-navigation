@@ -37,20 +37,25 @@ final class const RouteSection({
 /// {@category Routes}
 enum RouteSectionType {
   /// A motorway.
-  motorway,
+  motorway('motorway'),
 
   /// A road that costs money.
-  toll,
+  toll('toll'),
 
   /// A tunnel, where the GPS usually doesn't work.
-  tunnel,
+  tunnel('tunnel'),
 
   /// A ferry.
-  ferry,
+  ferry('ferry'),
 
   /// A road that not everybody may use, such as one that is only for
   /// residents.
-  restricted,
+  restricted('restricted');
+
+  const new(this.osrmName);
+
+  /// The name in the OSRM format.
+  final String osrmName;
 }
 
 /// Where a route enters a country.

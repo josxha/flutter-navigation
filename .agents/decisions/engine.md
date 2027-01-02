@@ -55,7 +55,9 @@ Ferrostar is the reference for the behavior (`common/ferrostar` in
   as no GPS, as phones report such ones in tunnels. The session has no timer, so
   it stays a plain calculation. The controller calls for the estimates.
 - **In a tunnel, the estimate goes on up to its end without a time limit**, as no signal is
-  normal there. It stops at the end, where the next location has to come. Tunnels with other names
+  normal there. After the end, only the usual limit counts: it goes on if the tunnel took less
+  than that, as a device needs some seconds to find the signal again, and a stop at each exit
+  would be wrong for most users. Tunnels with other names
   often follow each other directly, so they count as one (`stretchAt`).
 - **Special roads are `sections` with a distance**, not a part of the annotations. They are
   far fewer than the segments, and each one has a start, an end and maybe a name. The lists are
@@ -70,6 +72,8 @@ Ferrostar is the reference for the behavior (`common/ferrostar` in
 - **Plain OSRM responses get banners made from their maneuvers.** Ferrostar shows
   nothing for them. An app would otherwise have to do that for each OSRM server. The lanes
   come 400 m before the maneuver, as Valhalla does, because OSRM only knows those at it.
+  Its modifier is from the angle of the road and the directions of a lane are from the signs, so
+  the closest direction lights up.
 - **A recording only has the locations.** The same route and locations always give the
   same states. A new route during the trip is not in it, as the engine doesn't keep the
   responses of the services.

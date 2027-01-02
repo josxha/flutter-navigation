@@ -17,7 +17,7 @@ RoutePreview(
 )
 ```
 
-Each route has a note about tolls, ferries and motorways, if the
+Each route has a note about restricted roads, tolls, ferries and motorways, if the
 [routing service](../services/road-data.md#tunnels-tolls-and-borders) knows them. `notes` changes
 them, and an empty list leaves them out.
 

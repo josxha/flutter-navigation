@@ -69,7 +69,7 @@ final state = session.estimate(DateTime.now());
 | `.none()`                                 | stays at the last location                 |
 
 The first two stop after 2 minutes, which `maxDuration` changes. In a
-[tunnel](services/road-data.md#tunnels-tolls-and-borders), they go on up to its end.
+[tunnel](services/road-data.md#tunnels-tolls-and-borders), they go on up to its end, also if that takes longer.
 
 ## Resume a trip
 

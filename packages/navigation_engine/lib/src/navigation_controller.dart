@@ -379,8 +379,12 @@ class NavigationController extends ChangeNotifier {
   /// time to find the signal again.
   bool get _isNearTunnel => switch (_state) {
     TripState(status: .onRoute, :final route, :final distanceOnRoute) =>
-      tunnel != null ||
-          route.sectionAt(distanceOnRoute - _afterTunnel, .tunnel) != null,
+      route.sections.any(
+        (section) =>
+            section.type == .tunnel &&
+            section.distance <= distanceOnRoute &&
+            distanceOnRoute < section.endDistance + _afterTunnel,
+      ),
     _ => false,
   };
 
@@ -416,9 +420,8 @@ class NavigationController extends ChangeNotifier {
     _session = session;
     _state = session.state;
     _nextWaypoint = session.state?.nextWaypointIndex;
-    _alerts.update(session.route, findAlerts(session.route));
-    _compare(alternatives);
     unawaited(_loadTrafficControls(session.route));
+    _compare(alternatives);
     unawaited(_loadTraffic());
     _sinceAlternatives
       ..reset()
@@ -554,7 +557,7 @@ class NavigationController extends ChangeNotifier {
     if (!identical(route.trafficControls, previous.trafficControls)) {
       _sortTrafficControls(route.trafficControls);
     }
-    _alerts.update(route, findAlerts(route));
+    _updateAlerts(route);
     _compare(alternatives);
     final state = _state;
     if (state == null) return notifyListeners();
@@ -586,9 +589,8 @@ class NavigationController extends ChangeNotifier {
     _state = state;
     // Those that wait are about the old route.
     _events.removeWhere((event) => event is AlertAhead);
-    _alerts.update(route, findAlerts(route));
-    _compare(alternatives);
     unawaited(_loadTrafficControls(route));
+    _compare(alternatives);
     unawaited(_loadTraffic());
     _events.add(RouteChanged(route: route, reason: reason));
     _nextWaypoint = null;
@@ -955,8 +957,16 @@ class NavigationController extends ChangeNotifier {
     }
   }
 
+  /// Finds the alerts of [route], also about the [trafficControls] of another
+  /// source.
+  void _updateAlerts(NavigationRoute route) => _alerts.update(
+    route,
+    findAlerts(route.copyWith(trafficControls: _trafficControls)),
+  );
+
   Future<void> _loadTrafficControls(NavigationRoute route) async {
     _sortTrafficControls(route.trafficControls);
+    _updateAlerts(route);
     _newTrafficControls.cancel();
     final requestTrafficControls = this.requestTrafficControls;
     if (requestTrafficControls == null) return;
@@ -972,6 +982,8 @@ class NavigationController extends ChangeNotifier {
           for (final control in route.trafficControls)
             if (control.type == .tollBooth) control,
       ]);
+      // It can have newer traffic by now.
+      _updateAlerts(this.route ?? route);
       notifyListeners();
     } on Object catch (error, stackTrace) {
       _reportError(error, stackTrace);

@@ -43,7 +43,7 @@ Toll roads include those that need a vignette, such as the motorways in Switzerl
 
 The widgets use them:
 
-- The list of routes tells about [tolls, ferries and motorways](../navigation/choose-route.md).
+- The list of routes tells about [restricted roads, tolls, ferries and motorways](../navigation/choose-route.md).
 - Toll booths and borders are [alerts](../navigation/alerts-and-voice.md#alerts), and toll booths
   are on the map too.
 - In a tunnel, there is [no warning](../navigation/alerts-and-voice.md#gps-signal) about the GPS,

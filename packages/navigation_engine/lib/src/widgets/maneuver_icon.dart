@@ -60,16 +60,7 @@ class const ManeuverIcon({
 }
 
 /// The direction of an arrow in degrees, clockwise from straight on.
-double maneuverAngle(ManeuverModifier? modifier) => switch (modifier) {
-  null || .straight => 0,
-  .slightRight => 45,
-  .right => 90,
-  .sharpRight => 135,
-  .uTurn => 180,
-  .sharpLeft => -135,
-  .left => -90,
-  .slightLeft => -45,
-};
+double maneuverAngle(ManeuverModifier? modifier) => modifier?.angle ?? 0;
 
 /// How far the arrow of a roundabout goes around. [exitDegrees] are those of
 /// the routing service.

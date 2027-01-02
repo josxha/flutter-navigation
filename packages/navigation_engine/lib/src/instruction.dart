@@ -129,31 +129,34 @@ enum ManeuverType {
 /// {@category Routes}
 enum ManeuverModifier {
   /// Turn around.
-  uTurn('uturn'),
+  uTurn('uturn', 180),
 
   /// Turn right sharply.
-  sharpRight('sharp right'),
+  sharpRight('sharp right', 135),
 
   /// Turn right.
-  right('right'),
+  right('right', 90),
 
   /// Turn right a little.
-  slightRight('slight right'),
+  slightRight('slight right', 45),
 
   /// Go straight on.
-  straight('straight'),
+  straight('straight', 0),
 
   /// Turn left a little.
-  slightLeft('slight left'),
+  slightLeft('slight left', -45),
 
   /// Turn left.
-  left('left'),
+  left('left', -90),
 
   /// Turn left sharply.
-  sharpLeft('sharp left');
+  sharpLeft('sharp left', -135);
 
-  const new(this.osrmName);
+  const new(this.osrmName, this.angle);
 
   /// The name in the OSRM format.
   final String osrmName;
+
+  /// The angle of the turn in degrees, clockwise from straight on.
+  final double angle;
 }

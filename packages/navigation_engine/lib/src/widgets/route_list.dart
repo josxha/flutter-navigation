@@ -42,7 +42,12 @@ class const RouteList({
   final NavigationLabels labels = const NavigationLabels(),
 }) extends StatelessWidget {
   /// The [notes] by default.
-  static const List<RouteSectionType> defaultNotes = [.toll, .ferry, .motorway];
+  static const List<RouteSectionType> defaultNotes = [
+    .restricted,
+    .toll,
+    .ferry,
+    .motorway,
+  ];
 
   @override
   Widget build(BuildContext context) {

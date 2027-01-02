@@ -228,6 +228,66 @@ void main() {
     expect(route.steps[1].visualInstructions, hasLength(1));
   });
 
+  test('a lane shows the direction that fits best', () {
+    String? directionOf(String modifier, List<String> directions) {
+      Map<String, Object?> step(
+        List<GeoPoint> line,
+        Map<String, Object?> maneuver,
+      ) => {
+        'geometry': encodePolyline(line),
+        'duration': 10,
+        'maneuver': maneuver,
+        'intersections': [
+          {
+            ...place(line.first),
+            'lanes': [
+              {'valid': true, 'indications': directions},
+            ],
+          },
+        ],
+      };
+      return NavigationRoute.parseOsrm(
+            jsonEncode({
+              'code': 'Ok',
+              'waypoints': [place(line.first), place(line.last)],
+              'routes': [
+                {
+                  'legs': [
+                    {
+                      'steps': [
+                        step(line.sublist(0, 6), {'type': 'depart'}),
+                        step(line.sublist(5), {
+                          'type': 'turn',
+                          'modifier': modifier,
+                        }),
+                      ],
+                    },
+                  ],
+                },
+              ],
+            }),
+          )
+          .single
+          .steps
+          .first
+          .visualInstructions
+          .last
+          .sub!
+          .lanes
+          .single
+          .activeDirection;
+    }
+
+    expect(directionOf('left', ['straight', 'slight left']), 'slight left');
+    expect(
+      directionOf('slight left', ['straight', 'slight right']),
+      'straight',
+    );
+    expect(directionOf('slight left', ['straight', 'left']), 'left');
+    expect(directionOf('uturn', ['left', 'sharp left']), 'sharp left');
+    expect(directionOf('left', ['none']), isNull);
+  });
+
   test('toll booths and borders are alerts', () {
     final route = northAndEast.copyWith(
       trafficControls: const [
@@ -280,6 +340,15 @@ void main() {
         expect(estimate(110), closeTo(1200, 1));
         expect(estimate(1000), closeTo(1500, 1));
       }
+    });
+
+    test('the position goes on after a tunnel within the limit', () {
+      final session = NavigationSession(route)
+        ..update(location(at(0, 800), speed: 10));
+      double estimate(int seconds) =>
+          session.estimate(after(seconds))!.distanceOnRoute;
+      expect(estimate(80), closeTo(1600, 1));
+      expect(estimate(1000), closeTo(1970, 30));
     });
 
     test('the position can stay', () {
@@ -338,6 +407,37 @@ void main() {
     }
   });
 
+  testWidgets('a short tunnel also counts for some time after it', (
+    tester,
+  ) async {
+    final locations = StreamController<DeviceLocation>(sync: true);
+    final controller = NavigationController()
+      ..start(
+        NavigationSession(
+          northAndEast.copyWith(
+            sections: const [
+              RouteSection(type: .tunnel, distance: 300, endDistance: 400),
+            ],
+          ),
+        ),
+        locations.stream,
+      );
+    for (final (north, expected) in const [
+      (290.0, GpsSignal.weak),
+      (350.0, GpsSignal.tunnel),
+      (410.0, GpsSignal.tunnel),
+      (590.0, GpsSignal.tunnel),
+      (610.0, GpsSignal.weak),
+    ]) {
+      locations
+        ..add(location(at(0, north)))
+        ..add(location(at(0, north), accuracy: 80));
+      expect(controller.gpsSignal, expected, reason: '$north');
+    }
+    controller.dispose();
+    unawaited(locations.close());
+  });
+
   testWidgets('toll booths of the route stay with other traffic lights', (
     tester,
   ) async {
@@ -368,6 +468,10 @@ void main() {
       expect([
         for (final control in controller.trafficControls) control.type,
       ], expected);
+      expect(
+        controller.alerts.whereType<TollBoothAlert>().single.distance,
+        controller.trafficControls.last.distance,
+      );
       controller.dispose();
     }
   });
@@ -411,11 +515,16 @@ void main() {
         find.text('SPEED\nLIMIT'),
         expected == .unitedStates ? findsOne : findsNothing,
       );
+      expect(
+        find.text('MAXIMUM'),
+        expected == .canada ? findsOne : findsNothing,
+      );
     }
 
     await expectSign(.vienna);
     await expectSign(.vienna, country: 'CH');
     await expectSign(.unitedStates, country: 'US');
+    await expectSign(.canada, country: 'CA');
     await expectSign(.vienna, country: 'US', design: .vienna);
     await expectSign(.unitedStates, country: 'CH', design: .unitedStates);
     controller.stop();
@@ -428,6 +537,7 @@ void main() {
         RouteSection(type: .toll, distance: 200, endDistance: 300),
         RouteSection(type: .toll, distance: 400, endDistance: 500),
         RouteSection(type: .tunnel, distance: 400, endDistance: 500),
+        RouteSection(type: .restricted, distance: 900, endDistance: 950),
       ],
     );
     Future<void> show(List<RouteSectionType> notes) => tester.pumpWidget(
@@ -445,7 +555,7 @@ void main() {
       ),
     );
     await show(RouteList.defaultNotes);
-    expect(find.text('Tolls · Ferry'), findsOne);
+    expect(find.text('Restricted road · Tolls · Ferry'), findsOne);
     expect(find.bySemanticsLabel(RegExp('Tolls · Ferry')), findsOne);
     await show(const [.tunnel]);
     expect(find.text('Tunnel'), findsOne);
