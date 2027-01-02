@@ -51,6 +51,18 @@ abstract class TrackMatchingService extends HttpService {
   @protected
   http.Request createRequest(List<DeviceLocation> track);
 
+  /// Sends [part] of a track, and returns the body of the response. Override it
+  /// to ask again in another way.
+  @protected
+  Future<String> sendPart(List<DeviceLocation> part) =>
+      _send(createRequest(part));
+
+  Future<String> _send(http.Request request) => send(request, (body) {
+    // For its errors.
+    readRoutes([body]);
+    return body;
+  });
+
   /// Reads the routes along the track from the [bodies] of the responses, one
   /// for each part of the track that has roads. A part starts at the location
   /// where the one before ends, so connect the routes there.
@@ -71,14 +83,9 @@ abstract class TrackMatchingService extends HttpService {
     final bodies = <String>[];
     for (final part in _split(_thinOut(track))) {
       try {
-        bodies.add(
-          await send(createRequest(part), (body) {
-            // For its errors. A part can have no roads.
-            readRoutes([body]);
-            return body;
-          }),
-        );
+        bodies.add(await sendPart(part));
       } on RoutingException catch (error) {
+        // A part can have no roads.
         if (!error.isNoRoute && !_noMatch.contains(error.code)) rethrow;
       }
     }
@@ -93,7 +100,7 @@ abstract class TrackMatchingService extends HttpService {
   List<DeviceLocation> _thinOut(List<DeviceLocation> track) {
     if (track.isEmpty) return const [];
     final kept = [track.first];
-    for (final location in track) {
+    for (final location in track.skip(1)) {
       if (location.position.distanceTo(kept.last.position) >= spacing) {
         kept.add(location);
       }
@@ -162,8 +169,31 @@ class OsrmTrackMatchingService extends TrackMatchingService {
   /// with a larger one.
   final int maxRadius;
 
+  /// First asks for one leg from the first to the last location, as OSRM counts
+  /// the exits of a roundabout for each leg. It refuses that if the track has a
+  /// gap, or if an end is far from all roads.
   @override
-  http.Request createRequest(List<DeviceLocation> track) => createOsrmRequest(
+  Future<String> sendPart(List<DeviceLocation> part) async {
+    if (part.length > 2) {
+      try {
+        return await _send(
+          _createRequest(part, {'waypoints': '0;${part.length - 1}'}),
+        );
+      } on RoutingException catch (error) {
+        if (error.code != 'NoMatch') rethrow;
+      }
+    }
+    return super.sendPart(part);
+  }
+
+  @override
+  http.Request createRequest(List<DeviceLocation> track) =>
+      _createRequest(track, const {});
+
+  http.Request _createRequest(
+    List<DeviceLocation> track,
+    Map<String, String> legs,
+  ) => createOsrmRequest(
     url,
     [for (final location in track) location.position],
     {
@@ -175,6 +205,7 @@ class OsrmTrackMatchingService extends TrackMatchingService {
           else
             '$maxRadius',
       ].join(';'),
+      ...legs,
       ...parameters,
     },
   );

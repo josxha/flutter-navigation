@@ -142,18 +142,20 @@ List<NavigationRoute> readOsrmMatchings(List<String> responses) {
     }
     matchings.addAll(part);
   }
-  return List.unmodifiable([
-    for (final (:legs, :first, :last) in matchings)
-      if (_joinLegs(legs) case final leg when !_isPoint(leg))
-        _readRoute(
-          {
-            'legs': [leg],
-          },
-          [first, last],
-          null,
-          6,
-        ),
-  ]);
+  return _checked(
+    () => List.unmodifiable([
+      for (final (:legs, :first, :last) in matchings)
+        if (_joinLegs(legs) case final leg when !_isPoint(leg))
+          _readRoute(
+            {
+              'legs': [leg],
+            },
+            [first, last],
+            null,
+            6,
+          ),
+    ]),
+  );
 }
 
 /// The roads next to the same location can differ a bit.
@@ -328,9 +330,15 @@ T _readResponse<T>(String response, T Function(_Json json) read) {
     case _:
       throw const FormatException('Not an OSRM response');
   }
+  return _checked(() => read(json));
+}
+
+/// Runs [read], and turns the errors of wrong types and missing values into a
+/// [FormatException].
+T _checked<T>(T Function() read) {
   try {
-    return read(json);
-    // Wrong types and missing values.
+    return read();
+    // The JSON has any form.
     // ignore: avoid_catching_errors
   } on Error catch (error) {
     throw FormatException('Not a valid OSRM response: $error');

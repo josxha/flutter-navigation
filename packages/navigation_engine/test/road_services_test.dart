@@ -153,23 +153,27 @@ void main() {
       List<DeviceLocation> track, {
       int maxLocations = 100,
       double maxRequestDistance = double.infinity,
+      double spacing = 30,
     }) async {
       requests.clear();
       await OsrmTrackMatchingService(
         url: url('match/v1/driving'),
         maxLocations: maxLocations,
         maxRequestDistance: maxRequestDistance,
+        spacing: spacing,
         client: answer({'code': 'NoMatch', 'message': 'None'}, status: 400),
       ).matchTrack(track);
       return [
         for (final request in requests)
-          [
-            for (final pair in request.url.pathSegments.last.split(';'))
-              ((double.parse(pair.split(',').last) - at(0, 0).lat) *
-                      1000 /
-                      (at(0, 1000).lat - at(0, 0).lat))
-                  .roundToDouble(),
-          ],
+          // Without the first try of each.
+          if (!request.url.queryParameters.containsKey('waypoints'))
+            [
+              for (final pair in request.url.pathSegments.last.split(';'))
+                ((double.parse(pair.split(',').last) - at(0, 0).lat) *
+                        1000 /
+                        (at(0, 1000).lat - at(0, 0).lat))
+                    .roundToDouble(),
+            ],
       ];
     }
 
@@ -190,6 +194,10 @@ void main() {
         [0, 4],
       ]);
       expect(await sent(track([0])), isEmpty);
+      // All of them.
+      expect(await sent(track([0, 10, 10, 20]), spacing: 0), [
+        [0, 10, 10, 20],
+      ]);
       expect(await sent(track([0, 0])), isEmpty);
       expect(await sent([]), isEmpty);
     });
@@ -359,6 +367,47 @@ void main() {
       expect(await turn(at(-20, 80), name: 'A street'), isNull);
     });
 
+    test('is one leg if OSRM finds no gap', () async {
+      final json = {
+        'code': 'Ok',
+        'tracepoints': [
+          place(at(0, 0), matching: 0),
+          place(at(0, 100), matching: 0),
+        ],
+        'matchings': [
+          {
+            'legs': [
+              leg([
+                step([at(0, 0), at(0, 100)], type: 'depart'),
+                step([at(0, 100), at(0, 100)], type: 'arrive'),
+              ]),
+            ],
+          },
+        ],
+      };
+      Future<List<String?>> sent({required bool hasGap}) async {
+        requests.clear();
+        final routes = await OsrmTrackMatchingService(
+          url: url('match/v1/driving'),
+          client: MockClient((request) async {
+            requests.add(request);
+            final isFirst = request.url.queryParameters['waypoints'] != null;
+            return hasGap && isFirst
+                ? http.Response('{"code": "NoMatch"}', 400)
+                : http.Response(jsonEncode(json), 200);
+          }),
+        ).matchTrack(track([0, 50, 100]));
+        expect(routes, hasLength(1));
+        return [
+          for (final request in requests)
+            request.url.queryParameters['waypoints'],
+        ];
+      }
+
+      expect(await sent(hasGap: false), ['0;2']);
+      expect(await sent(hasGap: true), ['0;2', null]);
+    });
+
     test('limits the radius', () async {
       await OsrmTrackMatchingService(
         url: url('match/v1/driving'),
@@ -367,7 +416,7 @@ void main() {
         for (final (i, accuracy) in [2.0, 12.4, 200.0, double.nan].indexed)
           location(at(0, i * 50), accuracy: accuracy),
       ]);
-      expect(requests.single.url.queryParameters['radiuses'], '5;12;40;40');
+      expect(requests.last.url.queryParameters['radiuses'], '5;12;40;40');
     });
 
     test('throws other errors', () async {
@@ -378,6 +427,22 @@ void main() {
           'code': 'Ok',
           'tracepoints': <Object?>[],
           'matchings': [<String, Object?>{}, 1],
+        }),
+        answer({
+          'code': 'Ok',
+          'tracepoints': [
+            place(at(0, 0), matching: 0),
+            place(at(0, 50), matching: 0),
+          ],
+          'matchings': [
+            {
+              'legs': [
+                {
+                  'steps': [<String, Object?>{}],
+                },
+              ],
+            },
+          ],
         }),
       ]) {
         await expectLater(

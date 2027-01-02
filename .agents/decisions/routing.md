@@ -74,7 +74,8 @@
 - **Nearest road, order of stops and track matching are classes of their own**, as not every
   routing service has them, and an app can use another server for them.
 - **The legs of a matched track are joined by us.** Each location is a stop otherwise. OSRM can
-  do it with `waypoints`, but refuses the request if the track has a gap. Points that the
+  do it with `waypoints`, and only then counts the exits of roundabouts right, but refuses
+  the request if the track has a gap. So we ask that way first. Points that the
   best order of stops only passes through need the same.
 - **A turn where two legs meet comes from the angle of the line**, as no service sends one
   there.
