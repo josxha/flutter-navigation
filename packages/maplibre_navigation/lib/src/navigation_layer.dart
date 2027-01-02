@@ -156,6 +156,7 @@ class _NavigationLayerState extends State<NavigationLayer>
   double _offsetLng = 0;
   double _trackedZoom = 0;
   double _offsetPitch = 0;
+  double _offsetBearing = 0;
   SmoothTurn _turn = SmoothTurn(0);
 
   @override
@@ -388,6 +389,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     _offsetLat *= left;
     _offsetLng *= left;
     _offsetPitch *= left;
+    _offsetBearing *= left;
     final zoom = _zoom;
     _trackedZoom = zoom + (_trackedZoom - zoom) * exp(-seconds / _zoomSeconds);
     final course = user.course;
@@ -407,7 +409,7 @@ class _NavigationLayerState extends State<NavigationLayer>
             lon: user.position.lon + _offsetLng,
             lat: user.position.lat + _offsetLat,
           ),
-          bearing: _turn.bearing,
+          bearing: _turn.bearing + _offsetBearing,
           zoom: _trackedZoom,
           pitch: widget.pitch + _offsetPitch,
           focus: widget.alignment,
@@ -416,7 +418,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     );
     return max(_offsetLat.abs(), _offsetLng.abs()) < 1e-7 &&
         (_trackedZoom - zoom).abs() < 0.001 &&
-        _offsetPitch.abs() < 0.1 &&
+        max(_offsetBearing.abs(), _offsetPitch.abs()) < 0.1 &&
         (course == null || _turn.isAt(course));
   }
 
@@ -428,7 +430,8 @@ class _NavigationLayerState extends State<NavigationLayer>
     final camera = map.getCamera();
     _offsetLat = camera.center.lat - user.position.lat;
     _offsetLng = turn(user.position.lon, camera.center.lon);
-    _turn = SmoothTurn(camera.bearing);
+    _turn = SmoothTurn(user.course ?? camera.bearing);
+    _offsetBearing = turn(_turn.bearing, camera.bearing);
     _trackedZoom = camera.zoom;
     _offsetPitch = camera.pitch - widget.pitch;
     _isTracking = true;

@@ -8,7 +8,8 @@ import 'package:navigation_engine/src/widgets/part_design.dart';
 
 /// Which widgets a [NavigationOverlay] has in its places.
 ///
-/// A hidden part stays hidden, also with a widget of your own.
+/// A hidden part stays hidden, also with a widget of your own. The [speeds] and
+/// the [buttons] are hidden if all of their parts are.
 ///
 /// {@category Widgets}
 @immutable

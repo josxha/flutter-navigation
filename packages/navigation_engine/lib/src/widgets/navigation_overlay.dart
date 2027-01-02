@@ -148,6 +148,16 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     ),
   );
 
+  /// The widget for a place with several [parts], or nothing if all of them are
+  /// hidden.
+  Widget _partOf(
+    PartDesign<NavigationData> design,
+    List<NavigationPart> parts,
+    Widget Function() standard,
+  ) => parts.any(_shows)
+      ? _part(design, standard) ?? const SizedBox.shrink()
+      : const SizedBox.shrink();
+
   /// The widget of the app for [design], or else the [standard] one.
   Widget? _part(
     PartDesign<NavigationData> design,
@@ -306,8 +316,11 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
   }
 
   /// The buttons that fit in [height], with the most important ones first.
-  Widget _buildButtons(double height) =>
-      _part(widget.design.buttons, () => _buildStandardButtons(height))!;
+  Widget _buildButtons(double height) => _partOf(
+    widget.design.buttons,
+    const [.muteButton, .cameraButton, .zoomButtons],
+    () => _buildStandardButtons(height),
+  );
 
   Widget _buildStandardButtons(double height) {
     final NavigationOverlay(
@@ -378,8 +391,11 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
   );
 
   /// The speed limit and the speed of the user, if they fit in [height].
-  Widget _buildSpeeds(double height) =>
-      _part(widget.design.speeds, () => _buildStandardSpeeds(height))!;
+  Widget _buildSpeeds(double height) => _partOf(
+    widget.design.speeds,
+    const [.speed, .speedLimit],
+    () => _buildStandardSpeeds(height),
+  );
 
   Widget _buildStandardSpeeds(double height) {
     final NavigationOverlay(:style, :labels) = widget;

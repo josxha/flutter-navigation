@@ -317,6 +317,22 @@ void main() {
       const EdgeInsets.only(top: 62, bottom: 62),
     );
 
+    await show(design: design, hidden: const {.speed, .muteButton});
+    expect(find.text('c 2000'), findsOne);
+    expect(find.text('d 2000'), findsOne);
+    await show(
+      design: design,
+      hidden: const {
+        .speed,
+        .speedLimit,
+        .muteButton,
+        .cameraButton,
+        .zoomButtons,
+      },
+    );
+    expect(find.text('c 2000'), findsNothing);
+    expect(find.text('d 2000'), findsNothing);
+
     await show(
       design: NavigationDesign(tripProgress: custom('b')),
       hidden: const {.tripProgress},
