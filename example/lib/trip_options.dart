@@ -122,6 +122,12 @@ enum ExampleRoute {
     'Maloja',
     GeoPoint(lat: 46.39115, lon: 9.6664),
     GeoPoint(lat: 46.40305, lon: 9.6956),
+  ),
+  // Through a long tunnel with a toll booth, to another country.
+  montBlanc(
+    'Mont Blanc',
+    GeoPoint(lat: 45.9237, lon: 6.8694),
+    GeoPoint(lat: 45.7967, lon: 6.9690),
   );
 
   const new(

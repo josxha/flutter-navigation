@@ -9,6 +9,7 @@ import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/route_section.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/traffic_control.dart';
@@ -192,13 +193,14 @@ _Json _joinLegs(List<_Json> legs) {
   if (legs.length == 1) return legs.single;
   final steps = <_JoinedStep>[];
   final annotations = <String, List<Object?>>{};
+  final admins = <_Json>[];
   var segments = 0;
   for (final (i, leg) in legs.indexed) {
     // Without the arrival at a location on the way.
     final all = leg.objects('steps');
     final legSteps = [
       for (final step in all.take(all.length - (i < legs.length - 1 ? 1 : 0)))
-        _JoinedStep(step),
+        _JoinedStep(step, admins.length),
     ];
     if ((steps.lastOrNull, legSteps.firstOrNull) case (
       final before?,
@@ -226,18 +228,28 @@ _Json _joinLegs(List<_Json> legs) {
       );
     }
     steps.addAll(legSteps);
+    admins.addAll(leg.objects('admins'));
   }
   return {
     'steps': [for (final step in steps) step.toJson()],
     'annotation': annotations,
+    'admins': admins,
   };
 }
 
-/// A step that grows while legs are joined.
-class _JoinedStep(_Json json) {
+/// A step that grows while legs are joined. The legs before its own one have
+/// `firstAdmin` administrative areas.
+class _JoinedStep(_Json json, int firstAdmin) {
   final _Json _json = {...json};
   final List<GeoPoint> line = decodePolyline(json['geometry']! as String, 6);
-  final List<_Json> _intersections = [...json.objects('intersections')];
+  final List<_Json> _intersections = [
+    for (final intersection in json.objects('intersections'))
+      {
+        ...intersection,
+        if (intersection['admin_index'] case final num index)
+          'admin_index': firstAdmin + index,
+      },
+  ];
 
   _Json toJson() => {
     ..._json,
@@ -357,6 +369,7 @@ NavigationRoute _readRoute(
   var isAnnotated = false;
   final incidents = <Incident>[];
   final controls = <(TrafficControlType, int)>[];
+  final sections = _SectionReader();
   // The places of the waypoints. Those without a leg of their own are in
   // `via_waypoints`.
   final stops = <int>[0];
@@ -394,26 +407,34 @@ NavigationRoute _readRoute(
         ),
       );
     }
+    final admins = leg.objects('admins');
     for (final (i, step) in legSteps.indexed) {
       final RouteStep(:startIndex, :endIndex) =
           steps[steps.length - legSteps.length + i];
+      var from = startIndex;
       for (final intersection in step.objects('intersections')) {
         final types = [
           for (final MapEntry(:key, :value) in _trafficControls.entries)
             if (intersection[key] == true) value,
+          // Gantries don't stop the user.
+          if (intersection case {'toll_collection': {'type': 'toll_booth'}})
+            TrafficControlType.tollBooth,
         ];
-        if (types.isEmpty) continue;
-        final position = _readPosition(intersection['location']! as List);
-        var nearest = startIndex;
-        for (var point = startIndex; point <= endIndex; point++) {
-          if (geometry[point].distanceTo(position) <
-              geometry[nearest].distanceTo(position)) {
-            nearest = point;
-          }
-        }
+        final country = switch (intersection['admin_index']) {
+          final num index =>
+            admins.elementAtOrNull(index.toInt())?.text('iso_3166_1'),
+          _ => null,
+        };
+        int findPoint() => from = _findPoint(
+          geometry,
+          _readPosition(intersection['location']! as List),
+          from,
+          endIndex,
+        );
         for (final type in types) {
-          controls.add((type, nearest));
+          controls.add((type, findPoint()));
         }
+        sections.add(intersection, country, findPoint);
       }
     }
     final last = geometry.length - 1;
@@ -429,12 +450,23 @@ NavigationRoute _readRoute(
     stops.add(last);
   }
 
+  sections.end(geometry.length - 1);
+  final distances = _distancesOf(geometry);
+
   return NavigationRoute(
     geometry: geometry,
     steps: steps,
     annotations: isAnnotated ? annotations : const [],
     incidents: incidents,
-    trafficControls: _placeControls(controls, geometry),
+    trafficControls: [
+      for (final (type, point) in controls)
+        TrafficControl(type: type, distance: distances[point]),
+    ],
+    sections: sections.place(distances),
+    countries: [
+      for (final (code, point) in sections.countries)
+        RouteCountry(code: code, distance: distances[point]),
+    ],
     waypoints: placeWaypoints(
       [
         for (final waypoint in waypoints)
@@ -460,21 +492,95 @@ const Map<String, TrafficControlType> _trafficControls = {
   'railway_crossing': .railwayCrossing,
 };
 
-/// Changes the points of [controls] to distances from the start.
-List<TrafficControl> _placeControls(
-  List<(TrafficControlType, int)> controls,
-  List<GeoPoint> geometry,
-) {
-  final placed = <TrafficControl>[];
-  var distance = 0.0;
-  var index = 0;
-  for (final (type, end) in controls) {
-    for (; index < end; index++) {
-      distance += geometry[index].distanceTo(geometry[index + 1]);
-    }
-    placed.add(.new(type: type, distance: distance));
+/// The point between [from] and [to] that is the closest to [position]. The
+/// first one counts if the line passes there several times.
+int _findPoint(List<GeoPoint> line, GeoPoint position, int from, int to) {
+  var nearest = from;
+  var distance = double.infinity;
+  for (var i = from; i <= to && distance > _sameDistance; i++) {
+    final next = line[i].distanceTo(position);
+    if (next < distance) (nearest, distance) = (i, next);
   }
-  return placed;
+  return nearest;
+}
+
+/// The distance in meters from the start to each point of [geometry].
+List<double> _distancesOf(List<GeoPoint> geometry) {
+  var distance = 0.0;
+  return [
+    for (final (i, point) in geometry.indexed)
+      distance += i == 0 ? 0 : geometry[i - 1].distanceTo(point),
+  ];
+}
+
+typedef _Section = ({RouteSectionType type, String? name, int start, int end});
+
+/// Collects the special roads and the countries from the intersections of a
+/// route, in order. Each one tells about the road up to the next one.
+class _SectionReader {
+  final _sections = <_Section>[];
+  final countries = <(String, int)>[];
+  final _open = <RouteSectionType, ({String? name, int start})>{};
+
+  static Map<RouteSectionType, String?> _read(_Json intersection) => {
+    for (final type in RouteSectionType.values)
+      if (intersection.texts('classes').contains(type.osrmName))
+        type: type == .tunnel ? intersection.text('tunnel_name') : null,
+  };
+
+  /// Adds the road after [intersection]. It asks for the point of the line only
+  /// if the road is another one than before, as finding it takes time.
+  void add(_Json intersection, String? country, int Function() findPoint) {
+    if (country != null && country != countries.lastOrNull?.$1) {
+      countries.add((country, findPoint()));
+    }
+    final types = _read(intersection);
+    for (final type in RouteSectionType.values) {
+      final open = _open[type];
+      final isIn = types.containsKey(type);
+      if (isIn == (open != null) && types[type] == open?.name) continue;
+      final point = findPoint();
+      if (open != null) _close(type, point);
+      if (isIn) _open[type] = (name: types[type], start: point);
+    }
+  }
+
+  /// Ends the route at its [last] point.
+  void end(int last) {
+    for (final type in [..._open.keys]) {
+      _close(type, last);
+    }
+    _sections.sort((a, b) => a.start.compareTo(b.start));
+  }
+
+  /// The sections with the [distances] of their points.
+  List<RouteSection> place(List<double> distances) {
+    final placed = <RouteSection>[];
+    for (final (:type, :name, :start, :end) in _sections) {
+      final (distance, endDistance) = (distances[start], distances[end]);
+      if (endDistance <= distance) continue;
+      // A stop ends the section, but the road goes on.
+      final before = placed.indexWhere(
+        (section) =>
+            section.type == type &&
+            section.name == name &&
+            section.endDistance == distance,
+      );
+      final section = RouteSection(
+        type: type,
+        name: name,
+        distance: before < 0 ? distance : placed[before].distance,
+        endDistance: endDistance,
+      );
+      before < 0 ? placed.add(section) : placed[before] = section;
+    }
+    return placed;
+  }
+
+  void _close(RouteSectionType type, int end) {
+    final (:name, :start) = _open.remove(type)!;
+    _sections.add((type: type, name: name, start: start, end: end));
+  }
 }
 
 /// Finds the place of each of the [waypoints] on the line. [legEnds] are the
@@ -600,7 +706,7 @@ RouteStep _readStep(
         ),
       // OSRM itself sends none.
       if (next != null && json['bannerInstructions'] == null)
-        _createBanner(next, afterNext),
+        ..._createBanners(next, afterNext),
     ],
     spokenInstructions: [
       for (final voice in json.objects('voiceInstructions'))
@@ -614,35 +720,84 @@ RouteStep _readStep(
   );
 }
 
-/// The instruction for the maneuver of [step], with the name of the road.
-VisualInstruction _createBanner(_Json step, _Json? next) {
+/// The instructions for the maneuver of [step], with the name of the road. The
+/// lanes only come shortly before it, as the road can have others until then.
+List<VisualInstruction> _createBanners(_Json step, _Json? next) {
   final maneuver = step['maneuver']! as _Json;
   final type = _readType(maneuver['type']);
-  return VisualInstruction(
-    primary: InstructionContent(
-      text:
-          maneuver.text('instruction') ??
-          step.text('name') ??
-          step.text('ref') ??
-          '',
-      maneuverType: type,
-      maneuverModifier: _readModifier(maneuver['modifier']),
-      roundaboutDegrees: switch ((
-        maneuver['bearing_before'],
-        // The next step leaves the roundabout.
-        (next?['maneuver'] as _Json?)?['bearing_after'],
-      )) {
-        (final num before, final num after)
-            when type == .roundabout || type == .rotary =>
-          (step['driving_side'] == 'left'
-                  ? 180 + after - before
-                  : 180 - after + before) %
-              360,
-        _ => null,
-      }?.toDouble(),
-    ),
-    distanceBeforeManeuver: double.infinity,
+  final modifier = _readModifier(maneuver['modifier']);
+  final primary = InstructionContent(
+    text:
+        maneuver.text('instruction') ??
+        step.text('name') ??
+        step.text('ref') ??
+        '',
+    maneuverType: type,
+    maneuverModifier: modifier,
+    roundaboutDegrees: switch ((
+      maneuver['bearing_before'],
+      // The next step leaves the roundabout.
+      (next?['maneuver'] as _Json?)?['bearing_after'],
+    )) {
+      (final num before, final num after)
+          when type == .roundabout || type == .rotary =>
+        (step['driving_side'] == 'left'
+                ? 180 + after - before
+                : 180 - after + before) %
+            360,
+      _ => null,
+    }?.toDouble(),
   );
+  final lanes = _readLanes(step, modifier);
+  return [
+    VisualInstruction(
+      primary: primary,
+      distanceBeforeManeuver: double.infinity,
+    ),
+    if (lanes.isNotEmpty)
+      VisualInstruction(
+        primary: primary,
+        sub: InstructionContent(text: '', lanes: lanes),
+        distanceBeforeManeuver: _laneDistance,
+      ),
+  ];
+}
+
+/// How many meters before a maneuver to show its lanes, as Valhalla does.
+const _laneDistance = 400.0;
+
+/// The lanes before the maneuver of [step].
+List<Lane> _readLanes(_Json step, ManeuverModifier? modifier) => [
+  for (final lane
+      in step.objects('intersections').firstOrNull?.objects('lanes') ??
+          const <_Json>[])
+    if (lane.texts('indications') case final directions)
+      Lane(
+        isActive: lane['valid'] == true,
+        directions: directions,
+        activeDirection: lane['valid'] == true
+            ? _findDirection(directions, modifier)
+            : null,
+      ),
+];
+
+/// The one of the [directions] of a lane that fits best to [modifier]. They can
+/// differ, as the modifier is from the angle of the road, and the directions
+/// are from the signs.
+String? _findDirection(List<String> directions, ManeuverModifier? modifier) {
+  if (modifier == null) return null;
+  String? best;
+  var least = double.infinity;
+  for (final other in ManeuverModifier.values) {
+    if (!directions.contains(other.osrmName)) continue;
+    final turn = (other.angle - modifier.angle).abs();
+    final difference =
+        min(turn, 360 - turn) +
+        // Between two with the same difference, the one on the same side.
+        (other.angle.sign == modifier.angle.sign ? 0 : 1);
+    if (difference < least) (best, least) = (other.osrmName, difference);
+  }
+  return best;
 }
 
 InstructionContent _readContent(_Json json) {

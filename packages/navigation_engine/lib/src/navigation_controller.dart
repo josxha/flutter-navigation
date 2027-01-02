@@ -18,6 +18,7 @@ import 'package:navigation_engine/src/navigation_session.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/route_alert.dart';
 import 'package:navigation_engine/src/route_alternative.dart';
+import 'package:navigation_engine/src/route_section.dart';
 import 'package:navigation_engine/src/route_update.dart';
 import 'package:navigation_engine/src/traffic_control.dart';
 import 'package:navigation_engine/src/trip_state.dart';
@@ -94,6 +95,7 @@ class NavigationController extends ChangeNotifier {
     this.alertDistance = 1000,
     this.estimateAfter = const Duration(seconds: 3),
     this.gpsTimeout = const Duration(seconds: 10),
+    this.expectsTunnels = true,
   });
 
   /// Requests a new route while the user is off the current one, such as
@@ -169,7 +171,8 @@ class NavigationController extends ChangeNotifier {
 
   /// Requests the traffic lights and signs of each route that the user gets,
   /// from any source, such as [TrafficControlService.requestTrafficControls].
-  /// Without it, the [trafficControls] are those that came with the route.
+  /// Without it, the [trafficControls] are those that came with the route. The
+  /// toll booths of the route stay, unless it returns some too.
   final TrafficControlRequest? requestTrafficControls;
 
   /// How long to wait for a location before the controller estimates the
@@ -178,6 +181,10 @@ class NavigationController extends ChangeNotifier {
 
   /// How long to wait for a location until the [gpsSignal] is lost.
   final Duration gpsTimeout;
+
+  /// Whether a bad signal is [GpsSignal.tunnel] while the route is in a tunnel,
+  /// so that the user gets no warning. It needs the [NavigationRoute.sections].
+  final bool expectsTunnels;
 
   NavigationSession? _session;
   StreamSubscription<DeviceLocation>? _subscription;
@@ -203,6 +210,9 @@ class NavigationController extends ChangeNotifier {
   /// The time since the last location, also if it was too inaccurate.
   final Stopwatch _sinceSignal = clock.stopwatch();
   GpsSignal? _gpsSignal;
+
+  /// The [gpsSignal] that [onEvent] knows.
+  GpsSignal? _knownSignal;
 
   /// The last location, also if it was too inaccurate, and its speed.
   DeviceLocation? _signal;
@@ -352,7 +362,33 @@ class NavigationController extends ChangeNotifier {
   ///
   /// Some devices send no locations while the user stands, so the signal is
   /// only lost if the user was moving.
-  GpsSignal? get gpsSignal => _gpsSignal;
+  GpsSignal? get gpsSignal => switch (_gpsSignal) {
+    .lost || .weak when expectsTunnels && _isNearTunnel => .tunnel,
+    final signal => signal,
+  };
+
+  /// The tunnel that the user is in, or null. It needs the
+  /// [NavigationRoute.sections].
+  RouteSection? get tunnel => switch (_state) {
+    TripState(status: .onRoute, :final route, :final distanceOnRoute) =>
+      route.sectionAt(distanceOnRoute, .tunnel),
+    _ => null,
+  };
+
+  /// Whether the user is in a tunnel, or has just left it. A device needs some
+  /// time to find the signal again.
+  bool get _isNearTunnel => switch (_state) {
+    TripState(status: .onRoute, :final route, :final distanceOnRoute) =>
+      route.sections.any(
+        (section) =>
+            section.type == .tunnel &&
+            section.distance <= distanceOnRoute &&
+            distanceOnRoute < section.endDistance + _afterTunnel,
+      ),
+    _ => false,
+  };
+
+  static const _afterTunnel = 200.0;
 
   /// Whether a new route is on its way, because the user left the current one.
   bool get isRerouting => _newRoute.isRunning;
@@ -384,9 +420,8 @@ class NavigationController extends ChangeNotifier {
     _session = session;
     _state = session.state;
     _nextWaypoint = session.state?.nextWaypointIndex;
-    _alerts.update(session.route, findAlerts(session.route));
-    _compare(alternatives);
     unawaited(_loadTrafficControls(session.route));
+    _compare(alternatives);
     unawaited(_loadTraffic());
     _sinceAlternatives
       ..reset()
@@ -525,7 +560,7 @@ class NavigationController extends ChangeNotifier {
     if (!identical(route.trafficControls, previous.trafficControls)) {
       _sortTrafficControls(route.trafficControls);
     }
-    _alerts.update(route, findAlerts(route));
+    _updateAlerts(route);
     _compare(alternatives);
     final state = _state;
     if (state == null) return notifyListeners();
@@ -560,9 +595,8 @@ class NavigationController extends ChangeNotifier {
     _state = state;
     // Those that wait are about the old route.
     _events.removeWhere((event) => event is AlertAhead);
-    _alerts.update(route, findAlerts(route));
-    _compare(alternatives);
     unawaited(_loadTrafficControls(route));
+    _compare(alternatives);
     unawaited(_loadTraffic());
     _events.add(RouteChanged(route: route, reason: reason));
     _nextWaypoint = null;
@@ -641,6 +675,7 @@ class NavigationController extends ChangeNotifier {
       ..stop()
       ..reset();
     _gpsSignal = null;
+    _knownSignal = null;
     _signal = null;
     _signalSpeed = null;
     _isSignalOld = false;
@@ -654,7 +689,7 @@ class NavigationController extends ChangeNotifier {
     _sinceSignal
       ..reset()
       ..start();
-    _setSignal(location.accuracy > maxAccuracy ? .weak : .good);
+    _gpsSignal = location.accuracy > maxAccuracy ? .weak : .good;
     _signalSpeed =
         location.knownSpeed ?? _speedBetween(_signal, location) ?? _signalSpeed;
     _signal = location;
@@ -706,16 +741,11 @@ class NavigationController extends ChangeNotifier {
     }
   }
 
-  void _setSignal(GpsSignal signal) {
-    if (signal != _gpsSignal) _events.add(GpsSignalChanged(signal));
-    _gpsSignal = signal;
-  }
-
   void _checkSignal() {
     if (_gpsSignal == null || !_isMoving) return;
     final elapsed = _sinceSignal.elapsed;
     if (elapsed >= gpsTimeout && _gpsSignal != .lost) {
-      _setSignal(.lost);
+      _gpsSignal = .lost;
       _notify();
     }
     if (elapsed >= estimateAfter && !_isSignalOld) {
@@ -798,6 +828,10 @@ class NavigationController extends ChangeNotifier {
 
   /// Tells the app about the new state, and then what happened.
   void _notify() {
+    if (gpsSignal case final signal? when signal != _knownSignal) {
+      _knownSignal = signal;
+      _events.insert(0, GpsSignalChanged(signal));
+    }
     if (_state case TripState(status: .onRoute, :final distanceOnRoute)) {
       _events.addAll([
         for (final alert in _alerts.announce(distanceOnRoute, alertDistance))
@@ -929,8 +963,16 @@ class NavigationController extends ChangeNotifier {
     }
   }
 
+  /// Finds the alerts of [route], also about the [trafficControls] of another
+  /// source.
+  void _updateAlerts(NavigationRoute route) => _alerts.update(
+    route,
+    findAlerts(route.copyWith(trafficControls: _trafficControls)),
+  );
+
   Future<void> _loadTrafficControls(NavigationRoute route) async {
     _sortTrafficControls(route.trafficControls);
+    _updateAlerts(route);
     _newTrafficControls.cancel();
     final requestTrafficControls = this.requestTrafficControls;
     if (requestTrafficControls == null) return;
@@ -939,7 +981,15 @@ class NavigationController extends ChangeNotifier {
         () => requestTrafficControls(route),
       );
       if (controls == null) return;
-      _sortTrafficControls(controls.$1);
+      _sortTrafficControls([
+        ...controls.$1,
+        // Services for traffic lights don't know them.
+        if (!controls.$1.any((control) => control.type == .tollBooth))
+          for (final control in route.trafficControls)
+            if (control.type == .tollBooth) control,
+      ]);
+      // It can have newer traffic by now.
+      _updateAlerts(this.route ?? route);
       notifyListeners();
     } on Object catch (error, stackTrace) {
       _reportError(error, stackTrace);

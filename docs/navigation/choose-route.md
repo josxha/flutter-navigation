@@ -17,6 +17,10 @@ RoutePreview(
 )
 ```
 
+Each route has a note about restricted roads, tolls, ferries and motorways, if the
+[routing service](../services/road-data.md#tunnels-tolls-and-borders) knows them. `notes` changes
+them, and an empty list leaves them out.
+
 Show a `NavigationView` after that. `onSelected` tells when the user selects another route, for
 example to load its [`elevations`](../services/road-data.md#elevations).
 

@@ -40,6 +40,10 @@ class const RoutePreview({
   /// The elevations of the selected route, or null to leave them out.
   final ElevationProfile? elevations,
 
+  /// The special roads that each route gets a note about, see
+  /// [RouteList.notes].
+  final List<RouteSectionType> notes = RouteList.defaultNotes,
+
   /// The list of the routes, at the bottom or the left.
   final PartDesign<RoutePreviewData> panel = const .standard(),
 
@@ -247,6 +251,7 @@ class _RoutePreviewState extends State<RoutePreview> {
                           onSelected: _select,
                           onStart: _start,
                           elevations: elevations,
+                          notes: widget.notes,
                           style: style,
                           labels: labels,
                         ),

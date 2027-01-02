@@ -30,10 +30,16 @@
     - All show the example route in San Francisco with American units. `dark` is in German.
       `traffic` has the simulated traffic of the example app, so it doesn't belong next to a
       real traffic service.
+    - pub.dev shows one of 620 x 620, as `doc/screenshot.webp` in each package. Two copies are
+      needed, as a package only contains its own files.
 - **Screenshots have no copyright notice below them**, as they only show what the
   packages do.
 - **The demo is a WebAssembly build** without the headers for threads, which GitHub
   Pages can't send. Flutter then renders on one thread.
 - **CI checks with the minimum and the latest stable Flutter**, and runs the
   integration test on a real map on Linux, which needs no emulator.
+- **Each package and the example have their own `analysis_options.yaml` with
+  `very_good_analysis`**, which also sets the format. pub.dev formats with the file of the
+  package, and can't see one at the root of the repository, which cost 10 points.
+- **CI checks the format with the latest stable Flutter**, as pub.dev does.
 - **CI builds the example for Android and iOS**, as no test runs there.

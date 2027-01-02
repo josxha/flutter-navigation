@@ -41,6 +41,7 @@ void main() {
         textDirection: .ltr,
         child: NavigationView(
           controller: controller,
+          tunnelDesign: const TunnelDesign(),
           // The same zoom everywhere, to compare it.
           zoom: const .fixed(17),
           // Without tiles, so that the test needs no network.
@@ -94,6 +95,9 @@ void main() {
     await pumpUntil('the camera is flat', () => map().getCamera().pitch < 1);
     await tester.tap(find.bySemanticsLabel('Follow my location'));
     await pumpUntil('the camera follows again', isNearUser);
+    NavigationStyle style() =>
+        tester.widget<NavigationOverlay>(find.byType(NavigationOverlay)).style;
+    expect(style(), const NavigationStyle());
     await pumpUntil('the arrival', () => controller.state?.status == .arrived);
     await tester.pump();
     expect(find.text('You have arrived'), findsOne);
@@ -103,10 +107,19 @@ void main() {
     final arrow = tester.widget<UserArrow>(find.byType(UserArrow));
     expect(arrow.user.value, isNull);
     controller.start(
-      NavigationSession(route),
+      NavigationSession(
+        route.copyWith(
+          // Both together are long enough.
+          sections: const [
+            RouteSection(type: .tunnel, distance: 900, endDistance: 1180),
+            RouteSection(type: .tunnel, distance: 1180, endDistance: 1400),
+          ],
+        ),
+      ),
       SimulatedDrive(route, startDistance: 1000).play(),
     );
     await pumpUntil('the camera follows the next trip', isNearUser);
+    expect(style(), NavigationStyle.dark);
     controller.stop();
     await tester.pumpWidget(const SizedBox());
   });

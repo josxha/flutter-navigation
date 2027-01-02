@@ -12,6 +12,17 @@ enum SpeedLimitDesign {
 
   /// A white rectangle, as in the United States.
   unitedStates,
+
+  /// A white rectangle with another text, as in Canada.
+  canada;
+
+  /// The design of the country with this [code] in ISO 3166-1 alpha-2, such as
+  /// `US`. Without a [code], it is [vienna].
+  static SpeedLimitDesign forCountry(String? code) => switch (code) {
+    'US' || 'AS' || 'GU' || 'MP' || 'PR' || 'VI' => unitedStates,
+    'CA' => canada,
+    _ => vienna,
+  };
 }
 
 /// A traffic sign with the speed limit of a road.
@@ -24,7 +35,8 @@ class const SpeedLimitSign({
   super.key,
 
   /// The colors and text styles, with the
-  /// [NavigationStyle.speedLimitDesign].
+  /// [NavigationStyle.speedLimitDesign]. Without one, it is
+  /// [SpeedLimitDesign.vienna].
   final NavigationStyle style = const NavigationStyle(),
 
   /// The texts, and the units of the speed.
@@ -46,8 +58,10 @@ class const SpeedLimitSign({
       excludeSemantics: true,
       // A sign has one size, so its text doesn't scale.
       child: MediaQuery.withNoTextScaling(
-        child: switch (style.speedLimitDesign) {
-          .unitedStates => _buildUnitedStates(speed),
+        child: switch (style.speedLimitDesign ?? .vienna) {
+          // The signs have these texts in every language.
+          .unitedStates => _buildRectangle('SPEED\nLIMIT', speed),
+          .canada => _buildRectangle('MAXIMUM', speed),
           .vienna => _buildVienna(speed),
         },
       ),
@@ -67,7 +81,7 @@ class const SpeedLimitSign({
     child: Text(speed, style: _text(speed.length > 2 ? 19 : 24, .w800)),
   );
 
-  Widget _buildUnitedStates(String speed) => Container(
+  Widget _buildRectangle(String title, String speed) => Container(
     width: 52,
     height: maxHeight,
     padding: const .symmetric(vertical: 4),
@@ -83,8 +97,7 @@ class const SpeedLimitSign({
         FittedBox(
           fit: .scaleDown,
           child: Text(
-            // The sign has this text in every language.
-            'SPEED\nLIMIT',
+            title,
             textAlign: .center,
             style: _text(9, .w700).copyWith(height: 1.1),
           ),

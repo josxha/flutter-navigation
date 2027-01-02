@@ -62,8 +62,9 @@ class const NavigationStyle({
   /// The speed of the user above the speed limit.
   final Color speedingColor = const Color(0xFFC62828),
 
-  /// The sign for the speed limit.
-  final SpeedLimitDesign speedLimitDesign = .vienna,
+  /// The sign for the speed limit. Without it, the one of the country that the
+  /// user is in, if the routing service tells it.
+  final SpeedLimitDesign? speedLimitDesign,
 
   /// The base of all text. The widgets set the size and the weight.
   final TextStyle textStyle = const TextStyle(),

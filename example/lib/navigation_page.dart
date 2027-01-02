@@ -146,10 +146,7 @@ class _NavigationPageState extends State<NavigationPage> {
     final NavigationPage(:map, :options) = widget;
     final units = options.units;
     final labels = options.language.labels(units);
-    final style = (map.isDark ? NavigationStyle.dark : const NavigationStyle())
-        .copyWith(
-          speedLimitDesign: units == .imperial ? .unitedStates : null,
-        );
+    final style = map.isDark ? NavigationStyle.dark : const NavigationStyle();
     // The limits are for cars.
     final hidden = options.mode == .car
         ? const <NavigationPart>{}
@@ -188,6 +185,7 @@ class _NavigationPageState extends State<NavigationPage> {
               pitch: map.pitch,
               labels: labels,
               style: style,
+              tunnelDesign: const TunnelDesign(),
               hidden: hidden,
               onEnd: end,
               mapChildren: mapChildren,

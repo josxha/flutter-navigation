@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:navigation_engine/src/elevation_profile.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/route_alternative.dart';
+import 'package:navigation_engine/src/route_section.dart';
 import 'package:navigation_engine/src/widgets/arrival_time.dart';
 import 'package:navigation_engine/src/widgets/elevation_chart.dart';
 import 'package:navigation_engine/src/widgets/navigation_labels.dart';
@@ -31,12 +32,23 @@ class const RouteList({
   /// The elevations of the [selected] route, or null to leave them out.
   final ElevationProfile? elevations,
 
+  /// What to note below a route if it has such a section, in this order.
+  final List<RouteSectionType> notes = defaultNotes,
+
   /// The colors and text styles.
   final NavigationStyle style = const NavigationStyle(),
 
   /// The texts.
   final NavigationLabels labels = const NavigationLabels(),
 }) extends StatelessWidget {
+  /// The [notes] by default.
+  static const List<RouteSectionType> defaultNotes = [
+    .restricted,
+    .toll,
+    .ferry,
+    .motorway,
+  ];
+
   @override
   Widget build(BuildContext context) {
     final differences = Map<NavigationRoute, Duration>.identity();
@@ -101,11 +113,17 @@ class const RouteList({
     final details =
         '${arrivalTime(context, time, labels)} · '
         '${labels.distance(route.distance)}';
+    final notes = [
+      for (final type in this.notes)
+        if (route.sections.any((section) => section.type == type))
+          labels.section(type),
+    ].join(' · ');
     final isSelected = difference == null;
     return _Tappable(
       label: [
         duration,
         details,
+        if (notes.isNotEmpty) notes,
         if (difference != null) labels.alternative(difference),
       ].join(', '),
       isSelected: isSelected,
@@ -144,6 +162,13 @@ class const RouteList({
                       overflow: .ellipsis,
                       style: _text(14, .w400),
                     ),
+                    if (notes.isNotEmpty)
+                      Text(
+                        notes,
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: _text(14, .w400),
+                      ),
                   ],
                 ),
               ),

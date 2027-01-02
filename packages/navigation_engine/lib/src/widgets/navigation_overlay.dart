@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:navigation_engine/src/navigation_controller.dart';
+import 'package:navigation_engine/src/route_section.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/trip_state.dart';
 import 'package:navigation_engine/src/widgets/instruction_banner.dart';
@@ -429,7 +430,15 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
       spacing: NavigationOverlay._margin,
       children: [
         if (showsSign)
-          SpeedLimitSign(speedLimit: speedLimit, style: style, labels: labels),
+          SpeedLimitSign(
+            speedLimit: speedLimit,
+            style: style.copyWith(
+              speedLimitDesign:
+                  style.speedLimitDesign ??
+                  .forCountry(state?.route.countryAt(state.distanceOnRoute)),
+            ),
+            labels: labels,
+          ),
         if (_shows(.speed) && speed != null && left >= Speedometer.size.height)
           Speedometer(
             speed: speed,
@@ -449,7 +458,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
       .lost => labels.noGps,
       // Without a route, there is no banner that says it.
       null when controller.isFreeDrive => labels.waitingForLocation,
-      .good || null => null,
+      .good || .tunnel || null => null,
     };
     if (text == null || !_shows(.gpsSignal)) return null;
     return Semantics(

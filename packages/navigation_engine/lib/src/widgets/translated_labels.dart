@@ -1,5 +1,6 @@
 import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
+import 'package:navigation_engine/src/route_section.dart';
 import 'package:navigation_engine/src/widgets/navigation_labels.dart';
 
 /// The texts of the widgets in German.
@@ -76,6 +77,21 @@ class const GermanLabels({
     .roadHazard => 'Gefahr auf der Straße',
     .weather => 'Schlechtes Wetter',
     .massTransit || .miscellaneous || .otherNews => 'Störung',
+  };
+
+  @override
+  String get tollBooth => 'Mautstelle';
+
+  @override
+  String border(String country) => 'Grenze ($country)';
+
+  @override
+  String section(RouteSectionType type) => switch (type) {
+    .motorway => 'Autobahn',
+    .toll => 'Maut',
+    .tunnel => 'Tunnel',
+    .ferry => 'Fähre',
+    .restricted => 'Eingeschränkte Straße',
   };
 
   @override
@@ -217,6 +233,21 @@ class const SpanishLabels({
   };
 
   @override
+  String get tollBooth => 'Peaje';
+
+  @override
+  String border(String country) => 'Frontera ($country)';
+
+  @override
+  String section(RouteSectionType type) => switch (type) {
+    .motorway => 'Autopista',
+    .toll => 'Peajes',
+    .tunnel => 'Túnel',
+    .ferry => 'Ferri',
+    .restricted => 'Vía restringida',
+  };
+
+  @override
   String get weakGps => 'Señal GPS débil';
 
   @override
@@ -352,6 +383,21 @@ class const FrenchLabels({
     .roadHazard => 'Danger sur la route',
     .weather => 'Mauvais temps',
     .massTransit || .miscellaneous || .otherNews => 'Perturbation',
+  };
+
+  @override
+  String get tollBooth => 'Péage';
+
+  @override
+  String border(String country) => 'Frontière ($country)';
+
+  @override
+  String section(RouteSectionType type) => switch (type) {
+    .motorway => 'Autoroute',
+    .toll => 'Péages',
+    .tunnel => 'Tunnel',
+    .ferry => 'Ferry',
+    .restricted => 'Route à accès restreint',
   };
 
   @override
@@ -493,6 +539,21 @@ class const ItalianLabels({
   };
 
   @override
+  String get tollBooth => 'Casello';
+
+  @override
+  String border(String country) => 'Confine ($country)';
+
+  @override
+  String section(RouteSectionType type) => switch (type) {
+    .motorway => 'Autostrada',
+    .toll => 'Pedaggi',
+    .tunnel => 'Galleria',
+    .ferry => 'Traghetto',
+    .restricted => 'Strada ad accesso limitato',
+  };
+
+  @override
   String get weakGps => 'Segnale GPS debole';
 
   @override
@@ -628,6 +689,21 @@ class const DutchLabels({
     .roadHazard => 'Gevaar op de weg',
     .weather => 'Slecht weer',
     .massTransit || .miscellaneous || .otherNews => 'Hinder',
+  };
+
+  @override
+  String get tollBooth => 'Tolpoort';
+
+  @override
+  String border(String country) => 'Grens ($country)';
+
+  @override
+  String section(RouteSectionType type) => switch (type) {
+    .motorway => 'Snelweg',
+    .toll => 'Tol',
+    .tunnel => 'Tunnel',
+    .ferry => 'Veerboot',
+    .restricted => 'Weg met beperkte toegang',
   };
 
   @override
@@ -769,6 +845,21 @@ class const PolishLabels({
   };
 
   @override
+  String get tollBooth => 'Punkt poboru opłat';
+
+  @override
+  String border(String country) => 'Granica ($country)';
+
+  @override
+  String section(RouteSectionType type) => switch (type) {
+    .motorway => 'Autostrada',
+    .toll => 'Opłaty drogowe',
+    .tunnel => 'Tunel',
+    .ferry => 'Prom',
+    .restricted => 'Droga z ograniczonym dostępem',
+  };
+
+  @override
   String get weakGps => 'Słaby sygnał GPS';
 
   @override
@@ -907,6 +998,21 @@ class const PortugueseLabels({
   };
 
   @override
+  String get tollBooth => 'Portagem';
+
+  @override
+  String border(String country) => 'Fronteira ($country)';
+
+  @override
+  String section(RouteSectionType type) => switch (type) {
+    .motorway => 'Autoestrada',
+    .toll => 'Portagens',
+    .tunnel => 'Túnel',
+    .ferry => 'Ferry',
+    .restricted => 'Estrada de acesso restrito',
+  };
+
+  @override
   String get weakGps => 'Sinal GPS fraco';
 
   @override
@@ -1021,6 +1127,21 @@ class const BrazilianLabels({
     .roadHazard => 'Perigo na pista',
     .weather => 'Mau tempo',
     .massTransit || .miscellaneous || .otherNews => 'Transtorno',
+  };
+
+  @override
+  String get tollBooth => 'Pedágio';
+
+  @override
+  String border(String country) => 'Fronteira ($country)';
+
+  @override
+  String section(RouteSectionType type) => switch (type) {
+    .motorway => 'Rodovia',
+    .toll => 'Pedágios',
+    .tunnel => 'Túnel',
+    .ferry => 'Balsa',
+    .restricted => 'Via de acesso restrito',
   };
 
   @override

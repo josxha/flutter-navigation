@@ -306,6 +306,10 @@ void main() {
       labels.shorter('1 min'),
       labels.elevationSummary(ascent: '1 m', descent: '2 m'),
       labels.trafficJam,
+      labels.tollBooth,
+      labels.border('CH'),
+      // A tunnel and a ferry have the same name in some languages.
+      RouteSectionType.values.map(labels.section).join(', '),
       // An accident has the same name in French.
       IncidentType.values.map(labels.incident).join(', '),
     ];
