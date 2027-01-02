@@ -25,15 +25,20 @@ void main() {
   late NavigationController controller;
   late RouteEditor editor;
   late List<NavigationRoute> Function(List<GeoPoint> stops) answer;
+  late StreamController<DeviceLocation> locations;
+  late int requests;
   List<GeoPoint> stops() => [for (final stop in editor.stops) stop.position];
 
   void setUpTrip() {
     answer = (stops) => [routeOver(stops)];
-    final locations = StreamController<DeviceLocation>(sync: true);
+    requests = 0;
+    locations = StreamController<DeviceLocation>(sync: true);
     controller =
         NavigationController(
-          requestRoute: (_, waypoints) async =>
-              answer([for (final stop in waypoints) stop.position]),
+          requestRoute: (_, waypoints) async {
+            requests++;
+            return answer([for (final stop in waypoints) stop.position]);
+          },
         )..start(
           NavigationSession(routeOver(const [first, second, end])),
           locations.stream,
@@ -52,15 +57,21 @@ void main() {
   testWidgets('adds, moves and removes stops', (tester) async {
     setUpTrip();
     expect(stops(), [first, second, end]);
-    unawaited(editor.add(added));
+    editor.add(added);
     // They are visible before the route is there.
     expect(stops(), [added, first, second, end]);
     expect(editor.isLoading, isTrue);
     // The next change is on top of it.
-    await editor.move(0, 3);
+    await tester.pump(const Duration(milliseconds: 900));
+    editor.move(0, 3);
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(requests, 0);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(requests, 1);
     expect(editor.isLoading, isFalse);
     expect(stops(), [first, second, end, added]);
-    await editor.removeAt(3);
+    editor.removeAt(3);
+    await tester.pump(const Duration(seconds: 1));
     expect(stops(), [first, second, end]);
     expect(controller.route!.geometry, [start, first, second, end]);
     controller.stop();
@@ -82,36 +93,85 @@ void main() {
     expect(find.text('Stop 1'), findsOne);
     expect(find.text('Destination'), findsOne);
     await tester.tap(find.byTooltip('Remove').first);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(stops(), [second, end]);
 
     answer = (_) => const [];
-    await tester.tap(find.byTooltip('Remove').first);
-    await tester.pumpAndSettle();
+    editor.add(added);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.text('There is no route between these points.'), findsOne);
-    expect(stops(), [second, end]);
-
+    expect(editor.isLoading, isFalse);
+    // The user can remove what is wrong, and keeps the rest.
+    expect(stops(), [added, second, end]);
     answer = (_) => throw const RoutingException('down');
-    await editor.add(first);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('down'), findsOne);
     await tester.timedDrag(
       find.byIcon(Icons.drag_handle).first,
       const Offset(0, 90),
       const Duration(seconds: 1),
     );
-    await tester.pumpAndSettle();
-    expect(stops(), [second, end]);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.textContaining('down'), findsOne);
+    expect(stops(), [second, added, end]);
 
     answer = (stops) => [routeOver(stops)];
-    await tester.timedDrag(
-      find.byIcon(Icons.drag_handle).first,
-      const Offset(0, 90),
-      const Duration(seconds: 1),
-    );
-    await tester.pumpAndSettle();
-    expect(stops(), [end, second]);
+    await tester.tap(find.byTooltip('Remove').at(1));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.textContaining('down'), findsNothing);
+    expect(stops(), [second, end]);
+    expect(controller.route!.geometry, [start, second, end]);
+    controller.stop();
+  });
+
+  testWidgets('leaves out a stop that the user reached meanwhile', (
+    tester,
+  ) async {
+    setUpTrip();
+    answer = (_) => const [];
+    editor.add(added);
+    await tester.pump(const Duration(seconds: 1));
+    expect(editor.error, isNotNull);
+    for (var lat = 47.8; lat < 47.812; lat += 0.001) {
+      locations.add(
+        DeviceLocation(
+          position: GeoPoint(lat: lat, lon: 13),
+          accuracy: 5,
+          time: DateTime(2027).add(Duration(seconds: (lat * 1000).round())),
+        ),
+      );
+    }
+    expect(stops(), [added, second, end]);
+    editor.discardFailed();
+    expect(stops(), [second, end]);
+    expect(editor.error, isNull);
+    controller.stop();
+  });
+
+  testWidgets('fits on a phone in landscape after an error', (tester) async {
+    setUpTrip();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 380,
+            height: 180,
+            child: RouteEditorCard(
+              editor: editor,
+              controller: controller,
+              onClose: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    answer = (_) => throw RoutingException('The server is down. ' * 10);
+    editor.add(added);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.text('Destination'),
+      50,
+      scrollable: find.byType(Scrollable).first,
+    );
     controller.stop();
   });
 }

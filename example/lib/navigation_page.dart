@@ -12,6 +12,7 @@ import 'package:navigation_example/route_editor.dart';
 import 'package:navigation_example/route_editor_card.dart';
 import 'package:navigation_example/routing.dart';
 import 'package:navigation_example/trip_options.dart';
+import 'package:navigation_example/trip_simulation.dart';
 import 'package:navigation_example/voice.dart';
 
 /// Navigates along a route, or follows the user without one.
@@ -64,27 +65,19 @@ class _NavigationPageState extends State<NavigationPage> {
   /// An error that the user has not closed yet.
   String? _message;
 
-  /// Whether the user turned the GPS off to test it.
-  bool _isGpsOff = false;
-
   bool _wasMuted = false;
 
-  /// The drive along [_simulatedRoute], or the one of the user.
-  final _simulatedLocations = StreamController<DeviceLocation>();
-  StreamSubscription<DeviceLocation>? _simulation;
-  NavigationRoute? _simulatedRoute;
-
-  /// Where the simulated driver leaves [_simulatedRoute].
-  double? _leavesAt;
-
-  /// How far the simulated driver turns there, in degrees clockwise.
-  double _leavingTurn = 0;
+  late final _simulation = TripSimulation(
+    _controller,
+    followsRoute: widget.locations == null && !widget.isDriving,
+    speedFactor: widget.speedFactor,
+  );
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onTrip);
-    final locations = widget.locations ?? _simulatedLocations.stream;
+    final locations = widget.locations ?? _simulation.locations;
     if (widget.route case final route?) {
       _controller.start(
         widget.options.mode.createSession(route),
@@ -98,10 +91,9 @@ class _NavigationPageState extends State<NavigationPage> {
 
   @override
   void dispose() {
-    unawaited(_simulation?.cancel());
     _editor.dispose();
+    _simulation.dispose();
     _controller.dispose();
-    unawaited(_simulatedLocations.close());
     unawaited(_voice.stop());
     super.dispose();
   }
@@ -129,72 +121,7 @@ class _NavigationPageState extends State<NavigationPage> {
     }
   }
 
-  /// Drives along the route of the trip, also after the user chose another one.
-  void _simulate() {
-    final route = _controller.route;
-    if (widget.locations != null ||
-        widget.isDriving ||
-        route == null ||
-        // New traffic changes the speed.
-        (route.hasLineOf(_simulatedRoute) &&
-            route.duration == _simulatedRoute?.duration)) {
-      return;
-    }
-    if (_simulatedRoute != null && !route.hasLineOf(_simulatedRoute)) {
-      _leavesAt = null;
-    }
-    _simulatedRoute = route;
-    unawaited(_simulation?.cancel());
-    _simulation = SimulatedDrive(
-      route,
-      speedFactor: widget.speedFactor,
-      startDistance: _controller.state?.distanceOnRoute ?? 0,
-      leavesRouteAt: _leavesAt,
-      leavingTurn: _leavingTurn,
-    ).play().listen(_sendLocation, onDone: _onSimulationEnd);
-  }
-
-  /// Goes on along the route if the driver is still on it.
-  void _onSimulationEnd() {
-    if (_leavesAt == null || _controller.state?.status != .onRoute) return;
-    _leavesAt = null;
-    _simulatedRoute = null;
-    _simulate();
-  }
-
-  /// Where the simulated driver can leave the route, or null if that is not
-  /// possible.
-  double? get _leavingPlace {
-    final state = _controller.state;
-    if (_leavesAt != null || state == null || state.status != .onRoute) {
-      return null;
-    }
-    return max(state.distanceOnRoute, 1);
-  }
-
-  /// Where the next turn is, or null if there is none to miss.
-  double? get _nextTurn {
-    final state = _controller.state;
-    // The last one is the destination.
-    if (_leavingPlace == null ||
-        state!.route.steps.length <= state.stepIndex + 2) {
-      return null;
-    }
-    return state.distanceOnRoute + state.distanceToManeuver;
-  }
-
-  void _leaveRouteAt(double? distance, {double turn = 0}) {
-    if (distance == null) return;
-    setState(() {
-      _leavesAt = distance;
-      _leavingTurn = turn;
-    });
-    _simulatedRoute = null;
-    _simulate();
-  }
-
   void _onTrip() {
-    _simulate();
     if (_isEditing && _controller.state?.status == .arrived) {
       setState(() => _isEditing = false);
     }
@@ -205,11 +132,6 @@ class _NavigationPageState extends State<NavigationPage> {
 
   void _setMessage(String? message) {
     if (mounted && message != _message) setState(() => _message = message);
-  }
-
-  /// Sends a location that doesn't come from the GPS.
-  void _sendLocation(DeviceLocation location) {
-    if (!_isGpsOff) _simulatedLocations.add(location);
   }
 
   @override
@@ -230,7 +152,7 @@ class _NavigationPageState extends State<NavigationPage> {
       MapChild(
         onClick: !_isEditing
             ? null
-            : (event) => unawaited(_editor.add(event.point.toGeoPoint())),
+            : (event) => _editor.add(event.point.toGeoPoint()),
         child: const SizedBox.shrink(),
       ),
     ];
@@ -241,7 +163,7 @@ class _NavigationPageState extends State<NavigationPage> {
             DriveView(
               controller: _controller,
               start: widget.start,
-              onLocation: _sendLocation,
+              onLocation: _simulation.send,
               mapStyle: map.style,
               zoom: map.zoom,
               pitch: map.pitch,
@@ -294,7 +216,10 @@ class _NavigationPageState extends State<NavigationPage> {
                 child: RouteEditorCard(
                   editor: _editor,
                   controller: _controller,
-                  onClose: () => setState(() => _isEditing = false),
+                  onClose: () {
+                    _editor.discardFailed();
+                    setState(() => _isEditing = false);
+                  },
                 ),
               ),
             )
@@ -333,7 +258,7 @@ class _NavigationPageState extends State<NavigationPage> {
     // The keys are for the car.
     excluding: widget.isDriving,
     child: ListenableBuilder(
-      listenable: _controller,
+      listenable: Listenable.merge([_controller, _simulation]),
       builder: (context, _) => Row(
         mainAxisSize: .min,
         spacing: 4,
@@ -348,14 +273,12 @@ class _NavigationPageState extends State<NavigationPage> {
           if (widget.locations == null)
             DebugMenu(
               isSimulation: !widget.isDriving,
-              onMissTurn: _nextTurn == null
-                  ? null
-                  : () => _leaveRouteAt(_nextTurn),
-              onLeaveRoute: _leavingPlace == null
-                  ? null
-                  : () => _leaveRouteAt(_leavingPlace, turn: 90),
-              isGpsOff: _isGpsOff,
-              onGpsOffChanged: (isOff) => setState(() => _isGpsOff = isOff),
+              onMissTurn: _simulation.canMissTurn ? _simulation.missTurn : null,
+              onLeaveRoute: _simulation.canLeaveRoute
+                  ? _simulation.leaveRoute
+                  : null,
+              isGpsOff: _simulation.isGpsOff,
+              onGpsOffChanged: (isOff) => _simulation.isGpsOff = isOff,
             ),
         ],
       ),

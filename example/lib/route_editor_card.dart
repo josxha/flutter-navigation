@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:navigation_example/app_texts.dart';
@@ -35,12 +33,6 @@ class const RouteEditorCard({
                 tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
               ),
             ),
-            if (editor.error case final error?)
-              MessageText(
-                error.cause == null
-                    ? texts.noRouteBetween
-                    : '${texts.routeFailed} ${error.cause}',
-              ),
             // Always there, so that the list doesn't move.
             LinearProgressIndicator(
               value: editor.isLoading ? null : 0,
@@ -57,9 +49,17 @@ class const RouteEditorCard({
     final stops = editor.stops;
     return ReorderableListView.builder(
       shrinkWrap: true,
+      // Scrolls with the stops, as there is little space in landscape.
+      header: switch (editor.error) {
+        null => null,
+        RouteEditorError(cause: null) => MessageText(texts.noRouteBetween),
+        RouteEditorError(:final cause) => MessageText(
+          '${texts.routeFailed} $cause',
+        ),
+      },
       buildDefaultDragHandles: false,
       itemCount: stops.length,
-      onReorderItem: (from, to) => unawaited(editor.move(from, to)),
+      onReorderItem: editor.move,
       itemBuilder: (context, index) {
         final RoutePoint(:position) = stops[index];
         final isLast = index == stops.length - 1;
@@ -83,7 +83,7 @@ class const RouteEditorCard({
           trailing: stops.length == 1
               ? null
               : IconButton(
-                  onPressed: () => unawaited(editor.removeAt(index)),
+                  onPressed: () => editor.removeAt(index),
                   icon: const Icon(Icons.delete_outline),
                   tooltip: texts.remove,
                 ),
