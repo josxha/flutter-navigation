@@ -274,6 +274,7 @@ RouteStep _readStep(
     maneuverModifier: _readModifier(maneuver['modifier']),
     roundaboutExit: (maneuver['exit'] as num?)?.toInt(),
     roadName: json.text('name') ?? json.text('ref'),
+    roadNumber: json.text('ref'),
     exits: [
       for (final exit in json.text('exits')?.split(';') ?? const <String>[])
         exit.trim(),

@@ -333,8 +333,11 @@ final class const RouteStep({
   /// Which exit of a roundabout to take, counted from 1.
   final int? roundaboutExit,
 
-  /// The name of the road.
+  /// The name of the road, or its number if it has no name.
   final String? roadName,
+
+  /// The number of the road, such as `A 3; E 35`.
+  final String? roadNumber,
 
   /// The names or numbers of the exits.
   final List<String> exits = const [],
@@ -360,6 +363,7 @@ final class const RouteStep({
     maneuverModifier: maneuverModifier,
     roundaboutExit: roundaboutExit,
     roadName: roadName,
+    roadNumber: roadNumber,
     exits: exits,
     drivingSide: drivingSide,
     visualInstructions: visualInstructions,
