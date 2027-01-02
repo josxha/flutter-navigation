@@ -2,10 +2,11 @@
 
 - **Both packages have the same version, and are released together**, with one tag such as
   `v0.1.0-dev.1`. They change together, and `maplibre_navigation` exports the engine.
-- **`publish.yml` publishes them for the tag**, the engine first, and then creates the GitHub
-  release from both changelogs. A version with a `-` is a pre-release.
-- **Nothing is published before all checks of `ci.yml` and the dry run of both packages pass**,
-  as a version on pub.dev can't be replaced. The tag has to be on `main`.
+- **`publish.yml` publishes them for the tag**, the engine first. There is no GitHub release, as
+  the changelogs are on pub.dev.
+- **Nothing is published before the format, the analyzer, the tests and the dry run of both
+  packages pass**, as a version on pub.dev can't be replaced. The tag has to be on `main`, where
+  `ci.yml` runs the slow checks: the test on a map and the builds for phones.
 - **A `-dev` version of `maplibre_navigation` only takes the engine of the same version**,
   such as `'>=0.1.0-dev.1 <0.1.0-dev.2'`. Any of them can break, and `^` would allow all
   versions below 0.2.0. pub.dev warns about an exact version, but not about this range.
