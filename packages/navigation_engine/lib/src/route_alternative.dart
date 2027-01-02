@@ -7,6 +7,8 @@ import 'package:navigation_engine/src/off_route_rule.dart';
 import 'package:navigation_engine/src/route.dart';
 
 /// Another route that the user can take instead of the current one.
+///
+/// {@category Routes}
 final class RouteAlternative {
   new _({
     required this.route,

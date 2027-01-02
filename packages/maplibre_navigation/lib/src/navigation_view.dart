@@ -12,6 +12,8 @@ import 'package:navigation_engine/navigation_engine.dart';
 ///
 /// To change more of the map than its [mapStyle], use a [NavigationLayer] in
 /// your own [MapLibreMap].
+///
+/// {@category Map}
 class const NavigationView({
   /// The trip to show. Start it with [NavigationController.start], or with
   /// [NavigationController.startFreeDrive] without a route.

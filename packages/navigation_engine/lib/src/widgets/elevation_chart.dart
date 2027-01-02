@@ -6,6 +6,8 @@ import 'package:navigation_engine/src/widgets/navigation_labels.dart';
 import 'package:navigation_engine/src/widgets/navigation_style.dart';
 
 /// The elevations along a route, with the place of the user.
+///
+/// {@category Elevations}
 class const ElevationChart({
   /// The elevations to show.
   required final ElevationProfile profile,

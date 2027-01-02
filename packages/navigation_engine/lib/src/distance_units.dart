@@ -1,6 +1,8 @@
 import 'package:navigation_engine/src/segment_annotation.dart';
 
 /// The units of distances and speeds.
+///
+/// {@category Languages and units}
 enum DistanceUnits {
   /// Meters, kilometers and km/h.
   metric('m', 1, 'km', 1000, .kilometersPerHour),

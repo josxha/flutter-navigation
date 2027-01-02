@@ -168,7 +168,7 @@ class _StartPageState extends State<StartPage> {
     final settings = _settings;
     final alternatives = route == null
         ? const <NavigationRoute>[]
-        : _alternatives;
+        : [for (final route in _alternatives) settings.traffic.addTo(route)];
     final Stream<DeviceLocation>? locations;
     try {
       locations = settings.locationSource == .gps
@@ -184,13 +184,14 @@ class _StartPageState extends State<StartPage> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => NavigationPage(
-          route: route,
+          route: route == null ? null : settings.traffic.addTo(route),
           start: route?.geometry.first ?? settings.start ?? _center,
           alternatives: alternatives,
           locations: locations,
           isDriving: settings.locationSource == .drive,
           speedFactor: settings.speed.toDouble(),
           options: settings.options,
+          traffic: settings.traffic,
           map: settings.map!,
         ),
       ),
@@ -243,6 +244,13 @@ class _StartPageState extends State<StartPage> {
 
   Widget _buildMap(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final style = _settings.map!.isDark
+        ? NavigationStyle.dark
+        : const NavigationStyle();
+    final route = switch (_route) {
+      final route? => _settings.traffic.addTo(route),
+      null => null,
+    };
     return MapLibreMap(
       options: MapOptions(
         style: _settings.map!.style,
@@ -264,7 +272,7 @@ class _StartPageState extends State<StartPage> {
       layers: [
         PolylineLayer(
           polylines: [
-            if (_route case final route?)
+            if (route != null)
               Feature(
                 geometry: LineString.from([
                   for (final point in route.geometry) point.toGeographic(),
@@ -275,6 +283,27 @@ class _StartPageState extends State<StartPage> {
           width: const .literal(6),
           anchor: const .belowLabels(),
         ),
+        for (final (congestion, color) in [
+          (Congestion.moderate, style.moderateTrafficColor),
+          (Congestion.heavy, style.heavyTrafficColor),
+          (Congestion.severe, style.severeTrafficColor),
+        ])
+          PolylineLayer(
+            polylines: [
+              if (route != null)
+                for (final (i, annotation) in route.annotations.indexed)
+                  if (annotation.congestion == congestion)
+                    Feature(
+                      geometry: LineString.from([
+                        route.geometry[i].toGeographic(),
+                        route.geometry[i + 1].toGeographic(),
+                      ]),
+                    ),
+            ],
+            color: .literal(color),
+            width: const .literal(6),
+            anchor: const .belowLabels(),
+          ),
         for (final (point, color) in [
           (_settings.start, colors.primary),
           (_settings.destination, const Color(0xFFC62828)),

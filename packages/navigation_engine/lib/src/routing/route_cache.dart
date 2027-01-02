@@ -7,6 +7,8 @@ import 'package:navigation_engine/src/route.dart';
 /// come again. Several routing services can share one.
 ///
 /// It also shares a request that is still running, and forgets one that fails.
+///
+/// {@category Routing services}
 class RouteCache {
   /// Creates an empty cache.
   new({this.maxRequests = 20, this.maxAge = const Duration(minutes: 10)});

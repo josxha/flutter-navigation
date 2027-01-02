@@ -45,8 +45,9 @@ Ferrostar is the reference for the behavior (`common/ferrostar` in
   The user stays on the line then, so the distance to it tells nothing. The place where
   the user turned is the start, as the error of the GPS adds up otherwise.
 - **Off-route is checked with the new location.** Ferrostar checks the one before.
-- **Without GPS, the position moves on with the last speed**, for 2 minutes at
-  most and marked as estimated. Locations that are less accurate than 50 m count
+- **Without GPS, the position moves on with the last speed** by default, for 2 minutes
+  at most and marked as estimated. `PositionEstimation` is sealed, so that other ways
+  can follow. Locations that are less accurate than 50 m count
   as no GPS, as phones report such ones in tunnels. The session has no timer, so
   it stays a plain calculation. The controller calls for the estimates.
 - **An estimate never changes the trip.** The next location continues from the

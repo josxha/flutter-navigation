@@ -5,6 +5,8 @@ import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 
 /// Whether the user follows the route.
+///
+/// {@category Navigation}
 enum TripStatus {
   /// The user is on the route.
   onRoute,
@@ -17,6 +19,8 @@ enum TripStatus {
 }
 
 /// Where the user is on the trip.
+///
+/// {@category Navigation}
 final class const TripState({
   /// The route that the user follows.
   required final NavigationRoute route,

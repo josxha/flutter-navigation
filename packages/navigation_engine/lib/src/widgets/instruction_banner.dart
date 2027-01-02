@@ -13,6 +13,8 @@ import 'package:navigation_engine/src/widgets/step_list.dart';
 /// With [onExpandedChanged], a tap shows the steps after it. The list then
 /// takes the height that it gets, so limit it, for example with a [Flexible]
 /// in a [Column].
+///
+/// {@category Widgets}
 class const InstructionBanner({
   /// The state of the trip, or null before the first location.
   required final TripState? state,

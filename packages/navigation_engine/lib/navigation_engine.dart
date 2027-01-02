@@ -11,6 +11,7 @@ export 'src/instruction.dart';
 export 'src/navigation_controller.dart';
 export 'src/navigation_session.dart';
 export 'src/off_route_rule.dart';
+export 'src/position_estimation.dart';
 export 'src/route.dart' hide RouteMatch;
 export 'src/route_alternative.dart';
 export 'src/routing/elevation_service.dart';

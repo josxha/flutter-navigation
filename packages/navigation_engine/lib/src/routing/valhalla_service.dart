@@ -7,6 +7,8 @@ import 'package:navigation_engine/src/routing/routing_service.dart';
 
 /// Requests routes from a [Valhalla](https://valhalla.github.io/valhalla/)
 /// server.
+///
+/// {@category Routing services}
 class ValhallaService extends RoutingService {
   /// Creates the service for a server.
   const new({

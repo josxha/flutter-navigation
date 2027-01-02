@@ -2,6 +2,8 @@ import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/widgets/navigation_labels.dart';
 
 /// The texts of the widgets in German.
+///
+/// {@category Languages and units}
 class const GermanLabels({
   super.units,
   super.speedUnit,
@@ -115,6 +117,8 @@ class const GermanLabels({
 }
 
 /// The texts of the widgets in Spanish.
+///
+/// {@category Languages and units}
 class const SpanishLabels({
   super.units,
   super.speedUnit,
@@ -228,6 +232,8 @@ class const SpanishLabels({
 }
 
 /// The texts of the widgets in French.
+///
+/// {@category Languages and units}
 class const FrenchLabels({
   super.units,
   super.speedUnit,
@@ -341,6 +347,8 @@ class const FrenchLabels({
 }
 
 /// The texts of the widgets in Italian.
+///
+/// {@category Languages and units}
 class const ItalianLabels({
   super.units,
   super.speedUnit,
@@ -454,6 +462,8 @@ class const ItalianLabels({
 }
 
 /// The texts of the widgets in Dutch.
+///
+/// {@category Languages and units}
 class const DutchLabels({
   super.units,
   super.speedUnit,
@@ -567,6 +577,8 @@ class const DutchLabels({
 }
 
 /// The texts of the widgets in Polish.
+///
+/// {@category Languages and units}
 class const PolishLabels({
   super.units,
   super.speedUnit,
@@ -680,6 +692,8 @@ class const PolishLabels({
 }
 
 /// The texts of the widgets in Portuguese, as in Portugal.
+///
+/// {@category Languages and units}
 class const PortugueseLabels({
   super.units,
   super.speedUnit,
@@ -793,6 +807,8 @@ class const PortugueseLabels({
 }
 
 /// The texts of the widgets in Portuguese, as in Brazil.
+///
+/// {@category Languages and units}
 class const BrazilianLabels({
   super.units,
   super.speedUnit,

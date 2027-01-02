@@ -4,6 +4,8 @@ import 'package:navigation_engine/src/widgets/navigation_labels.dart';
 import 'package:navigation_engine/src/widgets/navigation_style.dart';
 
 /// The speed of the user, in another color above the speed limit.
+///
+/// {@category Widgets}
 class const Speedometer({
   /// The speed in meters per second.
   required final double speed,

@@ -19,12 +19,16 @@ import 'package:navigation_engine/src/trip_state.dart';
 /// Requests routes from the location [from] over the [waypoints] that are left,
 /// with the one to follow first and alternatives after it. Returns an empty
 /// list if there is none.
+///
+/// {@category Navigation}
 typedef RouteRequest = Future<List<NavigationRoute>> Function(
   DeviceLocation from,
   List<RoutePoint> waypoints,
 );
 
 /// Requests the traffic lights and signs along [route], in any order.
+///
+/// {@category Navigation}
 typedef TrafficControlRequest = Future<List<TrafficControl>> Function(
   NavigationRoute route,
 );
@@ -34,6 +38,8 @@ typedef TrafficControlRequest = Future<List<TrafficControl>> Function(
 /// It notifies its listeners whenever the trip changes, estimates the position
 /// while there is no location, and requests a new route when the user leaves
 /// the current one.
+///
+/// {@category Navigation}
 class NavigationController extends ChangeNotifier {
   /// Creates a controller. Call [start] to navigate.
   new({
@@ -46,6 +52,7 @@ class NavigationController extends ChangeNotifier {
     this.alternativesInterval,
     this.followsAlternatives = true,
     this.requestTrafficControls,
+    this.estimateAfter = const Duration(seconds: 3),
     this.gpsTimeout = const Duration(seconds: 10),
   });
 
@@ -89,11 +96,12 @@ class NavigationController extends ChangeNotifier {
   /// Without it, the [trafficControls] are those that came with the route.
   final TrafficControlRequest? requestTrafficControls;
 
+  /// How long to wait for a location before the controller estimates the
+  /// position. [NavigationSession.estimation] decides how.
+  final Duration estimateAfter;
+
   /// How long to wait for a location until the [gpsSignal] is lost.
   final Duration gpsTimeout;
-
-  /// How long to wait for a location before the controller estimates.
-  static const _patience = Duration(seconds: 3);
 
   NavigationSession? _session;
   StreamSubscription<DeviceLocation>? _subscription;
@@ -466,7 +474,7 @@ class NavigationController extends ChangeNotifier {
     final last = session?.state;
     if (session == null || last == null) return;
     final elapsed = _sinceLocation.elapsed;
-    if (elapsed < _patience) return;
+    if (elapsed < estimateAfter) return;
     final state = session.estimate(last.location.time.add(elapsed))!;
     if (state.isEstimated && state.distanceOnRoute != _state?.distanceOnRoute) {
       _setState(state);

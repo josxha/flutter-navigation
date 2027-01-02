@@ -97,6 +97,16 @@ class const StartPanel({
                     ),
                   ),
                 _Section(
+                  title: texts.traffic,
+                  child: _Choice(
+                    values: TrafficSource.values,
+                    selected: settings.traffic,
+                    label: texts.trafficSource,
+                    onChanged: (traffic) =>
+                        onChanged(settings.copyWith(traffic: traffic)),
+                  ),
+                ),
+                _Section(
                   title: texts.map,
                   child: _Menu(
                     values: MapChoice.values,

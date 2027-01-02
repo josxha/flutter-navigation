@@ -382,7 +382,7 @@ void main() {
     test('moves on with the last speed for a limited time', () {
       final session = NavigationSession(
         corner,
-        maxEstimation: const Duration(seconds: 40),
+        estimation: const .lastSpeed(maxDuration: Duration(seconds: 40)),
       )..update(location(at(0, 200), speed: 15));
       var state = session.estimate(after(10))!;
       expect(state.isEstimated, isTrue);
@@ -402,6 +402,40 @@ void main() {
         ..update(location(at(0, 100)))
         ..update(location(at(0, 120), seconds: 1, speed: -1));
       expect(session.estimate(after(6))!.distanceOnRoute, closeTo(220, 1));
+    });
+
+    test('goes on with the speed of the route', () {
+      // The route takes 1 s for 10 m.
+      final session = NavigationSession(
+        corner,
+        estimation: const .routeSpeed(maxDuration: Duration(seconds: 50)),
+      )..update(location(at(0, 400), speed: 3));
+      double estimate(int seconds) =>
+          session.estimate(after(seconds))!.distanceOnRoute;
+      expect(estimate(5), closeTo(450, 1));
+      expect(estimate(40), closeTo(800, 1));
+      expect(estimate(50), closeTo(900, 1));
+      expect(estimate(1000), closeTo(900, 1));
+    });
+
+    test('does not move a user who stood', () {
+      final session = NavigationSession(
+        corner,
+        estimation: const .routeSpeed(),
+      )..update(location(at(0, 400), speed: 0));
+      expect(session.estimate(after(60))!.distanceOnRoute, closeTo(400, 1));
+    });
+
+    test('can stay at the last location', () {
+      final session = NavigationSession(corner, estimation: const .none())
+        ..update(location(at(0, 200), speed: 10));
+      for (final state in [
+        session.estimate(after(60))!,
+        session.update(location(at(300, 100), seconds: 5, accuracy: 800)),
+      ]) {
+        expect(state.isEstimated, isFalse);
+        expect(state.distanceOnRoute, closeTo(200, 1));
+      }
     });
 
     test('never arrives', () {

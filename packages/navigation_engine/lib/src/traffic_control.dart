@@ -2,6 +2,8 @@ import 'package:meta/meta.dart';
 
 /// A traffic light or a sign that the user has to watch, at a place of the
 /// route.
+///
+/// {@category Traffic and speed limits}
 @immutable
 final class const TrafficControl({
   /// What it is.
@@ -21,6 +23,8 @@ final class const TrafficControl({
 }
 
 /// What kind of [TrafficControl] it is.
+///
+/// {@category Traffic and speed limits}
 enum TrafficControlType {
   /// A traffic light.
   trafficLight,

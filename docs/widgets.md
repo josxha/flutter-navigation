@@ -16,7 +16,7 @@ controller.start(NavigationSession(route), locations);
 
 `controller.state` is the state of the trip. The controller also
 [estimates the position](engine.md#without-gps) when no location arrives for 3
-seconds.
+seconds, which `estimateAfter` changes.
 
 ### A new route
 

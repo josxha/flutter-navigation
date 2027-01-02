@@ -28,6 +28,7 @@ class const NavigationPage({
   /// How much faster than in reality the simulation is.
   required final double speedFactor,
   required final RouteOptions options,
+  required final TrafficSource traffic,
   required final MapChoice map,
   super.key,
 }) extends StatefulWidget {
@@ -38,9 +39,7 @@ class const NavigationPage({
 class _NavigationPageState extends State<NavigationPage> {
   late final _voice = Voice(widget.options.language.tag);
   late final NavigationController _controller = NavigationController(
-    requestRoute: (from, waypoints) => createRouting(
-      widget.options,
-    ).reroute(from, waypoints, alternatives: 2),
+    requestRoute: _requestRoute,
     requestTrafficControls: _requestTrafficControls,
     onSpokenInstruction: (instruction) =>
         unawaited(_voice.speak(instruction.text)),
@@ -80,6 +79,16 @@ class _NavigationPageState extends State<NavigationPage> {
     unawaited(_simulatedLocations.close());
     unawaited(_voice.stop());
     super.dispose();
+  }
+
+  Future<List<NavigationRoute>> _requestRoute(
+    DeviceLocation from,
+    List<RoutePoint> waypoints,
+  ) async {
+    final routes = await createRouting(
+      widget.options,
+    ).reroute(from, waypoints, alternatives: 2);
+    return [for (final route in routes) widget.traffic.addTo(route)];
   }
 
   Future<List<TrafficControl>> _requestTrafficControls(

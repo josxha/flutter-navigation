@@ -1,0 +1,21 @@
+# The topics that `{@category …}` in the doc comments refers to.
+dartdoc:
+  categories:
+    "Navigation": { markdown: "doc/navigation.md" }
+    "Routes": { markdown: "doc/routes.md" }
+    "Routing services": { markdown: "doc/routing-services.md" }
+    "Traffic and speed limits": { markdown: "doc/traffic.md" }
+    "Elevations": { markdown: "doc/elevations.md" }
+    "Simulation and recording": { markdown: "doc/simulation.md" }
+    "Widgets": { markdown: "doc/widgets.md" }
+    "Languages and units": { markdown: "doc/languages.md" }
+  categoryOrder:
+    - "Navigation"
+    - "Routes"
+    - "Routing services"
+    - "Traffic and speed limits"
+    - "Elevations"
+    - "Simulation and recording"
+    - "Widgets"
+    - "Languages and units"
+  showUndocumentedCategories: true

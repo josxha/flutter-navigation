@@ -1,4 +1,6 @@
 /// Something that disturbs the traffic, such as an accident.
+///
+/// {@category Traffic and speed limits}
 final class const Incident({
   /// Identifies the incident.
   required final String id,
@@ -35,6 +37,8 @@ final class const Incident({
 });
 
 /// What kind of [Incident] it is.
+///
+/// {@category Traffic and speed limits}
 enum IncidentType {
   /// An accident.
   accident('accident'),
@@ -79,6 +83,8 @@ enum IncidentType {
 }
 
 /// How much an [Incident] affects the traffic.
+///
+/// {@category Traffic and speed limits}
 enum IncidentImpact {
   /// The service doesn't know.
   unknown,

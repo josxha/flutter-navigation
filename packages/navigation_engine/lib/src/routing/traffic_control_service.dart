@@ -15,6 +15,8 @@ import 'package:navigation_engine/src/traffic_control.dart';
 ///
 /// Use [ValhallaTrafficControlService], or extend this class for another
 /// service.
+///
+/// {@category Traffic and speed limits}
 abstract class TrafficControlService {
   /// Sets what all services have in common.
   const new({
@@ -106,6 +108,8 @@ abstract class TrafficControlService {
 /// Requests the traffic lights from a
 /// [Valhalla](https://valhalla.github.io/valhalla/api/map-matching/api-reference/)
 /// server, which has no signs.
+///
+/// {@category Traffic and speed limits}
 class ValhallaTrafficControlService extends TrafficControlService {
   /// Creates the service for a server. Valhalla allows 200 km for each request
   /// by default.

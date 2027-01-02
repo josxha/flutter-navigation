@@ -17,6 +17,9 @@ class const AppTexts({
   required final String simulationSpeed,
   required final String driveAnywhere,
   required final String driveHint,
+  required final String traffic,
+  required final String noTraffic,
+  required final String simulatedTraffic,
   required final String map,
   required final String imagery,
   required final String routingService,
@@ -61,6 +64,11 @@ class const AppTexts({
     .gps => 'GPS',
   };
 
+  String trafficSource(TrafficSource source) => switch (source) {
+    .none => noTraffic,
+    .simulation => simulatedTraffic,
+  };
+
   String point(TripPoint point) => switch (point) {
     .start => startPoint,
     .destination => destination,
@@ -101,6 +109,9 @@ const _english = AppTexts(
   driveHint:
       'Steer with the joystick, or use the arrow keys. Leave the route to '
       'get a new one.',
+  traffic: 'Traffic',
+  noTraffic: 'None',
+  simulatedTraffic: 'Simulated',
   map: 'Map',
   imagery: 'Mapterhorn imagery in 3D',
   routingService: 'Routing service',
@@ -149,6 +160,9 @@ const _german = AppTexts(
   driveHint:
       'Lenke mit dem Joystick oder den Pfeiltasten. Verlasse die Route, um '
       'eine neue zu bekommen.',
+  traffic: 'Verkehr',
+  noTraffic: 'Keiner',
+  simulatedTraffic: 'Simuliert',
   map: 'Karte',
   imagery: 'Mapterhorn-Luftbilder in 3D',
   routingService: 'Routing-Dienst',
@@ -198,6 +212,9 @@ const _spanish = AppTexts(
   driveHint:
       'Gira con el joystick o con las flechas del teclado. Sal de la ruta '
       'para recibir una nueva.',
+  traffic: 'Tráfico',
+  noTraffic: 'Ninguno',
+  simulatedTraffic: 'Simulado',
   map: 'Mapa',
   imagery: 'Imágenes de Mapterhorn en 3D',
   routingService: 'Servicio de rutas',
@@ -247,6 +264,9 @@ const _french = AppTexts(
   driveHint:
       'Tournez avec le joystick ou les flèches du clavier. Quittez '
       'l’itinéraire pour en obtenir un nouveau.',
+  traffic: 'Trafic',
+  noTraffic: 'Aucun',
+  simulatedTraffic: 'Simulé',
   map: 'Carte',
   imagery: 'Images de Mapterhorn en 3D',
   routingService: 'Service d’itinéraires',
@@ -296,6 +316,9 @@ const _italian = AppTexts(
   driveHint:
       'Sterza con il joystick o con le frecce della tastiera. Esci dal '
       'percorso per riceverne uno nuovo.',
+  traffic: 'Traffico',
+  noTraffic: 'Nessuno',
+  simulatedTraffic: 'Simulato',
   map: 'Mappa',
   imagery: 'Immagini di Mapterhorn in 3D',
   routingService: 'Servizio di percorsi',
@@ -345,6 +368,9 @@ const _dutch = AppTexts(
   driveHint:
       'Stuur met de joystick of de pijltjestoetsen. Verlaat de route om een '
       'nieuwe te krijgen.',
+  traffic: 'Verkeer',
+  noTraffic: 'Geen',
+  simulatedTraffic: 'Gesimuleerd',
   map: 'Kaart',
   imagery: 'Mapterhorn-luchtfoto’s in 3D',
   routingService: 'Routedienst',
@@ -394,6 +420,9 @@ const _polish = AppTexts(
   driveHint:
       'Skręcaj joystickiem lub strzałkami na klawiaturze. Zjedź z trasy, '
       'aby otrzymać nową.',
+  traffic: 'Ruch drogowy',
+  noTraffic: 'Brak',
+  simulatedTraffic: 'Symulowany',
   map: 'Mapa',
   imagery: 'Zdjęcia Mapterhorn w 3D',
   routingService: 'Usługa wyznaczania tras',
@@ -443,6 +472,9 @@ const _portuguese = AppTexts(
   driveHint:
       'Vire com o joystick ou com as setas do teclado. Saia do percurso '
       'para receber um novo.',
+  traffic: 'Trânsito',
+  noTraffic: 'Nenhum',
+  simulatedTraffic: 'Simulado',
   map: 'Mapa',
   imagery: 'Imagens do Mapterhorn em 3D',
   routingService: 'Serviço de percursos',
@@ -492,6 +524,9 @@ const _brazilian = AppTexts(
   driveHint:
       'Vire com o joystick ou com as setas do teclado. Saia da rota para '
       'receber uma nova.',
+  traffic: 'Trânsito',
+  noTraffic: 'Nenhum',
+  simulatedTraffic: 'Simulado',
   map: 'Mapa',
   imagery: 'Imagens do Mapterhorn em 3D',
   routingService: 'Serviço de rotas',

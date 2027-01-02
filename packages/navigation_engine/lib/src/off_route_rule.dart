@@ -7,6 +7,8 @@ import 'package:navigation_engine/src/device_location.dart';
 ///
 /// By default, this depends on the distance. Extend this class and override
 /// [isOffRoute] for a rule of your own.
+///
+/// {@category Navigation}
 class const OffRouteRule({
   /// How far the user can be from the route, in meters.
   final double maxDistance = 50,

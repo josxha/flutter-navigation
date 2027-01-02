@@ -13,6 +13,8 @@ import 'package:navigation_engine/src/routing/send_request.dart';
 /// Requests the elevations of a route.
 ///
 /// Use [ValhallaElevationService], or extend this class for another service.
+///
+/// {@category Elevations}
 abstract class ElevationService {
   /// Sets what all services have in common.
   const new({
@@ -101,6 +103,8 @@ abstract class ElevationService {
 
 /// Requests the elevations from a [Valhalla](https://valhalla.github.io/valhalla/api/elevation/api-reference/)
 /// server.
+///
+/// {@category Elevations}
 class ValhallaElevationService extends ElevationService {
   /// Creates the service for a server.
   const new({

@@ -1,0 +1,11 @@
+# The topics that `{@category …}` in the doc comments refers to.
+dartdoc:
+  categories:
+    "Map": { markdown: "doc/map.md" }
+    "Camera": { markdown: "doc/camera.md" }
+    "Conversions": { markdown: "doc/conversions.md" }
+  categoryOrder:
+    - "Map"
+    - "Camera"
+    - "Conversions"
+  showUndocumentedCategories: true

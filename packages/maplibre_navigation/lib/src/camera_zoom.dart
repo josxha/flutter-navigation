@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:navigation_engine/navigation_engine.dart';
 
 /// How close the camera is while it follows the user.
+///
+/// {@category Camera}
 @immutable
 sealed class const CameraZoom() {
   /// The same [zoom] everywhere.
@@ -54,6 +56,8 @@ final class const _CloserZoom(
 }
 
 /// The same zoom everywhere.
+///
+/// {@category Camera}
 final class const FixedZoom(
   /// The zoom.
   final double zoom,
@@ -70,6 +74,8 @@ final class const FixedZoom(
 
 /// A zoom that depends on the speed and the next maneuver. Without both, it is
 /// always [max].
+///
+/// {@category Camera}
 final class const DynamicZoom({
   /// The zoom close to a maneuver, and at a low speed.
   final double max = 17,
@@ -151,6 +157,8 @@ final class const DynamicZoom({
 double _smaller(double a, double b) => a < b ? a : b;
 
 /// The speed that a [DynamicZoom] uses.
+///
+/// {@category Camera}
 enum ZoomSpeed {
   /// The speed that the routing service expects on the road, but not more than
   /// the speed limit. The zoom doesn't change at a traffic light.

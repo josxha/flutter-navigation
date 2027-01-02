@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:navigation_engine/src/device_location.dart';
 import 'package:navigation_engine/src/off_route_rule.dart';
+import 'package:navigation_engine/src/position_estimation.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/trip_state.dart';
 
@@ -9,6 +10,8 @@ import 'package:navigation_engine/src/trip_state.dart';
 ///
 /// Call [update] with each location of the device. Without a location for some
 /// time, such as in a tunnel, call [estimate].
+///
+/// {@category Navigation}
 final class NavigationSession {
   /// Starts a trip, or goes on with a saved one.
   ///
@@ -19,7 +22,7 @@ final class NavigationSession {
     this.offRouteRule = const OffRouteRule(),
     this.arrivalDistance = 30,
     this.maxAccuracy = 50,
-    this.maxEstimation = const Duration(minutes: 2),
+    this.estimation = const .lastSpeed(),
     Map<String, Object?>? savedTrip,
   }) : _trip = switch (savedTrip) {
          null => null,
@@ -37,8 +40,8 @@ final class NavigationSession {
   /// meters, and estimates the position instead.
   final double maxAccuracy;
 
-  /// How long [estimate] moves the user without a location.
-  final Duration maxEstimation;
+  /// How [estimate] moves the user without a location.
+  final PositionEstimation estimation;
 
   NavigationRoute _route;
   _Trip? _trip;
@@ -89,12 +92,11 @@ final class NavigationSession {
     return _stateOf(_trip = _move(trip, location));
   }
 
-  /// Estimates where the user is at [time], with the last speed along the
-  /// route.
+  /// Estimates where the user is at [time] along the route, see [estimation].
   ///
   /// Call it about once per second while there is no location. It doesn't
   /// change the session, and the next location corrects the position. The user
-  /// doesn't move farther after [maxEstimation], and never arrives this way.
+  /// never arrives this way.
   ///
   /// Null before the first location.
   TripState? estimate(DateTime time) {
@@ -104,11 +106,16 @@ final class NavigationSession {
     if (trip.isOffRoute || trip.isArrived || speed == null) {
       return _stateOf(trip);
     }
-    var elapsed = time.difference(trip.location.time);
+    final elapsed = time.difference(trip.location.time);
     if (elapsed <= Duration.zero) return _stateOf(trip);
-    if (elapsed > maxEstimation) elapsed = maxEstimation;
-    final seconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
-    final distance = min(_route.distance, trip.distance + speed * seconds);
+    final estimated = estimation.distanceAfter(
+      elapsed,
+      route: _route,
+      distance: trip.distance,
+      speed: speed,
+    );
+    if (estimated == null) return _stateOf(trip);
+    final distance = min(_route.distance, estimated);
     return _stateOf(
       trip.copyWith(distance: distance, step: _stepAt(distance, trip.step)),
       isEstimated: true,

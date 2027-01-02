@@ -19,6 +19,8 @@ import 'package:navigation_engine/src/widgets/trip_progress_bar.dart';
 ///
 /// Put it above any map in a [Stack], with the size of the map. Gestures
 /// between its parts go to the map.
+///
+/// {@category Widgets}
 class const NavigationOverlay({
   /// The trip to show.
   required final NavigationController controller,
@@ -327,9 +329,11 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
         speedLimit,
       _ => null,
     };
-    // An estimate only has the speed of some time ago.
+    // Without locations, there is only the speed of some time ago.
     final speed =
-        state != null && (state.isEstimated || state.status == .arrived)
+        widget.controller.gpsSignal == .lost ||
+            (state?.isEstimated ?? false) ||
+            state?.status == .arrived
         ? null
         : widget.controller.location?.knownSpeed;
     const signHeight = SpeedLimitSign.maxHeight;

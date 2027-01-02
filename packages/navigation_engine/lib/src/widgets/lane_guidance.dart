@@ -5,6 +5,8 @@ import 'package:navigation_engine/src/widgets/maneuver_icon.dart';
 
 /// The lanes of the road from left to right, with the ones to take
 /// highlighted.
+///
+/// {@category Widgets}
 class const LaneGuidance({
   /// The lanes from left to right.
   required final List<Lane> lanes,

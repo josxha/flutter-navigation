@@ -1,4 +1,6 @@
 /// How well the device knows where the user is.
+///
+/// {@category Navigation}
 enum GpsSignal {
   /// The locations arrive, and are accurate enough.
   good,

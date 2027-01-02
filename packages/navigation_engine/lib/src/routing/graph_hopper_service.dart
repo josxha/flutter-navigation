@@ -11,6 +11,8 @@ import 'package:navigation_engine/src/routing/routing_service.dart';
 ///
 /// This class asks for the instructions of a stop at every point, also where
 /// [RoutePoint.isStop] is false.
+///
+/// {@category Routing services}
 class GraphHopperService extends RoutingService {
   /// Creates the service for a server.
   const new({

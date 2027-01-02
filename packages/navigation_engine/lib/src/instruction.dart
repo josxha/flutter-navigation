@@ -1,4 +1,6 @@
 /// Something to say before a maneuver.
+///
+/// {@category Routes}
 final class const SpokenInstruction({
   /// The text for a text-to-speech engine.
   required final String text,
@@ -11,6 +13,8 @@ final class const SpokenInstruction({
 });
 
 /// Something to show before a maneuver, usually as a banner.
+///
+/// {@category Routes}
 final class const VisualInstruction({
   /// The most important part.
   required final InstructionContent primary,
@@ -26,6 +30,8 @@ final class const VisualInstruction({
 });
 
 /// One line of a [VisualInstruction].
+///
+/// {@category Routes}
 final class const InstructionContent({
   /// The text to show.
   required final String text,
@@ -47,6 +53,8 @@ final class const InstructionContent({
 });
 
 /// A lane before a maneuver.
+///
+/// {@category Routes}
 final class const Lane({
   /// Whether the lane leads along the route.
   required final bool isActive,
@@ -59,6 +67,8 @@ final class const Lane({
 });
 
 /// The kind of a maneuver. [ManeuverModifier] has its direction.
+///
+/// {@category Routes}
 enum ManeuverType {
   /// A turn.
   turn('turn'),
@@ -115,6 +125,8 @@ enum ManeuverType {
 }
 
 /// The direction of a maneuver.
+///
+/// {@category Routes}
 enum ManeuverModifier {
   /// Turn around.
   uTurn('uturn'),

@@ -16,6 +16,9 @@
 - **Codecov gets the coverage of the unit tests and of the test on a map**, with a flag
   for each, as the map code only runs in the second. It never fails a pull request.
   It needs the secret `CODECOV_TOKEN`.
+- **The API docs on pub.dev are grouped by topic.** Each public declaration has a
+  `{@category …}` from the `dartdoc_options.yaml` of its package. The pages in `doc/`
+  only link to the docs site, so that it stays the one place that explains things.
 - **Screenshots have no copyright notice below them**, as they only show what the
   packages do.
 - **The demo is a WebAssembly build** without the headers for threads, which GitHub

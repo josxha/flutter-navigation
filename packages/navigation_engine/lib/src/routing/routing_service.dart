@@ -24,6 +24,8 @@ import 'package:navigation_engine/src/routing/send_request.dart';
 ///
 /// final controller = NavigationController(requestRoute: routing.reroute);
 /// ```
+///
+/// {@category Routing services}
 abstract class RoutingService {
   /// Sets what all services have in common.
   const new({

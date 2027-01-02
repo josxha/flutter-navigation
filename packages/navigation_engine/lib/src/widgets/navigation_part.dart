@@ -1,4 +1,6 @@
 /// A part of the navigation that an app can hide.
+///
+/// {@category Widgets}
 enum NavigationPart {
   /// The next maneuver, at the top.
   instructions,

@@ -60,8 +60,15 @@ tunnel:
 final state = session.estimate(DateTime.now());
 ```
 
-The position moves on with the last speed for up to 2 minutes, and
-`state.isEstimated` is true.
+`state.isEstimated` is true then. `estimation` decides what happens with the position:
+
+| `NavigationSession(route, estimation: …)` | Without a location                         |
+|-------------------------------------------|--------------------------------------------|
+| `.lastSpeed()`, the default               | goes on with the last speed of the user    |
+| `.routeSpeed()`                           | goes on with the expected speed of the road |
+| `.none()`                                 | stays at the last location                 |
+
+The first two stop after 2 minutes, which `maxDuration` changes.
 
 ## Resume a trip
 

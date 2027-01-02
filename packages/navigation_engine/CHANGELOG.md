@@ -3,6 +3,7 @@
 - First version with routes in the OSRM format, progress, instructions, off-route,
   an estimated position without GPS, saved trips, recordings and
   simulated drives.
+- Without GPS, the position goes on with the last speed or the one of the road, or stays.
 - Requests to Valhalla, OSRM, GraphHopper, Mapbox and MapTiler, with an optional cache.
 - `NavigationController` with new routes, alternatives, voice instructions and estimates.
 - Notices when the user drives in the wrong direction, and when the GPS is weak or lost.

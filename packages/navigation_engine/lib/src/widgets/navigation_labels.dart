@@ -13,6 +13,8 @@ import 'package:navigation_engine/src/widgets/translated_labels.dart';
 /// Extend it, or one of the translations, to change texts or to add a language.
 /// The instructions come from the routing service, which usually takes a
 /// language.
+///
+/// {@category Languages and units}
 @immutable
 class const NavigationLabels({
   /// The units of [distance] and [speed].

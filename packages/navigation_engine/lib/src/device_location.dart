@@ -1,6 +1,8 @@
 import 'package:navigation_engine/src/geo.dart';
 
 /// A location of the user, as the device reports it.
+///
+/// {@category Navigation}
 final class const DeviceLocation({
   /// Where the user is.
   required final GeoPoint position,

@@ -1,6 +1,8 @@
 import 'dart:math';
 
 /// The elevations along a route, in meters above the sea.
+///
+/// {@category Elevations}
 final class ElevationProfile {
   /// Creates a profile of [elevations] with the same distance between them,
   /// from the start to the end of a route of [distance] meters.

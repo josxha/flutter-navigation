@@ -16,6 +16,8 @@ import 'package:maplibre_navigation/src/user_motion.dart';
 import 'package:navigation_engine/navigation_engine.dart';
 
 /// What the camera of a [NavigationLayer] shows.
+///
+/// {@category Map}
 enum NavigationCamera {
   /// The user, with the direction of travel on top.
   following,
@@ -29,6 +31,8 @@ enum NavigationCamera {
 
 /// Shows the route and the user of [controller] on a [MapLibreMap], and moves
 /// its camera. Use it in [MapLibreMap.children].
+///
+/// {@category Map}
 class const NavigationLayer({
   /// The trip to show.
   required final NavigationController controller,
