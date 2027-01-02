@@ -102,8 +102,8 @@
   translation is a compile error, as each language is an `AppTexts` with all texts.
 - **The first example is in an English speaking country**, as the app starts in English.
   Each example uses the units of its country, also for the voice.
-- **The traffic of the example is made up, and off by default**, as the free servers
-  have none and nobody should take it for real. It depends on the place only, so that a
+- **The example has made-up traffic too, and none by default**, as the free servers
+  have none, the autobahns are only in Germany, and nobody should take it for real. It depends on the place only, so that a
   new route has the same traffic on the same road.
 - **The car to drive is made of `fill-extrusion` blocks.** The map draws them with the
   right perspective and at the height of the terrain, which a widget or an icon can't

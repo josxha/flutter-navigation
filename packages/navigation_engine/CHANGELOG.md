@@ -10,6 +10,7 @@
 - Events for reached stops, new routes, the GPS signal and alerts.
 - Alerts for traffic jams, incidents and places of your own ahead.
 - The time of arrival follows new traffic during a trip.
+- Traffic jams, road works, closures and warnings on the autobahns in Germany, without a key.
 - Drives without a route, and stops to add or remove during a trip.
 - Widgets for the instructions, lanes, speed, speed limit and progress of a trip. Each
   part can be hidden.

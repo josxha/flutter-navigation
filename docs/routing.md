@@ -106,6 +106,33 @@ ValhallaElevationService(
 )
 ```
 
+## Traffic
+
+Mapbox sends the traffic with the route. `AutobahnTrafficService` adds the traffic jams,
+road works, closures and warnings of the autobahns in Germany to a route of any service
+that sends the numbers of the roads, such as Valhalla and OSRM:
+
+```dart
+final traffic = AutobahnTrafficService();
+
+NavigationController(
+  requestRoute: routing.reroute,
+  requestTraffic: traffic.addTraffic,
+)
+```
+
+The controller adds it to each new route and to the alternatives, and again every 5
+minutes, which `trafficInterval` changes. Traffic jams make the time of arrival later. The
+user gets [alerts](widgets.md#alerts) for what is ahead at that time.
+
+`reports` chooses what to load. Each kind is a request for each autobahn on the route.
+The texts are in German.
+
+The data comes from the [Autobahn GmbH](https://www.autobahn.de), and needs no key. We
+found no terms of use for its API, so ask them before you rely on it in an app.
+
+Extend `TrafficService` for another source. Check first if its terms allow navigation.
+
 ## Traffic lights and signs
 
 The map shows the traffic lights, stop signs, signs to give way and railway crossings
@@ -138,7 +165,8 @@ Nothing has to come from the service that finds the route:
 |--------------------------|-------------------------------------------------------------------|
 | Routes                   | `requestRoute`, or extend [`RoutingService`](#other-services)     |
 | Traffic lights and signs | `requestTrafficControls`, or extend `TrafficControlService`       |
-| Speed limits and traffic | `route.copyWith(annotations: …)`, one for each segment            |
+| Traffic                  | `requestTraffic`, or extend [`TrafficService`](#traffic)          |
+| Speed limits             | `route.copyWith(annotations: …)`, one for each segment            |
 | Incidents                | `route.copyWith(incidents: …)`                                    |
 | Alerts                   | [`findAlerts`](widgets.md#alerts)                                 |
 | Elevations               | `ElevationProfile`, or extend `ElevationService`                  |

@@ -1,5 +1,6 @@
 /// @docImport 'package:navigation_engine/src/routing/routing_service.dart';
 /// @docImport 'package:navigation_engine/src/routing/traffic_control_service.dart';
+/// @docImport 'package:navigation_engine/src/routing/traffic_service.dart';
 library;
 
 import 'dart:async';
@@ -35,6 +36,14 @@ typedef RouteRequest = Future<List<NavigationRoute>> Function(
 ///
 /// {@category Navigation}
 typedef AlertFinder = List<RouteAlert> Function(NavigationRoute route);
+
+/// Adds the current traffic to [route], and returns it with
+/// [NavigationRoute.copyWith].
+///
+/// {@category Navigation}
+typedef TrafficRequest = Future<NavigationRoute> Function(
+  NavigationRoute route,
+);
 
 /// Requests the traffic lights and signs along [route], in any order.
 ///
@@ -77,6 +86,8 @@ class NavigationController extends ChangeNotifier {
     this.alternativesInterval,
     this.followsAlternatives = true,
     this.updatesTraffic = true,
+    this.requestTraffic,
+    this.trafficInterval = const Duration(minutes: 5),
     this.requestTrafficControls,
     this.findAlerts = RouteAlert.of,
     this.alertDistance = 1000,
@@ -129,6 +140,17 @@ class NavigationController extends ChangeNotifier {
   ///
   /// They replace those from [updateRoute], so turn it off if yours are better.
   final bool updatesTraffic;
+
+  /// Adds the traffic to each route that the user gets and to the
+  /// [alternatives], from any source, such as [TrafficService.addTraffic].
+  ///
+  /// It gets the routes as they were before, without what it added the last
+  /// time. Add data of your own here too, as a route from [updateRoute] that is
+  /// a copy of the current one has the old traffic.
+  final TrafficRequest? requestTraffic;
+
+  /// How often to call [requestTraffic] on the same route. Null for only once.
+  final Duration? trafficInterval;
 
   /// Finds the [alerts] of each route. Pass a function of your own to add
   /// others, or one that returns an empty list for none.
@@ -207,6 +229,12 @@ class NavigationController extends ChangeNotifier {
   final _newWaypoints = LatestRequest();
   final _newAlternatives = LatestRequest();
   final _newTrafficControls = LatestRequest();
+  final _newTraffic = LatestRequest();
+
+  final Stopwatch _sinceTraffic = clock.stopwatch();
+
+  /// The routes before [requestTraffic] added something to them.
+  final _withoutTraffic = Expando<NavigationRoute>();
 
   /// All alternatives, also those that the user just passed.
   List<RouteAlternative> _alternatives = const [];
@@ -342,6 +370,7 @@ class NavigationController extends ChangeNotifier {
     _alerts.update(session.route, findAlerts(session.route));
     _compare(alternatives);
     unawaited(_loadTrafficControls(session.route));
+    unawaited(_loadTraffic());
     _sinceAlternatives
       ..reset()
       ..start();
@@ -447,7 +476,15 @@ class NavigationController extends ChangeNotifier {
   ///
   /// Throws an [ArgumentError] if the line of [route] is another one, and a
   /// [StateError] if there is no trip.
-  void updateRoute(NavigationRoute route) {
+  void updateRoute(NavigationRoute route) => _updateRoute(
+    route,
+    [for (final other in _alternatives) other.route],
+  );
+
+  void _updateRoute(
+    NavigationRoute route,
+    List<NavigationRoute> alternatives,
+  ) {
     final session = _session;
     if (session == null) throw StateError('There is no trip.');
     final previous = session.route;
@@ -457,7 +494,7 @@ class NavigationController extends ChangeNotifier {
       _sortTrafficControls(route.trafficControls);
     }
     _alerts.update(route, findAlerts(route));
-    _compare([for (final other in _alternatives) other.route]);
+    _compare(alternatives);
     final state = _state;
     if (state == null) return notifyListeners();
     _state = state.isEstimated
@@ -494,6 +531,7 @@ class NavigationController extends ChangeNotifier {
     _alerts.update(route, findAlerts(route));
     _compare(alternatives);
     unawaited(_loadTrafficControls(route));
+    unawaited(_loadTraffic());
     _events.add(RouteChanged(route: route, reason: reason));
     _nextWaypoint = null;
     _setState(state);
@@ -549,6 +587,7 @@ class NavigationController extends ChangeNotifier {
     _cancelReroute();
     _newWaypoints.cancel();
     _newAlternatives.cancel();
+    _newTraffic.cancel();
     _newTrafficControls.cancel();
   }
 
@@ -663,6 +702,7 @@ class NavigationController extends ChangeNotifier {
         _tookAlternative = false;
         _speak(state!.spokenInstruction);
         unawaited(_requestAlternatives(state));
+        _refreshTraffic(state);
       case .offRoute:
         // The user needs them again after coming back.
         _spoken.clear();
@@ -673,6 +713,8 @@ class NavigationController extends ChangeNotifier {
         }
       case .arrived:
         _speak(state!.spokenInstruction);
+        // The voice can start the next trip.
+        if (!identical(state, _state)) return;
         _cancelReroute();
         _newWaypoints.cancel();
         _stopListening();
@@ -782,11 +824,59 @@ class NavigationController extends ChangeNotifier {
           latest,
           distance: _state!.distanceOnRoute,
         );
-        if (updated != current) return updateRoute(updated);
+        if (updated != current) updateRoute(updated);
       }
       notifyListeners();
+      // The new routes have none yet.
+      unawaited(_loadTraffic());
     } on Object catch (error, stackTrace) {
       _reportError(error, stackTrace);
+    }
+  }
+
+  Future<void> _loadTraffic() async {
+    final requestTraffic = this.requestTraffic;
+    final route = this.route;
+    if (requestTraffic == null || route == null) return;
+    _sinceTraffic
+      ..reset()
+      ..start();
+    Future<NavigationRoute> addTo(NavigationRoute route) async {
+      final plain = _withoutTraffic[route] ?? route;
+      final busy = await requestTraffic(plain);
+      if (busy != plain) _withoutTraffic[busy] = plain;
+      return busy;
+    }
+
+    try {
+      final answer = await _newTraffic.run(
+        () => Future.wait([
+          addTo(route),
+          for (final other in _alternatives) addTo(other.route),
+        ]),
+        timeout: rerouteTimeout,
+      );
+      if (answer == null || _state?.status == .arrived) return;
+      // The app changed the route meanwhile.
+      if (!identical(route, this.route)) return unawaited(_loadTraffic());
+      final [updated, ...others] = answer.$1;
+      _updateRoute(updated, [
+        // The user can have passed some of them meanwhile.
+        for (final RouteAlternative(:route) in _alternatives)
+          others.where(route.hasLineOf).firstOrNull ?? route,
+      ]);
+    } on Object catch (error, stackTrace) {
+      _reportError(error, stackTrace);
+    }
+  }
+
+  void _refreshTraffic(TripState state) {
+    final interval = trafficInterval;
+    if (interval == null || state.status != .onRoute || state.isEstimated) {
+      return;
+    }
+    if (!_newTraffic.isRunning && _sinceTraffic.elapsed >= interval) {
+      unawaited(_loadTraffic());
     }
   }
 

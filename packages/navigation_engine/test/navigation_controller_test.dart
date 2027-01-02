@@ -994,6 +994,119 @@ void main() {
     });
   });
 
+  testWidgets('goes on if the voice starts the next trip', (tester) async {
+    late final NavigationController controller;
+    final next = StreamController<DeviceLocation>(sync: true);
+    controller = NavigationController(
+      onSpokenInstruction: (instruction) {
+        if (instruction.text == 'You have arrived.') {
+          controller.start(NavigationSession(northAndEast), next.stream);
+        }
+      },
+    );
+    start(controller);
+    for (var north = 0.0; north < 1000; north += 100) {
+      send(0, north);
+    }
+    for (var east = 0.0; east <= 1000; east += 100) {
+      send(east, 1000);
+    }
+    expect(controller.state, isNull);
+    next.add(location(at(0, 100)));
+    expect(controller.state!.status, TripStatus.onRoute);
+    controller.dispose();
+    unawaited(next.close());
+  });
+
+  group('requestTraffic', () {
+    final other = routeOf([
+      [at(0, 0), at(0, 500), at(1000, 500), at(1000, 1000)],
+    ]);
+
+    /// Each step takes 60 seconds longer.
+    NavigationRoute slower(NavigationRoute route) => route.copyWith(
+      steps: [
+        for (final step in route.steps)
+          step.copyWith(duration: step.duration + 60),
+      ],
+      incidents: const [Incident(id: 'a', type: .accident, startIndex: 1)],
+    );
+
+    testWidgets('adds the traffic to all routes again', (tester) async {
+      final asked = <NavigationRoute>[];
+      final controller = NavigationController(
+        requestTraffic: (route) async {
+          asked.add(route);
+          return slower(route);
+        },
+        trafficInterval: const Duration(minutes: 1),
+      );
+      start(controller, alternatives: [other]);
+      await tester.pump();
+      expect(asked, [northAndEast, other]);
+      expect(
+        controller.route!.duration,
+        closeTo(northAndEast.duration + 120, 1),
+      );
+      expect(
+        controller.alternatives.single.route.duration,
+        closeTo(other.duration + 60, 1),
+      );
+      send(0, 0);
+      await tester.pump(const Duration(seconds: 59));
+      send(0, 100);
+      await tester.pump();
+      expect(asked, hasLength(2));
+      await tester.pump(const Duration(seconds: 1));
+      send(0, 110);
+      await tester.pump();
+      // The routes without the traffic from before.
+      expect(asked.skip(2), [northAndEast, other]);
+      expect(
+        controller.route!.duration,
+        closeTo(northAndEast.duration + 120, 1),
+      );
+      expect(controller.alerts, hasLength(1));
+
+      controller.chooseAlternative(controller.alternatives.single);
+      await tester.pump();
+      expect(asked.skip(4), [other, northAndEast]);
+      expect(controller.route!.duration, closeTo(other.duration + 60, 1));
+      controller.dispose();
+    });
+
+    testWidgets('keeps the trip after an error or the end', (tester) async {
+      final answers = <Completer<NavigationRoute>>[];
+      final controller = NavigationController(
+        requestTraffic: (_) {
+          answers.add(Completer());
+          return answers.last.future;
+        },
+        onError: (error, _) => errors.add(error),
+      );
+      start(controller);
+      send(0, 0);
+      answers.single.completeError('offline');
+      await tester.pump();
+      expect(errors, ['offline']);
+      expect(controller.route, northAndEast);
+
+      controller.replaceRoute(other);
+      final own = other.copyWith(incidents: const []);
+      controller.updateRoute(own);
+      answers[1].complete(slower(other));
+      await tester.pump();
+      // The data of the app stays.
+      expect(controller.route, own);
+      expect(answers, hasLength(3));
+      controller.stop();
+      answers.last.complete(slower(own));
+      await tester.pump();
+      expect(controller.route, isNull);
+      controller.dispose();
+    });
+  });
+
   group('the traffic', () {
     NavigationRoute busy(NavigationRoute route, {double factor = 3}) =>
         route.copyWith(

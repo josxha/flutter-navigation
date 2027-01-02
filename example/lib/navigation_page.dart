@@ -40,6 +40,7 @@ class _NavigationPageState extends State<NavigationPage> {
   late final _voice = Voice(widget.options.language.tag);
   late final NavigationController _controller = NavigationController(
     requestRoute: _requestRoute,
+    requestTraffic: widget.traffic.service?.addTraffic,
     requestTrafficControls: _requestTrafficControls,
     onSpokenInstruction: (instruction) =>
         unawaited(_voice.speak(instruction.text)),
@@ -91,12 +92,9 @@ class _NavigationPageState extends State<NavigationPage> {
   Future<List<NavigationRoute>> _requestRoute(
     DeviceLocation from,
     List<RoutePoint> waypoints,
-  ) async {
-    final routes = await createRouting(
-      widget.options,
-    ).reroute(from, waypoints, alternatives: 2);
-    return [for (final route in routes) widget.traffic.addTo(route)];
-  }
+  ) => createRouting(
+    widget.options,
+  ).reroute(from, waypoints, alternatives: 2);
 
   Future<List<TrafficControl>> _requestTrafficControls(
     NavigationRoute route,

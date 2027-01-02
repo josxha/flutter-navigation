@@ -2,8 +2,14 @@ import 'dart:math';
 
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 
-/// The same route with made-up traffic and accidents, as the free routing
-/// servers have none.
+/// Made-up traffic, as the free routing servers have none.
+class SimulatedTrafficService() extends TrafficService {
+  @override
+  Future<NavigationRoute> addTraffic(NavigationRoute route) async =>
+      withSimulatedTraffic(route);
+}
+
+/// The same route with made-up traffic and accidents.
 ///
 /// It depends on the place only, so that a road has the same traffic on every
 /// route.

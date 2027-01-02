@@ -9,7 +9,7 @@ Plans a route and navigates along it. Before the start, choose:
 - car, bicycle or walking
 - a simulation with its speed, a car that you drive yourself with a joystick and
   pedals or the arrow keys, or GPS
-- no traffic, or simulated traffic
+- no traffic, simulated traffic, or the one on the autobahns in Germany
 - the map: VersaTiles Colorful or Dark, OpenFreeMap Liberty, or the imagery of
   Mapterhorn on 3D terrain
 - the routing service: Valhalla or OSRM

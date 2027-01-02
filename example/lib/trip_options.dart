@@ -245,14 +245,18 @@ enum TripPoint { start, destination }
 
 /// Where the traffic on the route comes from.
 enum TrafficSource {
-  none,
-  simulation;
+  none(null),
+  simulation(SimulatedTrafficService.new),
+  autobahn(AutobahnTrafficService.new);
 
-  /// The same route with the traffic.
-  NavigationRoute addTo(NavigationRoute route) => switch (this) {
-    .none => route,
-    .simulation => withSimulatedTraffic(route),
-  };
+  const TrafficSource(this._create);
+
+  final TrafficService Function()? _create;
+  static final _services = <TrafficSource, TrafficService?>{};
+
+  /// The service, always the same one, as it keeps its answers for a while.
+  TrafficService? get service =>
+      _services.putIfAbsent(this, () => _create?.call());
 }
 
 /// Everything that the user chooses before the navigation.

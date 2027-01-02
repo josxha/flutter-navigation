@@ -51,3 +51,13 @@
 - **`GraphHopperService`, `MapboxService`, `MapTilerService` and the address of Stadia
   Maps are not tested against a server**, as that needs a key. The tests of
   Mapbox and MapTiler read the examples of their documentation.
+- **Traffic comes from a function that gets the route and returns it with the traffic**, as
+  each source has other data. The controller keeps the route from before, so that a delay
+  doesn't count twice.
+- **There is no TomTom service.** Its terms (clause 2.1, December 2026) exclude guidance
+  through each turn without a separate contract.
+- **The reports of the autobahns are matched by their line and its direction.** The other
+  direction is only 6 to 20 m away. In January 2027, most lines had the same points as
+  Valhalla, and the warnings were up to 10 m off.
+- **The times of road works come from their German text.** The fields only have the start,
+  and not for works at night, which have several times.

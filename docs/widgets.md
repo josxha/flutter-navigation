@@ -95,6 +95,8 @@ if (current != null && current.hasLineOf(route)) {
 }
 ```
 
+With `requestTraffic`, the controller [asks for it itself](routing.md#traffic).
+
 An answer with traffic replaces your data, so turn `updatesTraffic` off if the routing
 service has its own. The alternatives keep their times. Pass traffic for them too, in
 `requestRoute`, to compare them fairly.

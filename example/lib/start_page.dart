@@ -29,7 +29,10 @@ class _StartPageState extends State<StartPage> {
 
   NavigationRoute? _route;
 
-  /// The parts of [_route] with traffic.
+  /// The [_route] with the traffic, once it is loaded.
+  NavigationRoute? _busyRoute;
+
+  /// The parts of [_busyRoute] with traffic.
   Map<Congestion, List<List<GeoPoint>>> _traffic = const {};
   List<NavigationRoute> _alternatives = const [];
   ElevationProfile? _elevations;
@@ -64,8 +67,8 @@ class _StartPageState extends State<StartPage> {
     final old = _settings;
     setState(() {
       _settings = settings;
-      if (settings.traffic != old.traffic) _updateTraffic();
     });
+    if (settings.traffic != old.traffic) unawaited(_loadTraffic());
     if (settings.locationSource == .gps &&
         old.locationSource != .gps &&
         settings.example != null) {
@@ -75,10 +78,28 @@ class _StartPageState extends State<StartPage> {
     if (settings.routeKey != old.routeKey) unawaited(_loadRoute());
   }
 
-  void _updateTraffic() => _traffic = switch (_route) {
-    final route? => createTrafficLines(_settings.traffic.addTo(route)),
-    null => const {},
-  };
+  void _clearTraffic() {
+    _busyRoute = null;
+    _traffic = const {};
+  }
+
+  Future<void> _loadTraffic() async {
+    setState(_clearTraffic);
+    final route = _route;
+    final source = _settings.traffic;
+    final service = source.service;
+    if (route == null || service == null) return;
+    try {
+      final busy = await service.addTraffic(route);
+      if (!mounted || route != _route || source != _settings.traffic) return;
+      setState(() {
+        _busyRoute = busy;
+        _traffic = createTrafficLines(busy);
+      });
+    } on Object catch (error) {
+      if (mounted) _showMessage('$error');
+    }
+  }
 
   Future<void> _loadRoute() async {
     final request = ++_requests;
@@ -87,7 +108,7 @@ class _StartPageState extends State<StartPage> {
     final texts = _texts;
     setState(() {
       _route = null;
-      _updateTraffic();
+      _clearTraffic();
       _elevations = null;
       _isLoading = points != null;
     });
@@ -116,9 +137,9 @@ class _StartPageState extends State<StartPage> {
       setState(() {
         _isLoading = false;
         _route = route;
-        _updateTraffic();
         _alternatives = routes.skip(1).toList();
       });
+      unawaited(_loadTraffic());
       if (error != null) _showMessage(error);
       if (route != null && !settings.isBundled) {
         unawaited(_loadElevations(route));
@@ -181,7 +202,7 @@ class _StartPageState extends State<StartPage> {
     final settings = _settings;
     final alternatives = route == null
         ? const <NavigationRoute>[]
-        : [for (final route in _alternatives) settings.traffic.addTo(route)];
+        : _alternatives;
     final Stream<DeviceLocation>? locations;
     try {
       locations = settings.locationSource == .gps
@@ -197,7 +218,7 @@ class _StartPageState extends State<StartPage> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => NavigationPage(
-          route: route == null ? null : settings.traffic.addTo(route),
+          route: route,
           start: route?.geometry.first ?? settings.start ?? _center,
           alternatives: alternatives,
           locations: locations,
@@ -230,7 +251,7 @@ class _StartPageState extends State<StartPage> {
       onChanged: _change,
       onLanguageChanged: widget.onLanguageChanged,
       onUseDeviceLocation: _useDeviceLocation,
-      route: _route,
+      route: _busyRoute ?? _route,
       elevations: _elevations,
       isLoading: _isLoading,
       onStart: () => _start(_route),
