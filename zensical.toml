@@ -17,7 +17,7 @@ nav = [
     { "Overview" = "services/index.md" },
     { "Routes" = "services/routes.md" },
     { "Traffic" = "services/traffic.md" },
-    { "Traffic lights and elevations" = "services/road-data.md" },
+    { "Road data" = "services/road-data.md" },
     { "Stops and roads" = "services/stops-and-roads.md" },
     { "Your own data" = "services/own-data.md" },
     { "Errors and offline" = "services/offline.md" },
@@ -54,6 +54,12 @@ features = [
 logo = "lucide/navigation"
 repo = "fontawesome/brands/github"
 
+# The first one follows the system.
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
@@ -64,4 +70,4 @@ toggle.name = "Switch to dark mode"
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
 toggle.icon = "lucide/moon"
-toggle.name = "Switch to light mode"
+toggle.name = "Follow the system"
