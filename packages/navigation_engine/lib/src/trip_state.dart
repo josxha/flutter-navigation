@@ -39,7 +39,8 @@ final class const TripState({
   /// road, or the reported one if the user is off the route.
   required final double? course,
 
-  /// Whether [position] is only estimated, as there is no usable location.
+  /// Whether there is no current location that is accurate enough, so that
+  /// [position] is only estimated or old.
   required final bool isEstimated,
 
   /// How far the user is from the route in meters.

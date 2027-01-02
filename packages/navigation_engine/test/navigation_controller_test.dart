@@ -564,6 +564,42 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('shows no old speed', (tester) async {
+    final controller = create();
+    for (final start in [
+      () => controller.start(
+        NavigationSession(northAndEast, estimation: const .none()),
+        locations.stream,
+      ),
+      () => controller.startFreeDrive(locations.stream),
+    ]) {
+      unawaited(locations.close());
+      locations = StreamController(sync: true);
+      start();
+      var changes = 0;
+      void count() => changes++;
+      controller.addListener(count);
+      send(0, 100, speed: 20);
+      expect(controller.speed, 20);
+      locations.add(location(at(0, 100), accuracy: 300));
+      expect(controller.speed, isNull);
+      send(0, 100, speed: 20);
+      changes = 0;
+      await tester.pump(const Duration(seconds: 4));
+      expect(controller.speed, isNull);
+      expect(controller.state?.isEstimated, anyOf(isNull, isTrue));
+      expect(changes, greaterThan(0));
+
+      // The user stands, and the device sends nothing.
+      send(0, 120, speed: 0);
+      await tester.pump(const Duration(seconds: 20));
+      expect(controller.speed, 0);
+      expect(controller.state?.isEstimated, anyOf(isNull, isFalse));
+      controller.removeListener(count);
+    }
+    controller.dispose();
+  });
+
   testWidgets('takes a better location without a route', (tester) async {
     final controller = create()..startFreeDrive(locations.stream);
     void sendAt(double north, double accuracy) =>

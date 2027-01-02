@@ -134,11 +134,11 @@ void main() {
       addTearDown(tester.view.reset);
       final controller = NavigationController(onSpokenInstruction: (_) {})
         ..start(
-          NavigationSession(northAndEast)
-            ..update(location(at(0, 0), speed: 10)),
-          const Stream.empty(),
+          NavigationSession(northAndEast),
+          Stream.value(location(at(0, 0), speed: 10)),
         );
       addTearDown(controller.dispose);
+      await tester.pump();
       Future<void> pump(Set<NavigationPart> hidden) => tester.pumpWidget(
         Directionality(
           textDirection: .ltr,

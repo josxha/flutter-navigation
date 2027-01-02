@@ -28,6 +28,9 @@ class _StartPageState extends State<StartPage> {
   var _settings = const TripSettings();
 
   NavigationRoute? _route;
+
+  /// The parts of [_route] with traffic.
+  Map<Congestion, List<List<GeoPoint>>> _traffic = const {};
   List<NavigationRoute> _alternatives = const [];
   ElevationProfile? _elevations;
   bool _isLoading = true;
@@ -59,7 +62,10 @@ class _StartPageState extends State<StartPage> {
 
   void _change(TripSettings settings) {
     final old = _settings;
-    setState(() => _settings = settings);
+    setState(() {
+      _settings = settings;
+      if (settings.traffic != old.traffic) _updateTraffic();
+    });
     if (settings.locationSource == .gps &&
         old.locationSource != .gps &&
         settings.example != null) {
@@ -69,6 +75,11 @@ class _StartPageState extends State<StartPage> {
     if (settings.routeKey != old.routeKey) unawaited(_loadRoute());
   }
 
+  void _updateTraffic() => _traffic = switch (_route) {
+    final route? => createTrafficLines(_settings.traffic.addTo(route)),
+    null => const {},
+  };
+
   Future<void> _loadRoute() async {
     final request = ++_requests;
     final settings = _settings;
@@ -76,6 +87,7 @@ class _StartPageState extends State<StartPage> {
     final texts = _texts;
     setState(() {
       _route = null;
+      _updateTraffic();
       _elevations = null;
       _isLoading = points != null;
     });
@@ -104,6 +116,7 @@ class _StartPageState extends State<StartPage> {
       setState(() {
         _isLoading = false;
         _route = route;
+        _updateTraffic();
         _alternatives = routes.skip(1).toList();
       });
       if (error != null) _showMessage(error);
@@ -247,10 +260,6 @@ class _StartPageState extends State<StartPage> {
     final style = _settings.map!.isDark
         ? NavigationStyle.dark
         : const NavigationStyle();
-    final route = switch (_route) {
-      final route? => _settings.traffic.addTo(route),
-      null => null,
-    };
     return MapLibreMap(
       options: MapOptions(
         style: _settings.map!.style,
@@ -272,7 +281,7 @@ class _StartPageState extends State<StartPage> {
       layers: [
         PolylineLayer(
           polylines: [
-            if (route != null)
+            if (_route case final route?)
               Feature(
                 geometry: LineString.from([
                   for (final point in route.geometry) point.toGeographic(),
@@ -290,15 +299,13 @@ class _StartPageState extends State<StartPage> {
         ])
           PolylineLayer(
             polylines: [
-              if (route != null)
-                for (final (i, annotation) in route.annotations.indexed)
-                  if (annotation.congestion == congestion)
-                    Feature(
-                      geometry: LineString.from([
-                        route.geometry[i].toGeographic(),
-                        route.geometry[i + 1].toGeographic(),
-                      ]),
-                    ),
+              for (final line
+                  in _traffic[congestion] ?? const <List<GeoPoint>>[])
+                Feature(
+                  geometry: LineString.from([
+                    for (final point in line) point.toGeographic(),
+                  ]),
+                ),
             ],
             color: .literal(color),
             width: const .literal(6),

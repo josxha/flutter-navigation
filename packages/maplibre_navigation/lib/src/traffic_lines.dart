@@ -1,6 +1,9 @@
 import 'package:navigation_engine/navigation_engine.dart';
 
-/// The parts of [route] for each kind of traffic that causes a delay.
+/// The parts of [route] for each kind of traffic that causes a delay, to draw
+/// them on a map of your own.
+///
+/// {@category Map}
 Map<Congestion, List<List<GeoPoint>>> createTrafficLines(
   NavigationRoute route,
 ) {

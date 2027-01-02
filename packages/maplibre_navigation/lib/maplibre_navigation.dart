@@ -10,3 +10,4 @@ export 'src/camera_zoom.dart';
 export 'src/conversions.dart';
 export 'src/navigation_layer.dart';
 export 'src/navigation_view.dart';
+export 'src/traffic_lines.dart';

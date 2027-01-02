@@ -147,6 +147,9 @@ class NavigationController extends ChangeNotifier {
   DeviceLocation? _signal;
   double? _signalSpeed;
 
+  /// Whether the user was moving, but no location arrived for a while.
+  bool _isSignalOld = false;
+
   /// The instructions that the user already heard. An estimate can be ahead of
   /// the next location, so an earlier one can come back.
   final Set<SpokenInstruction> _spoken = Set.identity();
@@ -203,11 +206,7 @@ class NavigationController extends ChangeNotifier {
   /// The speed that the device reports in meters per second. Null if it is
   /// unknown, and while there is no usable location.
   double? get speed {
-    final state = _state;
-    if (_gpsSignal == .lost) return null;
-    if (state != null && (state.isEstimated || state.status == .arrived)) {
-      return null;
-    }
+    if (_gpsSignal != .good || _isSignalOld) return null;
     return location?.knownSpeed;
   }
 
@@ -462,6 +461,7 @@ class NavigationController extends ChangeNotifier {
     _gpsSignal = null;
     _signal = null;
     _signalSpeed = null;
+    _isSignalOld = false;
     unawaited(_subscription?.cancel());
     _subscription = null;
   }
@@ -476,6 +476,7 @@ class NavigationController extends ChangeNotifier {
     _signalSpeed =
         location.knownSpeed ?? _speedBetween(_signal, location) ?? _signalSpeed;
     _signal = location;
+    _isSignalOld = false;
     if (session == null) {
       if (_gpsSignal == .good ||
           location.accuracy <= (_freeLocation?.accuracy ?? double.infinity)) {
@@ -514,20 +515,30 @@ class NavigationController extends ChangeNotifier {
     final elapsed = _sinceLocation.elapsed;
     if (elapsed < estimateAfter) return;
     final state = session.estimate(last.location.time.add(elapsed))!;
-    if (state.isEstimated && state.distanceOnRoute != _state?.distanceOnRoute) {
+    // Some devices send no locations while the user stands, so the last one is
+    // still right then.
+    final isNew = state.isEstimated && !(_state?.isEstimated ?? false);
+    if (state.distanceOnRoute != _state?.distanceOnRoute ||
+        (isNew && _isMoving)) {
       _setState(state);
     }
   }
 
   void _checkSignal() {
-    if (_sinceSignal.elapsed >= gpsTimeout &&
-        _gpsSignal != .lost &&
-        _gpsSignal != null &&
-        (_signalSpeed ?? 0) > 1) {
+    if (_gpsSignal == null || !_isMoving) return;
+    final elapsed = _sinceSignal.elapsed;
+    if (elapsed >= gpsTimeout && _gpsSignal != .lost) {
       _gpsSignal = .lost;
       notifyListeners();
     }
+    if (elapsed >= estimateAfter && !_isSignalOld) {
+      _isSignalOld = true;
+      notifyListeners();
+    }
   }
+
+  /// Whether the user was moving at the last location.
+  bool get _isMoving => (_signalSpeed ?? 0) > 1;
 
   void _setState(TripState? state) {
     _state = state;

@@ -89,7 +89,9 @@ final class NavigationSession {
       );
     }
     if (trip.isArrived) return _stateOf(trip);
-    if (location.accuracy > maxAccuracy) return estimate(location.time)!;
+    if (location.accuracy > maxAccuracy) {
+      return _estimateAfter(location.time.difference(trip.location.time), trip);
+    }
     return _stateOf(_trip = _move(trip, location));
   }
 
@@ -103,19 +105,24 @@ final class NavigationSession {
   TripState? estimate(DateTime time) {
     final trip = _trip;
     if (trip == null) return null;
-    final speed = trip.location.knownSpeed ?? trip.speed;
-    if (trip.isOffRoute || trip.isArrived || speed == null) {
-      return _stateOf(trip);
-    }
     final elapsed = time.difference(trip.location.time);
-    if (elapsed <= Duration.zero) return _stateOf(trip);
-    final estimated = estimation.distanceAfter(
-      elapsed,
-      route: _route,
-      distance: trip.distance,
-      speed: speed,
-    );
-    if (estimated == null) return _stateOf(trip);
+    return trip.isArrived || elapsed <= Duration.zero
+        ? _stateOf(trip)
+        : _estimateAfter(elapsed, trip);
+  }
+
+  TripState _estimateAfter(Duration elapsed, _Trip trip) {
+    final speed = trip.location.knownSpeed ?? trip.speed;
+    final estimated =
+        trip.isOffRoute || speed == null || elapsed <= Duration.zero
+        ? null
+        : estimation.distanceAfter(
+            elapsed,
+            route: _route,
+            distance: trip.distance,
+            speed: speed,
+          );
+    if (estimated == null) return _stateOf(trip, isEstimated: true);
     final distance = min(_route.distance, estimated);
     return _stateOf(
       trip.copyWith(distance: distance, step: _stepAt(distance, trip.step)),

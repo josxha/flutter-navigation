@@ -516,7 +516,7 @@ void main() {
         session.estimate(after(60))!,
         session.update(location(at(300, 100), seconds: 5, accuracy: 800)),
       ]) {
-        expect(state.isEstimated, isFalse);
+        expect(state.isEstimated, isTrue);
         expect(state.distanceOnRoute, closeTo(200, 1));
       }
     });
