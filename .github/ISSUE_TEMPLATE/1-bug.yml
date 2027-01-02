@@ -61,7 +61,6 @@ body:
         - Stadia Maps
         - OSRM
         - GraphHopper
-        - Mapbox
         - MapTiler
         - Another one
   - type: textarea

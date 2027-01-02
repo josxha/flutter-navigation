@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,91 +157,6 @@ void main() {
         ),
       );
     }
-  });
-
-  test(
-    'MapboxService asks for the instructions and the speed limits',
-    () async {
-      Future<Map<String, String>> send(
-        String profile, {
-        DistanceUnits units = .metric,
-      }) async {
-        final routing = MapboxService(
-          accessToken: 'token',
-          profile: profile,
-          units: units,
-          parameters: const {'exclude': 'toll'},
-          client: client,
-        );
-        await routing.requestRoutes(
-          const [start, destination],
-          course: 90,
-          alternatives: 2,
-        );
-        final url = requests.last.url;
-        expect(url.host, 'api.mapbox.com');
-        expect(
-          url.path,
-          '/directions/v5/mapbox/$profile/13.0,47.0;13.0,47.1',
-        );
-        return url.queryParameters;
-      }
-
-      expect(await send('driving'), {
-        'access_token': 'token',
-        'steps': 'true',
-        'overview': 'full',
-        'geometries': 'polyline6',
-        'annotations': 'duration,maxspeed',
-        'bearings': '90,60;',
-        'language': 'en',
-        'banner_instructions': 'true',
-        'voice_instructions': 'true',
-        'voice_units': 'metric',
-        'exclude': 'toll',
-        'alternatives': 'true',
-      });
-      expect(
-        await send('driving-traffic'),
-        containsPair('annotations', 'duration,maxspeed,congestion'),
-      );
-      expect(
-        await send('driving', units: .imperialYards),
-        containsPair('voice_units', 'british_imperial'),
-      );
-      // Mapbox has no speed limits and alternatives there.
-      final walking = await send('walking');
-      expect(walking, containsPair('annotations', 'duration'));
-      expect(walking, isNot(contains('alternatives')));
-    },
-  );
-
-  test('MapboxService reads the example of its documentation', () async {
-    answer = () => http.Response.bytes(
-      File('test/mapbox.json').readAsBytesSync(),
-      200,
-    );
-    final route = (await MapboxService(
-      accessToken: 'token',
-      client: client,
-    ).requestRoutes(const [start, via, destination])).single;
-    expect(route.distance, closeTo(176.7, 2));
-    expect(
-      [for (final w in route.waypoints) (w.index, w.isStop)],
-      [(0, true), (3, false), (route.geometry.length - 1, true)],
-    );
-    expect(
-      route.annotations.first.speedLimit,
-      const MaximumSpeed(50, .kilometersPerHour),
-    );
-    expect(route.annotations.last.speedLimit, isNull);
-    final [first, second, _] = route.steps;
-    expect(first.visualInstructions.single.primary.text, 'Engeldamm');
-    expect(first.spokenInstructions, hasLength(2));
-    expect(
-      second.spokenInstructions.single.text,
-      'You have arrived at your destination',
-    );
   });
 
   group('MapTilerService', () {
