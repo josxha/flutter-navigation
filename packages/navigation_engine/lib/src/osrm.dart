@@ -772,7 +772,9 @@ List<Lane> _readLanes(_Json step, ManeuverModifier? modifier) => [
       Lane(
         isActive: lane['valid'] == true,
         directions: directions,
-        activeDirection: _findDirection(directions, modifier),
+        activeDirection: lane['valid'] == true
+            ? _findDirection(directions, modifier)
+            : null,
       ),
 ];
 
