@@ -1,29 +1,29 @@
 import 'dart:math';
 
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/route_alternative.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 
 /// Gives [current] the times, the traffic and the incidents of [latest], for a
 /// user who has done [distance] meters of it.
 ///
 /// [latest] is a newer answer for the same way. It starts at the place of the
-/// user, and its line can have other points.
+/// user, and its line can have other points. Without traffic in it, [current]
+/// stays as it is, as its traffic can be from another source.
 NavigationRoute updateRouteData(
   NavigationRoute current,
   NavigationRoute latest, {
   required double distance,
 }) {
+  if (latest.annotations.every((segment) => segment.congestion == null)) {
+    return current;
+  }
   final left = current.distance - distance;
-  final start = latest
-      .match(
-        current.positionAt(distance),
-        from: 0,
-        to: latest.distance,
-        expected: 0,
-        costPerMeter: 0.0001,
-        course: current.courseAt(distance),
-      )
-      .distance;
+  final start = RouteAlternative.findPlace(
+    current,
+    latest,
+    distance: distance,
+  ).distance;
   final latestLeft = latest.distance - start;
   if (left <= 0 || latestLeft <= 0) return current;
 
@@ -53,13 +53,14 @@ NavigationRoute updateRouteData(
     annotations.add(
       SegmentAnnotation(
         speedLimit: update?.speedLimit ?? old.speedLimit,
-        // Without traffic in the answer, it can be from another source.
-        congestion: update == null ? old.congestion : update.congestion,
+        congestion: update?.congestion,
         speed: update?.speed ?? old.speed,
         distance: old.distance,
         // The time left has to be right, so the part behind the user gets the
         // same speed.
-        duration: timeBetween(ahead, to) * (to - from) / (to - ahead),
+        duration: to == ahead
+            ? 0
+            : timeBetween(ahead, to) * (to - from) / (to - ahead),
         extras: {...old.extras, ...?update?.extras},
       ),
     );

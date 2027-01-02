@@ -98,6 +98,11 @@ final class NavigationRoute {
     trafficControls: trafficControls ?? this.trafficControls,
   );
 
+  /// Whether this is [other] with other data, such as after [copyWith]: the
+  /// [geometry] is the same object.
+  bool hasLineOf(NavigationRoute? other) =>
+      identical(geometry, other?.geometry);
+
   /// The line of the route.
   final List<GeoPoint> geometry;
 

@@ -195,11 +195,15 @@ class _NavigationLayerState extends State<NavigationLayer>
     super.dispose();
   }
 
+  /// Whether [route] is another way, and not the same with new traffic.
+  bool _isNewRoute(NavigationRoute? route) =>
+      route == null ? _route != null : !route.hasLineOf(_route);
+
   void _onTrip() {
     final hadLocation = _shown.value != null;
     final route = _route;
     setState(_readTrip);
-    final isNewRoute = !identical(route?.geometry, _route?.geometry);
+    final isNewRoute = _isNewRoute(route);
     if ((!hadLocation && _shown.value != null) ||
         (isNewRoute && widget.camera == .overview)) {
       _moveCamera();
@@ -210,7 +214,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     final controller = widget.controller;
     final route = controller.route;
     // The same way with other times or traffic keeps what depends on the way.
-    final isNewRoute = !identical(route?.geometry, _route?.geometry);
+    final isNewRoute = _isNewRoute(route);
     if (isNewRoute || route != _route) {
       _route = route;
       _traffic = {

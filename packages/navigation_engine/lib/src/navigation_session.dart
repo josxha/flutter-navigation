@@ -85,8 +85,7 @@ final class NavigationSession {
   ///
   /// Throws an [ArgumentError] if the line of [route] is another one.
   void updateRoute(NavigationRoute route) {
-    if (!identical(route.geometry, _route.geometry) ||
-        route.steps.length != _route.steps.length) {
+    if (!route.hasLineOf(_route) || route.steps.length != _route.steps.length) {
       throw ArgumentError.value(route, 'route', 'is not the same route');
     }
     _route = route;

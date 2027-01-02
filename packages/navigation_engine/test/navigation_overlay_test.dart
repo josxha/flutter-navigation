@@ -363,7 +363,8 @@ void main() {
         );
     locations.add(location(at(0, 100), speed: 10));
     await show();
-    expect(find.text('Ferry · 500 m'), findsOne);
+    expect(find.text('Ferry'), findsOne);
+    expect(find.text(' · 500 m'), findsOne);
     expect(find.bySemanticsLabel('Ferry'), findsOne);
     expect(find.text('North Road'), findsNothing);
     await show(hidden: const {.alerts});
@@ -372,9 +373,40 @@ void main() {
     locations.add(location(at(0, 700), speed: 10));
     await tester.pump();
     expect(find.text('Ferry'), findsOne);
+    expect(find.textContaining(RegExp('^ · ')), findsNothing);
     locations.add(location(at(0, 700), accuracy: 80));
     await tester.pump();
     expect(find.text('Weak GPS signal'), findsOne);
+    controller.stop();
+  });
+
+  testWidgets('shows the distance next to a long alert', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final locations = StreamController<DeviceLocation>(sync: true);
+    final text = 'Maintenance work on the sidewalk ' * 4;
+    final controller = NavigationController(
+      findAlerts: (_) => [CustomAlert(distance: 600, text: text)],
+    )..start(NavigationSession(northAndEast), locations.stream);
+    addTearDown(() {
+      controller.dispose();
+      unawaited(locations.close());
+    });
+    locations.add(location(at(0, 100), speed: 10));
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: MediaQuery.fromView(
+          view: tester.view,
+          child: NavigationOverlay(controller: controller),
+        ),
+      ),
+    );
+    final distance = tester.getRect(find.text(' · 500 m'));
+    expect(distance.left, tester.getRect(find.text(text)).right);
+    expect(distance.right, lessThan(360));
     controller.stop();
   });
 }

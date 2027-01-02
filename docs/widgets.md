@@ -79,17 +79,25 @@ With `alternativesInterval`, the controller also asks for new ones during the tr
 
 ### New traffic
 
-If one of these answers has the current route, the route gets its times, traffic, speed
+If one of these answers has the current route with traffic, the route gets its times, traffic, speed
 limits and incidents. So the time of arrival follows the traffic. `updatesTraffic: false`
 keeps the old ones.
 
-`updateRoute` does the same with [data of your own](routing.md#data-from-other-sources):
+`updateRoute` does the same with [data of your own](routing.md#data-from-other-sources).
+The user can get another route while you load it, so check for that:
 
 ```dart
-controller.updateRoute(
-  controller.route!.copyWith(annotations: await loadTraffic()),
-);
+final route = controller.route!;
+final traffic = await loadTraffic(route);
+final current = controller.route;
+if (current != null && current.hasLineOf(route)) {
+  controller.updateRoute(current.copyWith(annotations: traffic));
+}
 ```
+
+An answer with traffic replaces your data, so turn `updatesTraffic` off if the routing
+service has its own. The alternatives keep their times. Pass traffic for them too, in
+`requestRoute`, to compare them fairly.
 
 ### Alerts
 
@@ -126,7 +134,8 @@ NavigationController(
 )
 ```
 
-`RouteChanged` has the reason, such as `offRoute`. Each alert comes once.
+`RouteChanged` has the reason, such as `offRoute`. Each alert comes once, also after a new
+route along the same road.
 `isMuted` only silences the instructions, so check it before you speak an alert.
 
 ### Without a route

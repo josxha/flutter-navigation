@@ -398,7 +398,8 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
       label: text,
       excludeSemantics: true,
       child: _label(
-        distance > 0 ? '$text · ${labels.distance(distance)}' : text,
+        text,
+        distance: distance > 0 ? labels.distance(distance) : null,
         color: style.alertColor,
         textColor: style.onAlertColor,
       ),
@@ -424,15 +425,20 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     String text, {
     required Color color,
     required Color textColor,
+    String? distance,
   }) => DecoratedBox(
     decoration: BoxDecoration(color: color, borderRadius: .circular(16)),
     child: Padding(
       padding: const .symmetric(horizontal: 12, vertical: 4),
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: .ellipsis,
+      child: DefaultTextStyle(
         style: widget.style.text(textColor, size: 14, weight: .w600),
+        child: Row(
+          mainAxisSize: .min,
+          children: [
+            Flexible(child: Text(text, maxLines: 1, overflow: .ellipsis)),
+            if (distance != null) Text(' · $distance', maxLines: 1),
+          ],
+        ),
       ),
     ),
   );

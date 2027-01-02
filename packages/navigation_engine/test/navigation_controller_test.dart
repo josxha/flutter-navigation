@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navigation_engine/navigation_engine.dart';
 
@@ -819,6 +820,106 @@ void main() {
     });
   });
 
+  group('events of another route', () {
+    /// 1 km to the north with a stop after 500 m.
+    final route = routeOf(
+      [
+        [at(0, 0), at(0, 500)],
+        [at(0, 500), at(0, 1000)],
+      ],
+      stops: [0],
+    );
+
+    testWidgets('have a stop close to its start', (tester) async {
+      final closeToStop = routeOf(
+        [
+          [at(0, 480), at(0, 500)],
+          [at(0, 500), at(0, 1000)],
+        ],
+        stops: [0],
+      );
+      final controller = create()
+        ..start(NavigationSession(route), locations.stream);
+      send(0, 460);
+      controller.replaceRoute(closeToStop);
+      expect(events.whereType<WaypointReached>(), hasLength(1));
+      // The same stop on the next route is not reached again.
+      send(0, 510);
+      controller.replaceRoute(route);
+      send(0, 700);
+      controller.replaceRoute(route.copyWith());
+      expect(events.whereType<WaypointReached>(), hasLength(1));
+      controller.dispose();
+    });
+
+    testWidgets('have a stop after a restart of the app', (tester) async {
+      final session = NavigationSession(route)..update(location(at(0, 400)));
+      final controller = create()
+        ..start(
+          NavigationSession(route, savedTrip: session.toJson()),
+          locations.stream,
+        );
+      send(0, 480);
+      expect(events.whereType<WaypointReached>(), hasLength(1));
+      controller.dispose();
+    });
+
+    testWidgets('leave out alerts of the old one', (tester) async {
+      late final NavigationController controller;
+      controller = NavigationController(
+        alertDistance: 200,
+        findAlerts: (route) => [
+          if (route.waypoints.length == 3)
+            const CustomAlert(distance: 680, text: 'Old'),
+        ],
+        onEvent: (event) {
+          events.add(event);
+          if (event is WaypointReached) controller.replaceRoute(northAndEast);
+        },
+      )..start(NavigationSession(route), locations.stream);
+      send(0, 400);
+      send(0, 490);
+      expect(events.whereType<AlertAhead>(), isEmpty);
+      expect(events.last, isA<RouteChanged>());
+      controller.dispose();
+    });
+
+    testWidgets('tell no known alert again', (tester) async {
+      NavigationRoute busy(NavigationRoute route, int from) => route.copyWith(
+        annotations: [
+          for (var i = 0; i + 1 < route.geometry.length; i++)
+            SegmentAnnotation(congestion: i == from ? .severe : .low),
+        ],
+        incidents: [Incident(id: 'a', type: .accident, startIndex: from + 1)],
+      );
+      final controller = create()
+        ..start(
+          NavigationSession(
+            busy(
+              routeOf([
+                [at(0, 0), at(0, 400), at(0, 800), at(0, 2000)],
+              ]),
+              1,
+            ),
+          ),
+          locations.stream,
+        );
+      send(0, 100);
+      expect(events.whereType<AlertAhead>(), hasLength(2));
+      controller.replaceRoute(
+        busy(
+          routeOf([
+            [at(300, 100), at(0, 100), at(0, 500), at(0, 800), at(0, 2000)],
+          ]),
+          2,
+        ),
+      );
+      send(0, 110);
+      expect(events.whereType<AlertAhead>(), hasLength(2));
+      controller.dispose();
+    });
+  });
+
   group('the traffic', () {
     NavigationRoute busy(NavigationRoute route, {double factor = 3}) =>
         route.copyWith(
@@ -858,6 +959,110 @@ void main() {
         expect(controller.alerts, hasLength(updatesTraffic ? 1 : 0));
         controller.dispose();
       }
+    });
+
+    testWidgets('of the app stays after an answer without any', (tester) async {
+      final controller = create(
+        requestRoute: () async => [northAndEast],
+        alternativesInterval: const Duration(seconds: 1),
+      );
+      start(controller);
+      send(0, 0);
+      controller.updateRoute(
+        busy(northAndEast).copyWith(
+          incidents: const [Incident(id: 'a', type: .accident, startIndex: 1)],
+        ),
+      );
+      final route = controller.route;
+      await tester.pump(const Duration(seconds: 2));
+      send(0, 50);
+      await tester.pump();
+      expect(requests, hasLength(1));
+      expect(controller.route, route);
+      controller.dispose();
+    });
+
+    testWidgets('changes the comparison with alternatives', (tester) async {
+      final other = routeOf([
+        [at(0, 0), at(0, 500), at(1000, 500), at(1000, 1000)],
+      ]);
+      final controller = create();
+      start(controller, alternatives: [other]);
+      send(0, 0);
+      expect(
+        controller.alternatives.single.timeDifference.inSeconds,
+        closeTo(0, 5),
+      );
+      controller.updateRoute(busy(northAndEast));
+      // From the fork after 500 m on, 1500 m take three times as long.
+      expect(
+        controller.alternatives.single.timeDifference.inSeconds,
+        closeTo(150 - 450, 15),
+      );
+      controller.dispose();
+    });
+
+    testWidgets('has one alert for a jam that moves', (tester) async {
+      final route = routeOf([
+        [for (var i = 0; i <= 40; i++) at(0, i * 100)],
+      ]);
+      NavigationRoute jam(int from, int to) => route.copyWith(
+        annotations: [
+          for (var i = 0; i < 40; i++)
+            SegmentAnnotation(congestion: i >= from && i < to ? .severe : .low),
+        ],
+      );
+      final controller = create()
+        ..start(NavigationSession(jam(10, 14)), locations.stream);
+      send(0, 300);
+      controller.updateRoute(jam(13, 17));
+      send(0, 400);
+      controller.updateRoute(jam(15, 20));
+      send(0, 600);
+      expect(events.whereType<AlertAhead>(), hasLength(1));
+      controller.dispose();
+    });
+
+    testWidgets('leaves out incidents at another time', (tester) async {
+      final now = clock.now();
+      final controller = create()
+        ..start(
+          NavigationSession(
+            northAndEast.copyWith(
+              incidents: [
+                Incident(
+                  id: 'over',
+                  type: .accident,
+                  startIndex: 1,
+                  endsAt: now.subtract(const Duration(minutes: 1)),
+                ),
+                Incident(
+                  id: 'tomorrow',
+                  type: .construction,
+                  startIndex: 1,
+                  startsAt: now.add(const Duration(days: 1)),
+                ),
+                // The user needs 100 s.
+                Incident(
+                  id: 'soon',
+                  type: .roadClosure,
+                  startIndex: 1,
+                  startsAt: now.add(const Duration(seconds: 60)),
+                ),
+              ],
+            ),
+          ),
+          locations.stream,
+        );
+      send(0, 0);
+      expect(
+        [
+          for (final alert in controller.alerts.cast<IncidentAlert>())
+            alert.incident.id,
+        ],
+        ['soon'],
+      );
+      controller.dispose();
     });
 
     testWidgets('can come from the app', (tester) async {

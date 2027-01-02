@@ -97,15 +97,7 @@ final class RouteAlternative {
     // The line of the same road can differ a bit between two answers.
     const sameRoad = 15.0;
     const step = 20.0;
-    final start = other.match(
-      current.positionAt(distance),
-      from: 0,
-      to: other.distance,
-      // The first time, if the route passes this place twice.
-      expected: 0,
-      costPerMeter: 0.0001,
-      course: current.courseAt(distance),
-    );
+    final start = findPlace(current, other, distance: distance);
     if (start.distanceToRoute > 50) return null;
     var fork = distance;
     var ownFork = start.distance;
@@ -126,6 +118,23 @@ final class RouteAlternative {
     }
     return _Fork(distance: fork, ownDistance: ownFork, isSame: true);
   }
+
+  /// The place on [other] that is [distance] meters from the start of
+  /// [current].
+  @internal
+  static RouteMatch findPlace(
+    NavigationRoute current,
+    NavigationRoute other, {
+    required double distance,
+  }) => other.match(
+    current.positionAt(distance),
+    from: 0,
+    to: other.distance,
+    // The first time, if the route passes this place twice.
+    expected: 0,
+    costPerMeter: 0.0001,
+    course: current.courseAt(distance),
+  );
 
   /// The whole route.
   final NavigationRoute route;

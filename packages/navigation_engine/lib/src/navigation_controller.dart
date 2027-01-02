@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -123,8 +124,10 @@ class NavigationController extends ChangeNotifier {
   final bool followsAlternatives;
 
   /// Whether the route gets the times, the traffic and the incidents of a newer
-  /// answer, if [requestRoute] returns it again after the
-  /// [alternativesInterval]. See [updateRoute] for data of another source.
+  /// answer, if [requestRoute] returns it again with traffic after the
+  /// [alternativesInterval].
+  ///
+  /// They replace those from [updateRoute], so turn it off if yours are better.
   final bool updatesTraffic;
 
   /// Finds the [alerts] of each route. Pass a function of your own to add
@@ -181,8 +184,12 @@ class NavigationController extends ChangeNotifier {
   /// What to tell [onEvent] after the next notification.
   final List<NavigationEvent> _events = [];
 
-  /// The next waypoint in the last state.
+  /// The next waypoint in the last state. Null before the first state on a
+  /// route.
   int? _nextWaypoint;
+
+  /// Where the last waypoint is that the user reached.
+  GeoPoint? _lastReached;
 
   /// The instructions that the user already heard. An estimate can be ahead of
   /// the next location, so an earlier one can come back.
@@ -280,6 +287,9 @@ class NavigationController extends ChangeNotifier {
 
   /// What the user should know about ahead, with the next one first. See
   /// [findAlerts].
+  ///
+  /// Incidents that are over, or that start after the user has passed them, are
+  /// left out.
   List<RouteAlert> get alerts => _alerts.from(_state?.distanceOnRoute ?? 0);
 
   /// The one of the [alerts] to show now: the next one within the
@@ -328,7 +338,8 @@ class NavigationController extends ChangeNotifier {
     stop();
     _session = session;
     _state = session.state;
-    _alerts.replace(findAlerts(session.route));
+    _nextWaypoint = session.state?.nextWaypointIndex;
+    _alerts.update(session.route, findAlerts(session.route));
     _compare(alternatives);
     unawaited(_loadTrafficControls(session.route));
     _sinceAlternatives
@@ -432,6 +443,8 @@ class NavigationController extends ChangeNotifier {
   /// of another service. Create it with [NavigationRoute.copyWith] from
   /// [NavigationController.route].
   ///
+  /// The [alternatives] keep their times, and are compared with the new ones.
+  ///
   /// Throws an [ArgumentError] if the line of [route] is another one, and a
   /// [StateError] if there is no trip.
   void updateRoute(NavigationRoute route) {
@@ -443,7 +456,8 @@ class NavigationController extends ChangeNotifier {
     if (!identical(route.trafficControls, previous.trafficControls)) {
       _sortTrafficControls(route.trafficControls);
     }
-    _alerts.update(findAlerts(route));
+    _alerts.update(route, findAlerts(route));
+    _compare([for (final other in _alternatives) other.route]);
     final state = _state;
     if (state == null) return notifyListeners();
     _state = state.isEstimated
@@ -475,11 +489,13 @@ class NavigationController extends ChangeNotifier {
     final state = _session?.changeRoute(route);
     // Compare from the place of the user on the new route.
     _state = state;
-    _alerts.replace(findAlerts(route));
+    // Those that wait are about the old route.
+    _events.removeWhere((event) => event is AlertAhead);
+    _alerts.update(route, findAlerts(route));
     _compare(alternatives);
     unawaited(_loadTrafficControls(route));
     _events.add(RouteChanged(route: route, reason: reason));
-    _nextWaypoint = state?.nextWaypointIndex;
+    _nextWaypoint = null;
     _setState(state);
   }
 
@@ -505,9 +521,10 @@ class NavigationController extends ChangeNotifier {
     _alternatives = const [];
     _latestRoute = null;
     _trafficControls = const [];
-    _alerts.replace(const []);
+    _alerts.clear();
     _events.clear();
     _nextWaypoint = null;
+    _lastReached = null;
     _tookAlternative = false;
     _sinceAlternatives.stop();
     if (_session == null && !_isFreeDrive) return;
@@ -668,15 +685,37 @@ class NavigationController extends ChangeNotifier {
 
   void _checkWaypoints(TripState state) {
     final TripState(:nextWaypointIndex, :route, :status) = state;
-    // The user starts at the first one.
-    final last = _nextWaypoint ?? nextWaypointIndex;
+    final first = _nextWaypoint ?? _firstNewWaypoint(state);
     _nextWaypoint = nextWaypointIndex;
-    for (var i = last; i < nextWaypointIndex; i++) {
+    for (var i = first; i < nextWaypointIndex; i++) {
       if (i < route.waypoints.length - 1) {
-        _events.add(WaypointReached(waypoint: route.waypoints[i], index: i));
+        final waypoint = route.waypoints[i];
+        _lastReached = waypoint.position;
+        _events.add(WaypointReached(waypoint: waypoint, index: i));
       }
     }
     if (status == .arrived) _events.add(const DestinationReached());
+  }
+
+  /// The first waypoint that the user reaches with the first [state] on a
+  /// route, or the next one. A route can start close to a stop, but it can also
+  /// have stops that the user reached on the route before.
+  int _firstNewWaypoint(TripState state) {
+    final TripState(:nextWaypointIndex, :route, :distanceOnRoute) = state;
+    final arrivalDistance = _session!.arrivalDistance;
+    // The user starts at the first one.
+    var i = min(1, nextWaypointIndex);
+    for (; i < nextWaypointIndex; i++) {
+      final Waypoint(:index, :position) = route.waypoints[i];
+      final isBehind =
+          route.distanceAt(index) < distanceOnRoute - arrivalDistance;
+      final wasReached = switch (_lastReached) {
+        final last? => last.distanceTo(position) < arrivalDistance,
+        null => false,
+      };
+      if (!isBehind && !wasReached) break;
+    }
+    return i;
   }
 
   /// Tells the app about the new state, and then what happened.
@@ -734,16 +773,15 @@ class NavigationController extends ChangeNotifier {
       if (answer == null || _state?.status != .onRoute) return;
       _compare(answer.$1);
       if (_latestRoute case final latest? when updatesTraffic) {
-        updateRoute(
-          updateRouteData(
-            _session!.route,
-            latest,
-            distance: _state!.distanceOnRoute,
-          ),
+        final current = _session!.route;
+        final updated = updateRouteData(
+          current,
+          latest,
+          distance: _state!.distanceOnRoute,
         );
-      } else {
-        notifyListeners();
+        if (updated != current) return updateRoute(updated);
       }
+      notifyListeners();
     } on Object catch (error, stackTrace) {
       _reportError(error, stackTrace);
     }

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:meta/meta.dart';
 import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/route.dart';
@@ -137,24 +138,84 @@ final class const CustomAlert({
 
 /// The alerts of a trip, and which of them the user already knows.
 class RouteAlerts {
+  NavigationRoute? _route;
   List<RouteAlert> _alerts = const [];
-  final List<RouteAlert> _known = [];
+  List<RouteAlert> _known = [];
 
-  /// Changes to the alerts of another route.
-  void replace(List<RouteAlert> alerts) {
-    _known.clear();
-    update(alerts);
+  /// Forgets everything, as the trip is over.
+  void clear() {
+    _route = null;
+    _alerts = const [];
+    _known = [];
   }
 
-  /// Changes to newer alerts of the same route.
-  void update(List<RouteAlert> alerts) =>
-      _alerts = [...alerts]..sort((a, b) => a.distance.compareTo(b.distance));
+  /// Changes to the [alerts] of [route], which is another one or has new data.
+  /// The user still knows those that are at the same place.
+  void update(NavigationRoute route, List<RouteAlert> alerts) {
+    if (_route case final previous? when !route.hasLineOf(previous)) {
+      _known = [
+        for (final alert in _known) ?_moveTo(alert, from: previous, to: route),
+      ];
+    }
+    _route = route;
+    _alerts = [...alerts]..sort((a, b) => a.distance.compareTo(b.distance));
+    // Compare the next version with this one, as a traffic jam can move.
+    _known = [
+      for (final known in _known)
+        ...switch (_alerts.where(known._isSame).toList()) {
+          [] => [known],
+          final newer => newer,
+        },
+    ];
+  }
 
-  /// Those that don't end before [distance].
+  /// Finds [alert] on another route. Null if it isn't there.
+  static RouteAlert? _moveTo(
+    RouteAlert alert, {
+    required NavigationRoute from,
+    required NavigationRoute to,
+  }) {
+    // An incident is known by its id.
+    if (alert is IncidentAlert) return alert;
+    final start = to.distanceOf(from.positionAt(alert.distance));
+    final end = to.distanceOf(from.positionAt(alert.endDistance));
+    if (start == null && end == null) return null;
+    // The new route can start or leave the road within it.
+    final distance = start ?? 0;
+    final endDistance = max(distance, end ?? distance);
+    return switch (alert) {
+      TrafficAlert(:final congestion) => TrafficAlert(
+        distance: distance,
+        endDistance: endDistance,
+        congestion: congestion,
+      ),
+      CustomAlert(:final text) => CustomAlert(
+        distance: distance,
+        endDistance: endDistance,
+        text: text,
+      ),
+      IncidentAlert() => alert,
+    };
+  }
+
+  /// Those that don't end before [distance]. Incidents that are over, or start
+  /// after the user has passed them, are left out.
   List<RouteAlert> from(double distance) => [
     for (final alert in _alerts)
-      if (alert.endDistance >= distance) alert,
+      if (alert.endDistance >= distance && _isCurrent(alert, distance)) alert,
   ];
+
+  bool _isCurrent(RouteAlert alert, double distance) {
+    if (alert is! IncidentAlert) return true;
+    final Incident(:startsAt, :endsAt) = alert.incident;
+    final now = clock.now();
+    if (endsAt != null && endsAt.isBefore(now)) return false;
+    if (startsAt == null || !startsAt.isAfter(now)) return true;
+    final route = _route!;
+    final seconds =
+        route.durationTo(alert.endDistance) - route.durationTo(distance);
+    return !startsAt.isAfter(now.add(Duration(seconds: seconds.round())));
+  }
 
   /// The one to show at [distance]: the next one that starts within [reach]
   /// meters, or the last one that the user is in.

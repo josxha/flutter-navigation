@@ -37,9 +37,7 @@ class UserMotion {
     required double? accuracy,
   }) {
     final route = state.route;
-    final from = identical(route.geometry, _route?.geometry)
-        ? _distanceAt(progress)
-        : null;
+    final from = route.hasLineOf(_route) ? _distanceAt(progress) : null;
     final to = state.status == .offRoute ? null : state.distanceOnRoute;
     _route = route;
     _toDistance = to;

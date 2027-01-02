@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navigation_engine/navigation_engine.dart';
 // The controller uses it, an app doesn't.
@@ -96,5 +98,28 @@ void main() {
     );
     expect(updated.incidents.single.startIndex, 5);
     expect(updated.incidents.single.endIndex, 6);
+  });
+
+  test('a newer answer has times for points that are twice on the line', () {
+    final salzburg = NavigationRoute.parseOsrm(
+      File('test/salzburg.json').readAsStringSync(),
+    ).first;
+    final twice = routeOf([
+      [at(0, 0), at(0, 500), at(0, 500), at(0, 1000)],
+    ]);
+    for (final route in [salzburg, twice]) {
+      final busy = route.copyWith(
+        annotations: [
+          for (var i = 0; i + 1 < route.geometry.length; i++)
+            const SegmentAnnotation(congestion: .heavy),
+        ],
+      );
+      final updated = updateRouteData(route, busy, distance: 10);
+      expect(updated, isNot(route));
+      expect(updated.duration, closeTo(route.duration, 1));
+      for (final step in updated.steps) {
+        expect(step.duration.isFinite, isTrue);
+      }
+    }
   });
 }
