@@ -1,8 +1,8 @@
 name: Publish
 
-# Publishes the packages to pub.dev and creates the GitHub release, when a tag
-# such as v0.1.0-dev.1 is pushed. Versions that are on pub.dev already are
-# skipped. See .agents/decisions/releases.md.
+# Publishes both packages to pub.dev when a tag such as v0.1.0 is pushed.
+# Versions that are on pub.dev already are skipped. See
+# .agents/decisions/releases.md.
 on:
   push: { tags: ['v[0-9]+.[0-9]+.[0-9]+*'] }
 
@@ -12,9 +12,9 @@ concurrency: { group: publish }
 
 jobs:
   check:
-    name: Check the versions
+    name: Check
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -46,18 +46,22 @@ jobs:
             echo "::error::$docs installs another version than $version."
             exit 1
           fi
-
-  test:
-    name: Test
-    needs: check
-    uses: ./.github/workflows/ci.yml
-    secrets: inherit
+      - uses: subosito/flutter-action@v2
+        with: { cache: true }
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze --fatal-infos
+      # Both, before the first one is out.
+      - run: |
+          for package in packages/*/; do
+            (cd "$package" && flutter test && dart pub publish --dry-run)
+          done
 
   publish:
     name: Publish to pub.dev
-    needs: test
+    needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     # For the sign-in at pub.dev without a secret.
     permissions: { contents: read, id-token: write }
     steps:
@@ -67,11 +71,6 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { cache: true }
       - run: flutter pub get
-      # Both, before the first one is out.
-      - run: |
-          for package in packages/*/; do
-            (cd "$package" && dart pub publish --dry-run)
-          done
       # maplibre_navigation needs the engine of the same version.
       - run: |
           version=${GITHUB_REF_NAME#v}
@@ -85,30 +84,3 @@ jobs:
             fi
             (cd "packages/$package" && dart pub publish --force)
           done
-
-  release:
-    name: Create the GitHub release
-    needs: publish
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: { contents: write }
-    steps:
-      - uses: actions/checkout@v7
-      - run: |
-          version=${GITHUB_REF_NAME#v}
-          for package in navigation_engine maplibre_navigation; do
-            echo "## $package"
-            # GitHub shows the line breaks, so each entry becomes one line.
-            awk -v heading="## $version" '
-              /^## / { inside = $0 == heading; next }
-              !inside { next }
-              /^ +[^ -]/ { sub(/^ +/, ""); printf " %s", $0; next }
-              { printf "\n%s", $0 }
-              END { print "\n" }
-            ' "packages/$package/CHANGELOG.md"
-          done > /tmp/notes.md
-          # Such as 0.1.0-dev.1.
-          case $version in *-*) prerelease=--prerelease ;; esac
-          gh release create "$GITHUB_REF_NAME" --verify-tag \
-            --title "$version" --notes-file /tmp/notes.md $prerelease
-        env: { GH_TOKEN: '${{ github.token }}' }
