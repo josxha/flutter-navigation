@@ -233,14 +233,11 @@ class _DriveViewState extends State<DriveView>
         // The gas needs their place on a small phone or in landscape.
         if (constraints.maxHeight < 600) NavigationPart.zoomButtons,
       };
-      final hiddenOnScreen = {
-        ...hidden,
-        if (controller.isFreeDrive) ...NavigationOverlay.hiddenWithoutRoute,
-      };
       final covered = NavigationOverlay.coveredBy(
         constraints.biggest,
         safeArea: MediaQuery.paddingOf(context),
-        hidden: hiddenOnScreen,
+        hidden: hidden,
+        isFreeDrive: controller.isFreeDrive,
       );
       return Focus(
         autofocus: true,

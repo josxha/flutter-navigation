@@ -43,7 +43,11 @@ Ferrostar is the reference for the behavior (`common/ferrostar` in
   instructions change back and forth at a maneuver.
 - **The wrong direction counts as off the route**, from 50 m back along the route.
   The user stays on the line then, so the distance to it tells nothing. The place where
-  the user turned is the start, as the error of the GPS adds up otherwise.
+  the user turned is the start, as the error of the GPS adds up otherwise. It only ends
+  when the direction fits again, as the user goes across the route at each corner.
+- **The direction of a slow user is the one from an earlier place**, at least 5 m or the
+  accuracy away. The GPS reports a random one below 2 m/s, and a pedestrian moves less
+  than its error between two locations.
 - **Off-route is checked with the new location.** Ferrostar checks the one before.
 - **Without GPS, the position moves on with the last speed** by default, for 2 minutes
   at most and marked as estimated. `PositionEstimation` is sealed, so that other ways

@@ -121,6 +121,9 @@ class _NavigationLayerState extends State<NavigationLayer>
   /// The location that the user is moving to without a route.
   DeviceLocation? _freeLocation;
 
+  /// The accuracy that the circle around the user shows.
+  double? _accuracy;
+
   /// Whether the camera arrived at the user and moves along.
   bool _isTracking = false;
 
@@ -266,11 +269,17 @@ class _NavigationLayerState extends State<NavigationLayer>
       };
     }
     final state = controller.state;
+    final isNewAccuracy = controller.accuracy != _accuracy;
+    _accuracy = controller.accuracy;
     if (state == null) {
       final location = controller.isFreeDrive ? controller.location : null;
-      return location == null ? _reset() : _moveFreely(location);
+      if (location == null) return _reset();
+      if (isNewAccuracy || !identical(location, _freeLocation)) {
+        _moveFreely(location);
+      }
+      return;
     }
-    if (state == _current) return;
+    if (state == _current && !isNewAccuracy) return;
     final previous = _current;
     _current = state;
     // The user is still gliding from the previous place to the current one.
@@ -303,14 +312,23 @@ class _NavigationLayerState extends State<NavigationLayer>
   }
 
   void _moveUser(TripState state) {
-    _motion.moveTo(state, shown: _shown.value, progress: _progress);
+    _motion.moveTo(
+      state,
+      shown: _shown.value,
+      progress: _progress,
+      accuracy: _accuracy,
+    );
     _startMotion();
   }
 
   void _moveFreely(DeviceLocation location) {
-    if (identical(location, _freeLocation)) return;
     _freeLocation = location;
-    _motion.moveToLocation(location, shown: _shown.value);
+    _motion.moveToPosition(
+      location.position,
+      shown: _shown.value,
+      course: widget.controller.course,
+      accuracy: _accuracy,
+    );
     _startMotion();
   }
 
@@ -343,7 +361,8 @@ class _NavigationLayerState extends State<NavigationLayer>
   }
 
   /// The zoom while following.
-  double get _zoom => widget.zoom.zoomFor(_current);
+  double get _zoom =>
+      widget.zoom.zoomFor(_current, speed: widget.controller.speed);
 
   /// Moves the camera with the user. Returns whether it has arrived.
   bool _trackUser(double seconds) {

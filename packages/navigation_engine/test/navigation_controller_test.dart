@@ -549,6 +549,85 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('knows whether a user without a speed moves', (tester) async {
+    final controller = create()..startFreeDrive(locations.stream);
+    void sendAt(double north, double seconds) =>
+        locations.add(location(at(0, north), seconds: seconds));
+    sendAt(0, 0);
+    sendAt(0, 1);
+    await tester.pump(const Duration(seconds: 11));
+    expect(controller.gpsSignal, GpsSignal.good);
+    sendAt(10, 13);
+    sendAt(20, 14);
+    await tester.pump(const Duration(seconds: 11));
+    expect(controller.gpsSignal, GpsSignal.lost);
+    controller.dispose();
+  });
+
+  testWidgets('takes a better location without a route', (tester) async {
+    final controller = create()..startFreeDrive(locations.stream);
+    void sendAt(double north, double accuracy) =>
+        locations.add(location(at(0, north), accuracy: accuracy));
+    sendAt(0, 3000);
+    sendAt(500, 60);
+    expect(controller.location!.position, at(0, 500));
+    sendAt(600, 80);
+    expect(controller.location!.position, at(0, 500));
+    expect(controller.accuracy, 80);
+    controller.dispose();
+  });
+
+  testWidgets('keeps the direction while the user stands', (tester) async {
+    final controller = create()..startFreeDrive(locations.stream);
+    void sendAt(double east, {double? course, double? speed}) => locations.add(
+      location(at(east, 0), course: course, speed: speed),
+    );
+    sendAt(0);
+    expect(controller.course, isNull);
+    sendAt(10);
+    expect(controller.course, closeTo(90, 0.1));
+    sendAt(20, course: 80, speed: 10);
+    expect(controller.course, 80);
+    expect(controller.speed, 10);
+    sendAt(20, course: 0, speed: 0);
+    expect(controller.course, 80);
+    controller.dispose();
+  });
+
+  testWidgets('keeps the route at a fork in the wrong direction', (
+    tester,
+  ) async {
+    final route = routeOf([
+      [at(0, 0), at(0, 500), at(0, 1000)],
+      [at(0, 1000), at(1000, 1000)],
+    ]);
+    final controller = create()
+      ..start(
+        NavigationSession(route),
+        locations.stream,
+        alternatives: [
+          routeOf([
+            [at(0, 0), at(0, 500)],
+            [at(0, 500), at(1000, 500), at(1000, 1000)],
+          ]),
+        ],
+      );
+    expect(controller.alternatives, hasLength(1));
+    for (final (north, course) in [
+      (500.0, 0.0),
+      (540.0, 0.0),
+      (520.0, 180.0),
+      (500.0, 180.0),
+      (480.0, 180.0),
+      (460.0, 180.0),
+    ]) {
+      locations.add(location(at(0, north), course: course, speed: 10));
+    }
+    expect(controller.state!.isWrongWay, isTrue);
+    expect(controller.route, route);
+    controller.dispose();
+  });
+
   group('other waypoints', () {
     final stop = RoutePoint(position: at(500, 0));
     final detour = routeOf([
@@ -572,7 +651,7 @@ void main() {
       expect(requests, hasLength(1));
       expect(requests.single.$2, [stop, destination]);
       answer.complete([detour]);
-      expect(await change, isTrue);
+      expect(await change, WaypointsChange.changed);
       expect(controller.route, detour);
       expect(controller.isChangingWaypoints, isFalse);
       controller.dispose();
@@ -583,7 +662,10 @@ void main() {
       final controller = create(requestRoute: () => result);
       start(controller);
       send(0, 0);
-      expect(await controller.changeWaypoints([stop]), isFalse);
+      expect(
+        await controller.changeWaypoints([stop]),
+        WaypointsChange.noRoute,
+      );
       result = Future.error('no connection');
       await expectLater(
         controller.changeWaypoints([stop]),
@@ -593,12 +675,34 @@ void main() {
       expect(controller.isChangingWaypoints, isFalse);
       expect(errors, isEmpty);
 
-      final answer = Completer<List<NavigationRoute>>();
+      // Leaving the route asks for a new one again, from the same place.
+      final reroute = Completer<List<NavigationRoute>>();
+      result = reroute.future;
+      send(200, 100);
+      expect(controller.isRerouting, isTrue);
+      result = Future.value(const []);
+      await controller.changeWaypoints([stop]);
+      expect(controller.isRerouting, isFalse);
+      final count = requests.length;
+      await tester.pump(const Duration(seconds: 11));
+      send(200, 101);
+      expect(requests, hasLength(count + 1));
+      await tester.pump();
+      send(0, 100);
+
+      var answer = Completer<List<NavigationRoute>>();
+      result = answer.future;
+      final failed = controller.changeWaypoints([stop]);
+      controller.replaceRoute(northAndEast);
+      answer.completeError('too late');
+      expect(await failed, WaypointsChange.canceled);
+
+      answer = Completer();
       result = answer.future;
       final change = controller.changeWaypoints([stop]);
       controller.stop();
       answer.complete([detour]);
-      expect(await change, isFalse);
+      expect(await change, WaypointsChange.canceled);
       expect(controller.route, isNull);
       controller.dispose();
     });

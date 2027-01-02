@@ -154,9 +154,12 @@ class _UserArrowState extends State<UserArrow> {
   GeoJsonData _data(UserPose? user) => .featureCollection(
     FeatureCollection([
       if (user != null) ...[
-        if (widget.accuracyColor case final color?)
+        if ((widget.accuracyColor, user.accuracy) case (
+          final color?,
+          final accuracy?,
+        ))
           Feature(
-            geometry: _circle(user.position, user.accuracy),
+            geometry: _circle(user.position, accuracy),
             properties: {_color: _cssOf(color)},
           ),
         Feature(

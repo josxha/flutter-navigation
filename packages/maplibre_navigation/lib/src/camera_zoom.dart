@@ -20,8 +20,9 @@ sealed class const CameraZoom() {
     Duration lookAhead,
   }) = DynamicZoom;
 
-  /// The zoom for [state].
-  double zoomFor(TripState? state);
+  /// The zoom for [state], which is null without a route, and the [speed] of
+  /// the user in meters per second, if it is known.
+  double zoomFor(TripState? state, {double? speed});
 
   /// The same zoom, but some [levels] closer, and then between [min] and [max].
   /// With 0 levels, it is this one without the limits.
@@ -40,8 +41,8 @@ final class const _CloserZoom(
   required final double max,
 }) extends CameraZoom {
   @override
-  double zoomFor(TripState? state) =>
-      (zoom.zoomFor(state) + levels).clamp(min, max);
+  double zoomFor(TripState? state, {double? speed}) =>
+      (zoom.zoomFor(state, speed: speed) + levels).clamp(min, max);
 
   @override
   bool operator ==(Object other) =>
@@ -63,7 +64,7 @@ final class const FixedZoom(
   final double zoom,
 ) extends CameraZoom {
   @override
-  double zoomFor(TripState? state) => zoom;
+  double zoomFor(TripState? state, {double? speed}) => zoom;
 
   @override
   bool operator ==(Object other) => other is FixedZoom && other.zoom == zoom;
@@ -97,12 +98,13 @@ final class const DynamicZoom({
   static const _visibleMeters = 150;
 
   @override
-  double zoomFor(TripState? state) {
-    if (state == null || state.status == .arrived) return max;
+  double zoomFor(TripState? state, {double? speed}) {
+    if (state?.status == .arrived) return max;
     final meters = [
-      if (_speedOf(state) case final speed?)
+      if (_speedOf(state, speed) case final speed?)
         speed * lookAhead.inMicroseconds / Duration.microsecondsPerSecond,
-      if (showsManeuver && state.status == .onRoute) state.distanceToManeuver,
+      if (showsManeuver && state != null && state.status == .onRoute)
+        state.distanceToManeuver,
     ];
     if (meters.isEmpty) return max;
     final zoom = 17 - log(meters.reduce(_smaller) / _visibleMeters) / ln2;
@@ -110,14 +112,14 @@ final class const DynamicZoom({
     return zoom > max ? max : (zoom < min ? _smaller(min, max) : zoom);
   }
 
-  double? _speedOf(TripState state) => switch (speed) {
-    null => null,
-    .user => switch (state.location.speed) {
-      final speed? when speed.isFinite && speed >= 0 => speed,
-      _ => _roadSpeed(state),
-    },
-    .road => _roadSpeed(state),
-  };
+  double? _speedOf(TripState? state, double? userSpeed) {
+    final roadSpeed = state == null ? null : _roadSpeed(state);
+    return switch (speed) {
+      null => null,
+      .user => userSpeed ?? roadSpeed,
+      .road => roadSpeed ?? userSpeed,
+    };
+  }
 
   /// The speed that the routing service expects, but not more than the speed
   /// limit. A pedestrian is slower than the limit, and so is a car in curves.
@@ -161,7 +163,8 @@ double _smaller(double a, double b) => a < b ? a : b;
 /// {@category Camera}
 enum ZoomSpeed {
   /// The speed that the routing service expects on the road, but not more than
-  /// the speed limit. The zoom doesn't change at a traffic light.
+  /// the speed limit. The zoom doesn't change at a traffic light. Away from a
+  /// route, it is the one of the [user].
   road,
 
   /// The speed of the user.

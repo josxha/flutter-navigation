@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:navigation_engine/src/geo.dart';
 
 /// A location of the user, as the device reports it.
@@ -55,4 +57,20 @@ extension KnownMotion on DeviceLocation {
 
   /// The [speed], if the device knows it.
   double? get knownSpeed => knownValue(speed);
+
+  /// The direction of travel, if the user moves. [from] is an earlier place.
+  ///
+  /// The reported one is useless while the user hardly moves. Then it is the
+  /// direction from [from], once it is far enough away for the accuracy.
+  double? courseFrom(GeoPoint? from) {
+    final course = knownCourse;
+    if (course != null && (knownSpeed ?? 0) > 2) return course;
+    if (from == null || from.distanceTo(position) < max(5, accuracy)) {
+      return null;
+    }
+    // Some devices know the direction, but not the speed.
+    return knownSpeed == null && course != null
+        ? course
+        : from.courseTo(position);
+  }
 }

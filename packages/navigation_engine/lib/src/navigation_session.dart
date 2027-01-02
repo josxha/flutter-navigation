@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:navigation_engine/src/device_location.dart';
+import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/off_route_rule.dart';
 import 'package:navigation_engine/src/position_estimation.dart';
 import 'package:navigation_engine/src/route.dart';
@@ -127,10 +128,16 @@ final class NavigationSession {
     required DateTime startedAt,
     required double traveled,
   }) {
-    final course = _courseOf(location, null);
+    final course = location.courseFrom(null);
     final match = _avoidArrival(
       _matchFar(location, course, from: 0, to: _route.distance, expected: 0),
-      near: () => _matchNear(location, course, distance: 0, moved: 0),
+      near: () => _matchNear(
+        location,
+        course,
+        distance: 0,
+        moved: 0,
+        isBack: false,
+      ),
       isOff: (match) => offRouteRule.isOffRoute(
         location,
         distanceToRoute: match.distanceToRoute,
@@ -141,6 +148,7 @@ final class NavigationSession {
       _Trip(
         location: location,
         distance: match.distance,
+        place: match.distance,
         distanceToRoute: match.distanceToRoute,
         isOffRoute: offRouteRule.isOffRoute(
           location,
@@ -154,6 +162,8 @@ final class NavigationSession {
         startedAt: startedAt,
         traveled: traveled,
         speed: null,
+        course: course,
+        courseFrom: location.position,
       ),
     );
   }
@@ -169,18 +179,20 @@ final class NavigationSession {
   /// don't change back and forth at a maneuver.
   static const double _backwards = 30;
 
-  /// A place around [distance], after the user [moved] some meters.
+  /// A place around [distance], after the user [moved] some meters, or went
+  /// them back along the route if [isBack].
   RouteMatch _matchNear(
     DeviceLocation location,
     double? course, {
     required double distance,
     required double moved,
+    required bool isBack,
   }) => _route.match(
     location.position,
-    from: max(0, distance - _backwards),
+    from: max(0, distance - _backwards - (isBack ? moved * 1.5 : 0)),
     // The way can be longer than the straight line.
     to: distance + moved * 1.5 + 50,
-    expected: distance + moved,
+    expected: isBack ? distance - moved : distance + moved,
     costPerMeter: 0.2,
     course: course,
   );
@@ -216,42 +228,52 @@ final class NavigationSession {
 
   _Trip _move(_Trip trip, DeviceLocation location) {
     final moved = trip.location.position.distanceTo(location.position);
-    final course = _courseOf(location, trip);
-    // Coming back to the route in the wrong direction is no way back along it.
-    double turnedAt(RouteMatch match) =>
-        trip.turnedAt ?? (trip.isOffRoute ? match.distance : trip.distance);
-    bool isWrongWay(RouteMatch match) => switch (offRouteRule.maxWrongWay) {
-      null => false,
-      // The user stands.
-      _ when course == null => trip.isWrongWay,
-      final max =>
-        turnedAt(match) - match.distance >= max && _isOpposite(match, course),
-    };
+    final course = location.courseFrom(trip.courseFrom);
     bool isFar(RouteMatch match) => offRouteRule.isOffRoute(
       location,
       distanceToRoute: match.distanceToRoute,
-      wasOffRoute: trip.isOffRoute,
+      wasOffRoute: trip.isOffRoute && !trip.direction.isWrongWay,
     );
-    bool isOff(RouteMatch match) => isFar(match) || isWrongWay(match);
+    _Direction directionAt(RouteMatch match) {
+      // Coming back to the route in the wrong direction is no way back along
+      // it, so that starts here.
+      final start = trip.isOffRoute ? match.distance : trip.distance;
+      return trip.direction.next(
+        location,
+        rule: offRouteRule,
+        turn: course == null
+            ? null
+            : _turnBetween(_route.courseAt(match.distance), course),
+        distance: match.distance,
+        start: start,
+        isFar: isFar(match),
+      );
+    }
+
+    bool isOff(RouteMatch match) =>
+        isFar(match) || directionAt(match).isWrongWay;
+    final isBack = trip.direction.turnedAt != null;
     RouteMatch near() => _matchNear(
       location,
       course,
-      distance: trip.distance,
+      distance: trip.place,
       moved: moved,
+      isBack: isBack,
     );
     RouteMatch far({required double from, required double to}) => _matchFar(
       location,
       course,
       from: from,
       to: to,
-      expected: trip.distance,
+      expected: trip.place,
     );
 
-    var match = trip.isOffRoute ? null : near();
+    final wasFar = trip.isOffRoute && !trip.direction.isWrongWay;
+    var match = wasFar ? null : near();
     if (match == null || isOff(match)) {
       // Not near the last place. Then ahead, for example after a shortcut, but
       // not past a stop that the user has not visited.
-      final back = max<double>(0, trip.distance - _backwards);
+      final back = max<double>(0, trip.place - _backwards);
       final ahead = _avoidArrival(
         far(from: back, to: _nextStop(trip.nextWaypoint)),
         near: near,
@@ -259,24 +281,29 @@ final class NavigationSession {
       );
       if (match == null ||
           !isOff(ahead) ||
-          ahead.distanceToRoute < match.distanceToRoute) {
+          (isFar(match) && ahead.distanceToRoute < match.distanceToRoute)) {
         match = ahead;
       }
-      // Last, on the part that the user already passed.
-      if (isOff(match)) {
-        final behind = far(from: 0, to: back);
+      // Last, on the part that the user already passed, but not before a stop
+      // that they visited. In the wrong direction on the route, they are not
+      // there: the way out can be on the same road as the way back.
+      if (isFar(match)) {
+        final behind = far(
+          from: min(back, _lastStop(trip.nextWaypoint)),
+          to: back,
+        );
         if (!isOff(behind)) match = behind;
       }
     }
     final isOffRoute = isOff(match);
-    final distance = isOffRoute ? trip.distance : match.distance;
     final seconds =
         location.time.difference(trip.location.time).inMicroseconds /
         Duration.microsecondsPerSecond;
     return _finish(
       _Trip(
         location: location,
-        distance: distance,
+        distance: isOffRoute ? trip.distance : match.distance,
+        place: isFar(match) ? trip.distance : match.distance,
         distanceToRoute: match.distanceToRoute,
         isOffRoute: isOffRoute,
         isArrived: false,
@@ -285,29 +312,24 @@ final class NavigationSession {
         startedAt: trip.startedAt,
         traveled: trip.traveled + moved,
         speed: seconds > 0 ? moved / seconds : trip.speed,
-        turnedAt: course == null
-            ? trip.turnedAt
-            : _isOpposite(match, course) && (!isFar(match) || isWrongWay(match))
-            ? turnedAt(match)
-            : null,
-        isWrongWay: isWrongWay(match),
+        course: course ?? trip.course,
+        courseFrom: course == null ? trip.courseFrom : location.position,
+        direction: directionAt(match),
       ),
     );
   }
 
-  /// Whether [course] is against the direction of the route at [match].
-  bool _isOpposite(RouteMatch match, double course) {
-    final turn = (course - _route.courseAt(match.distance) + 540) % 360 - 180;
-    return turn.abs() > 120;
-  }
+  /// The turn from one direction to another, from 0 to 180 degrees.
+  static double _turnBetween(double a, double b) =>
+      ((b - a + 540) % 360 - 180).abs();
 
-  /// The direction of travel, which is unknown while the user hardly moves.
-  double? _courseOf(DeviceLocation location, _Trip? trip) {
-    final course = location.knownCourse;
-    if (course != null && (location.knownSpeed ?? 0) > 2) return course;
-    final last = trip?.location.position;
-    if (last == null || last.distanceTo(location.position) < 5) return null;
-    return last.courseTo(location.position);
+  /// The distance to the last stop that the user visited, or to the start.
+  double _lastStop(int nextWaypoint) {
+    for (final waypoint
+        in _route.waypoints.take(nextWaypoint).toList().reversed) {
+      if (waypoint.isStop) return _route.distanceAt(waypoint.index);
+    }
+    return 0;
   }
 
   /// The distance to the next stop that the user has not visited.
@@ -365,9 +387,7 @@ final class NavigationSession {
     position: trip.isOffRoute
         ? trip.location.position
         : _route.positionAt(trip.distance),
-    course: trip.isOffRoute
-        ? trip.location.knownCourse
-        : _route.courseAt(trip.distance),
+    course: trip.isOffRoute ? trip.course : _route.courseAt(trip.distance),
     isEstimated: isEstimated,
     distanceToRoute: trip.distanceToRoute,
     distanceOnRoute: trip.distance,
@@ -375,7 +395,7 @@ final class NavigationSession {
     nextWaypointIndex: trip.nextWaypoint,
     startedAt: trip.startedAt,
     distanceTraveled: trip.traveled,
-    isWrongWay: trip.isWrongWay,
+    isWrongWay: trip.direction.isWrongWay,
   );
 }
 
@@ -394,17 +414,25 @@ final class const _Trip({
   /// The speed between the last two locations, for devices that report none.
   required final double? speed,
 
-  /// The distance along the route where the user started to go in the wrong
-  /// direction. Null if the direction is right.
-  final double? turnedAt,
+  /// The place of the user along the route. Unlike [distance], it also moves in
+  /// the wrong direction.
+  required final double place,
 
-  /// Whether the user has gone too far in the wrong direction.
-  final bool isWrongWay = false,
+  /// The last known direction of travel, and where to measure the next one
+  /// from.
+  required final double? course,
+  required final GeoPoint courseFrom,
+  final _Direction direction = const _Direction(),
 }) {
   factory fromJson(Map<String, Object?> json, NavigationRoute route) {
+    final location = DeviceLocation.fromJson(
+      json['location']! as Map<String, Object?>,
+    );
+    final distance = (json['distance']! as num).toDouble();
     final trip = _Trip(
-      location: .fromJson(json['location']! as Map<String, Object?>),
-      distance: (json['distance']! as num).toDouble(),
+      location: location,
+      distance: distance,
+      place: (json['place'] as num?)?.toDouble() ?? distance,
       distanceToRoute: (json['distanceToRoute']! as num).toDouble(),
       isOffRoute: json['isOffRoute']! as bool,
       isArrived: json['isArrived']! as bool,
@@ -413,10 +441,15 @@ final class const _Trip({
       startedAt: .parse(json['startedAt']! as String),
       traveled: (json['traveled']! as num).toDouble(),
       speed: (json['speed'] as num?)?.toDouble(),
-      turnedAt: (json['turnedAt'] as num?)?.toDouble(),
-      isWrongWay: json['isWrongWay'] == true,
+      course: (json['course'] as num?)?.toDouble(),
+      courseFrom: location.position,
+      direction: _Direction(
+        turnedAt: (json['turnedAt'] as num?)?.toDouble(),
+        isWrongWay: json['isWrongWay'] == true,
+      ),
     );
     if (trip.distance > route.distance + 1 ||
+        trip.place > route.distance + 1 ||
         trip.step >= route.steps.length ||
         trip.nextWaypoint > route.waypoints.length) {
       throw const FormatException('The saved trip is on another route');
@@ -435,8 +468,10 @@ final class const _Trip({
     'startedAt': startedAt.toUtc().toIso8601String(),
     'traveled': traveled,
     'speed': ?speed,
-    'turnedAt': ?turnedAt,
-    'isWrongWay': isWrongWay,
+    'place': place,
+    'course': ?course,
+    'turnedAt': ?direction.turnedAt,
+    'isWrongWay': direction.isWrongWay,
   };
 
   _Trip copyWith({
@@ -455,7 +490,47 @@ final class const _Trip({
     startedAt: startedAt,
     traveled: traveled,
     speed: speed,
-    turnedAt: turnedAt,
-    isWrongWay: isWrongWay,
+    place: place,
+    course: course,
+    courseFrom: courseFrom,
+    direction: direction,
   );
+}
+
+/// Whether the user goes along the route in the right direction.
+final class const _Direction({
+  /// The distance along the route where the user turned. Null if the direction
+  /// is right.
+  final double? turnedAt,
+
+  /// Whether the user has gone too far in the wrong direction.
+  final bool isWrongWay = false,
+}) {
+  /// The direction at [location], which is [distance] meters along the route.
+  ///
+  /// [turn] is the angle between the travel and the route, or null if the user
+  /// hardly moves. A user who turned did it at [start]. Away from the route,
+  /// [isFar], there is no wrong direction.
+  _Direction next(
+    DeviceLocation location, {
+    required OffRouteRule rule,
+    required double? turn,
+    required double distance,
+    required double start,
+    required bool isFar,
+  }) {
+    if (turn == null || location.accuracy > rule.minAccuracy) return this;
+    if (isFar || turn < 60) return const _Direction();
+    // Around a corner, the user goes across the route for a moment.
+    if (turn < 120) return this;
+    final turnedAt = this.turnedAt ?? start;
+    return _Direction(
+      turnedAt: turnedAt,
+      isWrongWay: rule.isWrongWay(
+        location,
+        distanceBack: turnedAt - distance,
+        wasWrongWay: isWrongWay,
+      ),
+    );
+  }
 }

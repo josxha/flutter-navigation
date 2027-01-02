@@ -223,8 +223,17 @@ void main() {
           ),
         ),
       );
-      locations.add(location(at(0, 0), speed: 10));
       await show();
+      expect(
+        find.text(const NavigationLabels().waitingForLocation),
+        findsOne,
+      );
+      expect(
+        NavigationOverlay.coveredBy(size, isFreeDrive: true),
+        EdgeInsets.zero,
+      );
+      locations.add(location(at(0, 0), speed: 10));
+      await tester.pump();
       expect(find.byType(InstructionBanner), findsNothing);
       expect(find.byType(TripProgressBar), findsNothing);
       expect(find.byType(NavigationButton), findsOne);

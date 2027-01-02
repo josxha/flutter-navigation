@@ -18,6 +18,7 @@ void main() {
         accuracy: 5,
         time: DateTime(2027),
         course: course,
+        speed: 10,
       );
 
   /// Moves from one location to the next.
@@ -29,6 +30,7 @@ void main() {
         session.update(location),
         shown: motion.at(1),
         progress: 1,
+        accuracy: 5,
       );
     }
     return motion;
@@ -69,17 +71,20 @@ void main() {
   });
 
   test('moves straight on without a route', () {
-    DeviceLocation locationOf(double lat, {double? course}) => DeviceLocation(
-      position: GeoPoint(lat: lat, lon: 0),
-      accuracy: 5,
-      time: DateTime(2027),
-      course: course,
+    final motion = UserMotion();
+    void moveTo(double lat, {double? accuracy}) => motion.moveToPosition(
+      GeoPoint(lat: lat, lon: 0),
+      shown: motion.at(1),
+      course: 90,
+      accuracy: accuracy,
     );
-    final motion = UserMotion()
-      ..moveToLocation(locationOf(0, course: 90), shown: null);
-    motion.moveToLocation(locationOf(1), shown: motion.at(1));
+    moveTo(0, accuracy: 10);
+    moveTo(1, accuracy: 20);
     final pose = motion.at(0.5)!;
     expect(pose.position.lat, closeTo(0.5, 1e-9));
     expect(pose.course, 90);
+    expect(pose.accuracy, 15);
+    moveTo(1);
+    expect(motion.at(0)!.accuracy, isNull);
   });
 }

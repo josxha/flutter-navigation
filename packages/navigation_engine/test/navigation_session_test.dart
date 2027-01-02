@@ -225,6 +225,89 @@ void main() {
         expect(state.distanceOnRoute, closeTo(1260, 1));
       });
 
+      test('is reported to a pedestrian', () {
+        for (final speed in [null, 1.4]) {
+          final session = NavigationSession(corner)
+            ..update(location(at(0, 300)));
+          DeviceLocation walk(double north) => location(
+            at(0, north),
+            course: speed == null ? null : 180,
+            speed: speed,
+          );
+          for (var north = 300.0; north > 260; north -= 1.4) {
+            expect(session.update(walk(north)).isWrongWay, isFalse);
+          }
+          for (var north = 260.0; north > 230; north -= 1.4) {
+            session.update(walk(north));
+          }
+          expect(session.state!.isWrongWay, isTrue, reason: 'speed $speed');
+          // Also far behind the place where it was noticed.
+          for (var north = 230.0; north > 100; north -= 1.4) {
+            expect(session.update(walk(north)).isWrongWay, isTrue);
+          }
+        }
+      });
+
+      test('stays around a corner', () {
+        final session = NavigationSession(corner)
+          ..update(location(at(100, 500), course: 90, speed: 10));
+        for (var east = 86.0; east > 0; east -= 14) {
+          session.update(location(at(east, 500), course: 270, speed: 10));
+        }
+        expect(session.state!.isWrongWay, isTrue);
+        for (final (east, north, course) in [
+          (2.0, 497.0, 250.0),
+          (0.0, 485.0, 200.0),
+          (0.0, 471.0, 180.0),
+          (0.0, 300.0, 180.0),
+        ]) {
+          final state = session.update(
+            location(at(east, north), course: course, speed: 10),
+          );
+          expect(state.isWrongWay, isTrue, reason: 'at $east, $north');
+        }
+        // A side road is no wrong direction, but still off the route.
+        for (final east in [20.0, 40.0, 60.0, 80.0]) {
+          session.update(location(at(east, 300), course: 90, speed: 10));
+        }
+        expect(session.state!.isWrongWay, isFalse);
+        expect(session.state!.status, TripStatus.offRoute);
+      });
+
+      test('needs accurate locations', () {
+        final session = NavigationSession(corner)..update(location(at(0, 400)));
+        for (final north in [373.0, 346.0, 300.0]) {
+          final state = session.update(location(at(0, north), accuracy: 45));
+          expect(state.status, TripStatus.onRoute);
+        }
+      });
+
+      test('is reported on the way back of the route', () {
+        for (final stops in [
+          <int>[],
+          [0],
+        ]) {
+          final session = NavigationSession(
+            routeOf([
+              [at(0, 0), at(0, 1000)],
+              [at(0, 1000), at(0, 0)],
+            ], stops: stops),
+          )..update(location(at(0, 900), course: 0, speed: 10));
+          for (var north = 920.0; north <= 1000; north += 20) {
+            session.update(location(at(0, north), course: 0, speed: 10));
+          }
+          for (var north = 980.0; north >= 500; north -= 20) {
+            session.update(location(at(0, north), course: 180, speed: 10));
+          }
+          expect(session.state!.distanceOnRoute, closeTo(1500, 1));
+          for (var north = 520.0; north <= 620; north += 20) {
+            session.update(location(at(0, north), course: 0, speed: 10));
+          }
+          expect(session.state!.isWrongWay, isTrue);
+          expect(session.state!.distanceOnRoute, closeTo(1460, 1));
+        }
+      });
+
       test('can be ignored', () {
         final session = NavigationSession(
           corner,

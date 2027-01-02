@@ -42,14 +42,15 @@ current route.
 add a stop before the others:
 
 ```dart
-final isChanged = await controller.changeWaypoints([
+final change = await controller.changeWaypoints([
   RoutePoint(position: gasStation),
   ...controller.state!.remainingWaypoints,
 ]);
 ```
 
 Leave one out to remove it. The trip goes on until the new route arrives, and
-`isChangingWaypoints` is true meanwhile.
+`isChangingWaypoints` is true meanwhile. The result tells if the trip has the new route,
+if there is none, or if something else changed the trip first.
 
 ### Alternatives
 
@@ -86,8 +87,8 @@ controller.startFreeDrive(locations);
 
 `controller.location` is where the user is, and `start` begins a trip. Use a broadcast
 stream to pass the same one to both. The widgets then show the speed and the GPS signal,
-and the map follows. For your own map, pass `NavigationOverlay.hiddenWithoutRoute` to
-`coveredBy`.
+and the map follows. For your own map, pass `controller.isFreeDrive` to
+`NavigationOverlay.coveredBy`.
 
 ### GPS signal
 

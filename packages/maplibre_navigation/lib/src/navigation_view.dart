@@ -102,7 +102,10 @@ class _NavigationViewState extends State<NavigationView> {
 
   void _zoomBy(double levels) {
     if (_camera == .following) {
-      final zoom = widget.zoom.zoomFor(widget.controller.state);
+      final zoom = widget.zoom.zoomFor(
+        widget.controller.state,
+        speed: widget.controller.speed,
+      );
       return setState(
         () => _zoomed =
             ((zoom + _zoomed).clamp(_minZoom, _maxZoom) + levels).clamp(
@@ -127,10 +130,8 @@ class _NavigationViewState extends State<NavigationView> {
       final covered = NavigationOverlay.coveredBy(
         constraints.biggest,
         safeArea: MediaQuery.paddingOf(context),
-        hidden: {
-          ...widget.hidden,
-          if (_isFreeDrive) ...NavigationOverlay.hiddenWithoutRoute,
-        },
+        hidden: widget.hidden,
+        isFreeDrive: _isFreeDrive,
       );
       return Stack(
         children: [

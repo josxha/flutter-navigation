@@ -5,8 +5,8 @@ import 'package:navigation_engine/src/device_location.dart';
 
 /// Decides when the user is off the route.
 ///
-/// By default, this depends on the distance. Extend this class and override
-/// [isOffRoute] for a rule of your own.
+/// By default, this depends on the distance and the direction. Extend this
+/// class and override [isOffRoute] or [isWrongWay] for a rule of your own.
 ///
 /// {@category Navigation}
 class const OffRouteRule({
@@ -34,4 +34,19 @@ class const OffRouteRule({
   }) => location.accuracy > minAccuracy
       ? wasOffRoute
       : distanceToRoute > maxDistance;
+
+  /// Whether the user is off the route at [location], because they have gone
+  /// [distanceBack] meters along it in the wrong direction.
+  ///
+  /// [wasWrongWay] is the result for the location before. The engine doesn't
+  /// ask once the direction is right again.
+  bool isWrongWay(
+    DeviceLocation location, {
+    required double distanceBack,
+    required bool wasWrongWay,
+  }) => switch (maxWrongWay) {
+    null => false,
+    final max =>
+      wasWrongWay || (location.accuracy <= minAccuracy && distanceBack >= max),
+  };
 }

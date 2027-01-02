@@ -46,6 +46,10 @@ class _NavigationPageState extends State<NavigationPage> {
     onError: (error, _) => _showMessage('$error'),
   );
 
+  /// Whether the user saw the hint about stops, which covers a part of the
+  /// screen.
+  static bool _hasShownHint = false;
+
   bool _wasMuted = false;
 
   /// The drive along [_simulatedRoute], or the one of the user.
@@ -64,9 +68,12 @@ class _NavigationPageState extends State<NavigationPage> {
         locations,
         alternatives: widget.alternatives,
       );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showMessage(AppTexts.of(context).addStopHint);
-      });
+      if (!_hasShownHint) {
+        _hasShownHint = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showMessage(AppTexts.of(context).addStopHint);
+        });
+      }
     } else {
       _controller.startFreeDrive(locations);
     }
@@ -136,26 +143,29 @@ class _NavigationPageState extends State<NavigationPage> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Drives over [position] next, before the other stops.
   Future<void> _addStop(GeoPoint position) async {
     final state = _controller.state;
-    if (state == null ||
-        state.status == .arrived ||
-        _controller.isChangingWaypoints) {
-      return;
-    }
+    if (state == null || state.status == .arrived) return;
+    final texts = AppTexts.of(context);
+    _showMessage(texts.loadingRoute);
+    if (_controller.isChangingWaypoints) return;
     try {
-      final isAdded = await _controller.changeWaypoints([
+      final change = await _controller.changeWaypoints([
         RoutePoint(position: position),
         ...state.remainingWaypoints,
       ]);
-      if (!isAdded && mounted && _controller.route != null) {
-        _showMessage(AppTexts.of(context).noRouteBetween);
+      if (!mounted) return;
+      switch (change) {
+        case .noRoute:
+          _showMessage(texts.noRouteBetween);
+        case .changed || .canceled:
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
       }
     } on Exception catch (error) {
       _showMessage('$error');

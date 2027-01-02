@@ -44,7 +44,7 @@ of the user from the zoom 13.5 on.
 ### Accuracy
 
 A circle around the user shows how accurate the location is. Hide it with
-`NavigationPart.accuracy`.
+`NavigationPart.accuracy`. Without a signal, there is none.
 
 ## Your own map
 

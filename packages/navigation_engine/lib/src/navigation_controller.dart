@@ -10,6 +10,7 @@ import 'package:navigation_engine/src/device_location.dart';
 import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/gps_signal.dart';
 import 'package:navigation_engine/src/instruction.dart';
+import 'package:navigation_engine/src/latest_request.dart';
 import 'package:navigation_engine/src/navigation_session.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/route_alternative.dart';
@@ -32,6 +33,20 @@ typedef RouteRequest = Future<List<NavigationRoute>> Function(
 typedef TrafficControlRequest = Future<List<TrafficControl>> Function(
   NavigationRoute route,
 );
+
+/// What happened to [NavigationController.changeWaypoints].
+///
+/// {@category Navigation}
+enum WaypointsChange {
+  /// The user is on a route over the new waypoints.
+  changed,
+
+  /// There is no such route, so the user stays on the one before.
+  noRoute,
+
+  /// The trip ended, or it got another route meanwhile.
+  canceled,
+}
 
 /// Navigates with the locations of the device.
 ///
@@ -111,8 +126,11 @@ class NavigationController extends ChangeNotifier {
   bool _isFreeDrive = false;
   DeviceLocation? _freeLocation;
   double _freeMaxAccuracy = 0;
+
+  /// The direction of a drive without a route, and where to measure it from.
+  double? _freeCourse;
+  GeoPoint? _freeCourseFrom;
   bool _isMuted = false;
-  bool _isRerouting = false;
 
   /// Estimates the position while there is no location.
   Timer? _timer;
@@ -125,6 +143,10 @@ class NavigationController extends ChangeNotifier {
   final Stopwatch _sinceSignal = clock.stopwatch();
   GpsSignal? _gpsSignal;
 
+  /// The last location, also if it was too inaccurate, and its speed.
+  DeviceLocation? _signal;
+  double? _signalSpeed;
+
   /// The instructions that the user already heard. An estimate can be ahead of
   /// the next location, so an earlier one can come back.
   final Set<SpokenInstruction> _spoken = Set.identity();
@@ -135,19 +157,12 @@ class NavigationController extends ChangeNotifier {
   /// Where the last call of [requestRoute] started, unless it failed.
   GeoPoint? _reroutedAt;
 
-  /// Gives up the call of [requestRoute].
-  Timer? _rerouteTimer;
-
-  /// Counts the calls of [requestRoute] that started or are no longer needed,
-  /// so that only the latest one changes the route.
-  int _request = 0;
-
-  /// Whether [changeWaypoints] waits for a route.
-  bool _isChangingWaypoints = false;
-
-  /// Counts the calls of [changeWaypoints] that started or are no longer
-  /// needed.
-  int _waypointsRequest = 0;
+  /// The requests for a route after leaving the one before, for
+  /// [changeWaypoints], for other routes, and for traffic lights.
+  final _newRoute = LatestRequest();
+  final _newWaypoints = LatestRequest();
+  final _newAlternatives = LatestRequest();
+  final _newTrafficControls = LatestRequest();
 
   /// All alternatives, also those that the user just passed.
   List<RouteAlternative> _alternatives = const [];
@@ -158,15 +173,8 @@ class NavigationController extends ChangeNotifier {
 
   /// The time since the last request for alternatives, or the start.
   final Stopwatch _sinceAlternatives = clock.stopwatch();
-  bool _isRequestingAlternatives = false;
-
-  /// Counts the requests for alternatives that are no longer needed.
-  int _alternativesRequest = 0;
 
   List<TrafficControl> _trafficControls = const [];
-
-  /// Counts the requests for traffic lights that are no longer needed.
-  int _trafficControlsRequest = 0;
 
   /// Whether the last change was to an alternative that the user took. If the
   /// user is off that one too, a new route is better than changing back.
@@ -184,9 +192,28 @@ class NavigationController extends ChangeNotifier {
   bool get isFreeDrive => _isFreeDrive;
 
   /// The last location of the device that was accurate enough, or null before
-  /// the first one.
+  /// the first one. Without a route, it can be an inaccurate one until then.
   DeviceLocation? get location =>
       _isFreeDrive ? _freeLocation : _state?.location;
+
+  /// The direction of travel in degrees, clockwise from north, or the one of
+  /// the road on a route. It stays while the user stands. Null if unknown.
+  double? get course => _isFreeDrive ? _freeCourse : _state?.course;
+
+  /// The speed that the device reports in meters per second. Null if it is
+  /// unknown, and while there is no usable location.
+  double? get speed {
+    final state = _state;
+    if (_gpsSignal == .lost) return null;
+    if (state != null && (state.isEstimated || state.status == .arrived)) {
+      return null;
+    }
+    return location?.knownSpeed;
+  }
+
+  /// The radius in meters around the user that the device reported last, also
+  /// if that is too inaccurate to use. Null while the [gpsSignal] is lost.
+  double? get accuracy => _gpsSignal == .lost ? null : _signal?.accuracy;
 
   /// The route, or null while there is no trip.
   NavigationRoute? get route => _session?.route;
@@ -224,11 +251,11 @@ class NavigationController extends ChangeNotifier {
   GpsSignal? get gpsSignal => _gpsSignal;
 
   /// Whether a new route is on its way, because the user left the current one.
-  bool get isRerouting => _isRerouting;
+  bool get isRerouting => _newRoute.isRunning;
 
   /// Whether a route over other waypoints is on its way, see
   /// [changeWaypoints].
-  bool get isChangingWaypoints => _isChangingWaypoints;
+  bool get isChangingWaypoints => _newWaypoints.isRunning;
 
   /// Whether [onSpokenInstruction] is not called.
   bool get isMuted => _isMuted;
@@ -265,7 +292,7 @@ class NavigationController extends ChangeNotifier {
   /// ends the current trip, if there is one.
   ///
   /// The [location] stays where it is for locations that are less accurate than
-  /// [maxAccuracy] in meters.
+  /// [maxAccuracy] in meters, unless the one before was even less accurate.
   void startFreeDrive(
     Stream<DeviceLocation> locations, {
     double maxAccuracy = 50,
@@ -290,13 +317,12 @@ class NavigationController extends ChangeNotifier {
   /// and goes on with it. Use it to add or remove a stop, or to change the
   /// destination. [TripState.remainingWaypoints] are the current ones.
   ///
-  /// Returns false and keeps the route if there is no other one, or if the trip
-  /// ended or changed meanwhile. Throws the errors of [requestRoute], and a
-  /// [TimeoutException] after the [rerouteTimeout].
+  /// Throws the errors of [requestRoute], and a [TimeoutException] after the
+  /// [rerouteTimeout]. The trip goes on then.
   ///
   /// Throws a [StateError] without a [requestRoute], before the first location,
   /// and after the arrival.
-  Future<bool> changeWaypoints(List<RoutePoint> waypoints) async {
+  Future<WaypointsChange> changeWaypoints(List<RoutePoint> waypoints) async {
     final requestRoute = this.requestRoute;
     final state = _state;
     if (requestRoute == null) throw StateError('There is no requestRoute.');
@@ -306,30 +332,26 @@ class NavigationController extends ChangeNotifier {
       throw ArgumentError.value(waypoints, 'waypoints', 'needs a destination');
     }
     // A route over the old waypoints is no longer needed.
-    _cancelRequest();
-    _isChangingWaypoints = true;
-    final request = ++_waypointsRequest;
+    _cancelReroute();
+    final answer = _newWaypoints.run(
+      () => requestRoute(state.location, waypoints),
+      timeout: rerouteTimeout,
+    );
     notifyListeners();
+    final (List<NavigationRoute>,)? routes;
     try {
-      final routes = await requestRoute(
-        state.location,
-        waypoints,
-      ).timeout(rerouteTimeout);
-      if (request != _waypointsRequest) return false;
-      if (routes.isEmpty) return false;
-      _changeRoute(routes.first, routes.sublist(1));
-      return true;
-    } finally {
-      if (request == _waypointsRequest) {
-        _isChangingWaypoints = false;
-        notifyListeners();
-      }
+      routes = await answer;
+    } on Object {
+      notifyListeners();
+      rethrow;
     }
-  }
-
-  void _cancelWaypoints() {
-    _waypointsRequest++;
-    _isChangingWaypoints = false;
+    if (routes == null) return .canceled;
+    if (routes.$1 case [final route, ...final alternatives]) {
+      _changeRoute(route, alternatives);
+      return .changed;
+    }
+    notifyListeners();
+    return .noRoute;
   }
 
   /// Goes on with [route] from the current location, for example with one that
@@ -345,8 +367,8 @@ class NavigationController extends ChangeNotifier {
     final session = _session;
     if (session == null) throw StateError('There is no trip.');
     if (_state?.status == .arrived) throw StateError('The trip has ended.');
-    _cancelRequest();
-    _cancelWaypoints();
+    _cancelReroute();
+    _newWaypoints.cancel();
     _changeRoute(route, alternatives);
   }
 
@@ -364,7 +386,7 @@ class NavigationController extends ChangeNotifier {
   );
 
   void _changeRoute(NavigationRoute route, List<NavigationRoute> alternatives) {
-    _cancelAlternatives();
+    _newAlternatives.cancel();
     final state = _session?.changeRoute(route);
     // Compare from the place of the user on the new route.
     _state = state;
@@ -388,21 +410,20 @@ class NavigationController extends ChangeNotifier {
   /// Ends the trip and forgets its [state] and [route].
   void stop() {
     _stopListening();
-    _cancelRequest();
-    _cancelWaypoints();
+    _cancelRequests();
     _sinceReroute = null;
     _reroutedAt = null;
     _spoken.clear();
     _alternatives = const [];
     _latestRoute = null;
-    _cancelAlternatives();
     _trafficControls = const [];
-    _trafficControlsRequest++;
     _tookAlternative = false;
     _sinceAlternatives.stop();
     if (_session == null && !_isFreeDrive) return;
     _isFreeDrive = false;
     _freeLocation = null;
+    _freeCourse = null;
+    _freeCourseFrom = null;
     _session = null;
     _state = null;
     notifyListeners();
@@ -411,23 +432,21 @@ class NavigationController extends ChangeNotifier {
   @override
   void dispose() {
     _stopListening();
-    _cancelRequest();
-    _cancelWaypoints();
-    _cancelAlternatives();
-    _trafficControlsRequest++;
+    _cancelRequests();
     super.dispose();
   }
 
-  void _cancelRequest() {
-    _request++;
-    _isRerouting = false;
-    _rerouteTimer?.cancel();
-    _rerouteTimer = null;
+  void _cancelRequests() {
+    _cancelReroute();
+    _newWaypoints.cancel();
+    _newAlternatives.cancel();
+    _newTrafficControls.cancel();
   }
 
-  void _cancelAlternatives() {
-    _alternativesRequest++;
-    _isRequestingAlternatives = false;
+  void _cancelReroute() {
+    // There was no answer yet, so the next request can start at the same place.
+    if (_newRoute.isRunning) _reroutedAt = null;
+    _newRoute.cancel();
   }
 
   void _stopTimer() {
@@ -441,6 +460,8 @@ class NavigationController extends ChangeNotifier {
       ..stop()
       ..reset();
     _gpsSignal = null;
+    _signal = null;
+    _signalSpeed = null;
     unawaited(_subscription?.cancel());
     _subscription = null;
   }
@@ -452,9 +473,18 @@ class NavigationController extends ChangeNotifier {
       ..reset()
       ..start();
     _gpsSignal = location.accuracy > maxAccuracy ? .weak : .good;
+    _signalSpeed =
+        location.knownSpeed ?? _speedBetween(_signal, location) ?? _signalSpeed;
+    _signal = location;
     if (session == null) {
-      if (_gpsSignal == .good || _freeLocation == null) {
+      if (_gpsSignal == .good ||
+          location.accuracy <= (_freeLocation?.accuracy ?? double.infinity)) {
         _freeLocation = location;
+        final course = location.courseFrom(_freeCourseFrom);
+        if (course != null || _freeCourseFrom == null) {
+          _freeCourseFrom = location.position;
+        }
+        _freeCourse = course ?? _freeCourse;
       }
       return notifyListeners();
     }
@@ -466,6 +496,14 @@ class NavigationController extends ChangeNotifier {
         ..start();
     }
     _setState(state);
+  }
+
+  static double? _speedBetween(DeviceLocation? from, DeviceLocation to) {
+    if (from == null) return null;
+    final seconds =
+        to.time.difference(from.time).inMicroseconds /
+        Duration.microsecondsPerSecond;
+    return seconds > 0 ? from.position.distanceTo(to.position) / seconds : null;
   }
 
   void _estimate() {
@@ -485,7 +523,7 @@ class NavigationController extends ChangeNotifier {
     if (_sinceSignal.elapsed >= gpsTimeout &&
         _gpsSignal != .lost &&
         _gpsSignal != null &&
-        (location?.knownSpeed ?? double.infinity) > 1) {
+        (_signalSpeed ?? 0) > 1) {
       _gpsSignal = .lost;
       notifyListeners();
     }
@@ -495,9 +533,7 @@ class NavigationController extends ChangeNotifier {
     _state = state;
     switch (state?.status) {
       case .onRoute:
-        // There was no answer yet, so ask again from the same place.
-        if (_isRerouting) _reroutedAt = null;
-        _cancelRequest();
+        _cancelReroute();
         _tookAlternative = false;
         _speak(state!.spokenInstruction);
         unawaited(_requestAlternatives(state));
@@ -505,14 +541,14 @@ class NavigationController extends ChangeNotifier {
         // The user needs them again after coming back.
         _spoken.clear();
         // The route on its way starts here too.
-        if (!_isChangingWaypoints) {
+        if (!isChangingWaypoints) {
           if (_takeAlternative(state!)) return;
           unawaited(_reroute(state));
         }
       case .arrived:
         _speak(state!.spokenInstruction);
-        _cancelRequest();
-        _cancelWaypoints();
+        _cancelReroute();
+        _newWaypoints.cancel();
         _stopListening();
       case null:
         break;
@@ -527,7 +563,10 @@ class NavigationController extends ChangeNotifier {
 
   /// Changes to the alternative that the user took, if there is one.
   bool _takeAlternative(TripState state) {
-    if (!followsAlternatives || _tookAlternative) return false;
+    // In the wrong direction, they are still on the line of the route.
+    if (!followsAlternatives || _tookAlternative || state.isWrongWay) {
+      return false;
+    }
     final rule = _session!.offRouteRule;
     for (final alternative in _alternatives) {
       if ((alternative.forkDistance - state.distanceOnRoute).abs() < 500 &&
@@ -544,39 +583,37 @@ class NavigationController extends ChangeNotifier {
     final requestRoute = this.requestRoute;
     final interval = alternativesInterval;
     if (requestRoute == null || interval == null || state.isEstimated) return;
-    if (_isRequestingAlternatives || _sinceAlternatives.elapsed < interval) {
+    if (_newAlternatives.isRunning || _sinceAlternatives.elapsed < interval) {
       return;
     }
     _sinceAlternatives.reset();
-    _isRequestingAlternatives = true;
-    final request = _alternativesRequest;
     try {
-      final routes = await requestRoute(
-        state.location,
-        state.remainingWaypoints,
-      ).timeout(rerouteTimeout);
-      if (request != _alternativesRequest || _state?.status != .onRoute) return;
-      _compare(routes);
+      final answer = await _newAlternatives.run(
+        () => requestRoute(state.location, state.remainingWaypoints),
+        timeout: rerouteTimeout,
+      );
+      if (answer == null || _state?.status != .onRoute) return;
+      _compare(answer.$1);
       notifyListeners();
     } on Object catch (error, stackTrace) {
-      if (request == _alternativesRequest) _reportError(error, stackTrace);
-    } finally {
-      if (request == _alternativesRequest) _isRequestingAlternatives = false;
+      _reportError(error, stackTrace);
     }
   }
 
   Future<void> _loadTrafficControls(NavigationRoute route) async {
     _sortTrafficControls(route.trafficControls);
-    final request = ++_trafficControlsRequest;
+    _newTrafficControls.cancel();
     final requestTrafficControls = this.requestTrafficControls;
     if (requestTrafficControls == null) return;
     try {
-      final controls = await requestTrafficControls(route);
-      if (request != _trafficControlsRequest) return;
-      _sortTrafficControls(controls);
+      final controls = await _newTrafficControls.run(
+        () => requestTrafficControls(route),
+      );
+      if (controls == null) return;
+      _sortTrafficControls(controls.$1);
       notifyListeners();
     } on Object catch (error, stackTrace) {
-      if (request == _trafficControlsRequest) _reportError(error, stackTrace);
+      _reportError(error, stackTrace);
     }
   }
 
@@ -586,7 +623,7 @@ class NavigationController extends ChangeNotifier {
 
   Future<void> _reroute(TripState state) async {
     final requestRoute = this.requestRoute;
-    if (requestRoute == null || _isRerouting) return;
+    if (requestRoute == null || isRerouting) return;
     if (_sinceReroute case final last? when last.elapsed < rerouteInterval) {
       return;
     }
@@ -597,29 +634,23 @@ class NavigationController extends ChangeNotifier {
     }
     _sinceReroute = clock.stopwatch()..start();
     _reroutedAt = position;
-    _isRerouting = true;
-    final request = ++_request;
-    _rerouteTimer = Timer(rerouteTimeout, () {
-      _cancelRequest();
+    final (List<NavigationRoute>,)? routes;
+    try {
+      routes = await _newRoute.run(
+        () => requestRoute(state.location, state.remainingWaypoints),
+        timeout: rerouteTimeout,
+      );
+    } on Object catch (error, stackTrace) {
       _reroutedAt = null;
       notifyListeners();
-      _reportError(
-        TimeoutException('No new route', rerouteTimeout),
-        StackTrace.current,
-      );
-    });
-    var routes = const <NavigationRoute>[];
-    try {
-      routes = await requestRoute(state.location, state.remainingWaypoints);
-    } on Object catch (error, stackTrace) {
-      if (request != _request) return;
-      _reroutedAt = null;
-      _reportError(error, stackTrace);
+      return _reportError(error, stackTrace);
     }
-    if (request != _request) return;
-    _cancelRequest();
-    if (routes.isEmpty) return notifyListeners();
-    _changeRoute(routes.first, routes.sublist(1));
+    if (routes == null) return;
+    if (routes.$1 case [final route, ...final alternatives]) {
+      _changeRoute(route, alternatives);
+    } else {
+      notifyListeners();
+    }
   }
 
   void _reportError(Object error, StackTrace stackTrace) {

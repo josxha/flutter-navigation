@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:navigation_engine/src/device_location.dart';
 import 'package:navigation_engine/src/navigation_controller.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/trip_state.dart';
@@ -69,27 +68,36 @@ class const NavigationOverlay({
   /// the map.
   static const double _maxTextScale = 1.3;
 
-  /// The parts that the overlay leaves out while
-  /// [NavigationController.isFreeDrive] is true. Pass them to [coveredBy] then.
-  static const Set<NavigationPart> hiddenWithoutRoute = {
+  /// The parts that need a route.
+  static const Set<NavigationPart> _routeParts = {
     .instructions,
     .tripProgress,
     .muteButton,
   };
 
+  static bool _hides(
+    NavigationPart part, {
+    required Set<NavigationPart> hidden,
+    required bool isFreeDrive,
+  }) => hidden.contains(part) || (isFreeDrive && _routeParts.contains(part));
+
   /// How much of a map of [size] the overlay covers at each side, to keep the
   /// user and the route in the rest. [safeArea] is the [MediaQueryData.padding]
   /// around the map.
   ///
-  /// Pass the same [hidden] parts as to the overlay. The panels beside the map
+  /// Pass the same [hidden] parts as to the overlay, and
+  /// [NavigationController.isFreeDrive]. The panels beside the map
   /// are at the left in every language.
   static EdgeInsets coveredBy(
     Size size, {
     EdgeInsets safeArea = .zero,
     Set<NavigationPart> hidden = const {},
+    bool isFreeDrive = false,
   }) {
-    final hasTop = !hidden.contains(NavigationPart.instructions);
-    final hasBottom = !hidden.contains(NavigationPart.tripProgress);
+    bool shows(NavigationPart part) =>
+        !_hides(part, hidden: hidden, isFreeDrive: isFreeDrive);
+    final hasTop = shows(.instructions);
+    final hasBottom = shows(.tripProgress);
     return safeArea +
         (_isWide(size)
             ? .only(left: hasTop || hasBottom ? _panelWidth + 2 * _margin : 0)
@@ -103,10 +111,11 @@ class const NavigationOverlay({
 class _NavigationOverlayState extends State<NavigationOverlay> {
   bool _showsSteps = false;
 
-  bool _shows(NavigationPart part) =>
-      !widget.hidden.contains(part) &&
-      !(widget.controller.isFreeDrive &&
-          NavigationOverlay.hiddenWithoutRoute.contains(part));
+  bool _shows(NavigationPart part) => !NavigationOverlay._hides(
+    part,
+    hidden: widget.hidden,
+    isFreeDrive: widget.controller.isFreeDrive,
+  );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -329,13 +338,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
         speedLimit,
       _ => null,
     };
-    // Without locations, there is only the speed of some time ago.
-    final speed =
-        widget.controller.gpsSignal == .lost ||
-            (state?.isEstimated ?? false) ||
-            state?.status == .arrived
-        ? null
-        : widget.controller.location?.knownSpeed;
+    final speed = widget.controller.speed;
     const signHeight = SpeedLimitSign.maxHeight;
     final showsSign =
         _shows(.speedLimit) && speedLimit != null && height >= signHeight;
@@ -365,6 +368,8 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     final text = switch (controller.gpsSignal) {
       .weak => labels.weakGps,
       .lost => labels.noGps,
+      // Without a route, there is no banner that says it.
+      null when controller.isFreeDrive => labels.waitingForLocation,
       .good || null => null,
     };
     if (text == null || !_shows(.gpsSignal)) return null;
