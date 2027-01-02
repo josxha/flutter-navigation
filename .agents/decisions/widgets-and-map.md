@@ -85,6 +85,10 @@
 - **The arrow of the user lies flat on the map**, also as on Android. The map turns an upright
   icon by the direction of east on the screen, which is up to 12 degrees off at a
   pitch of 50.
+- **The camera follows the arrow in a turn 0.8 seconds later**, as a spring without swinging.
+  Both together turned the whole map from one frame to the next: in a right-angled turn at
+  30 km/h, the camera sped up with 530 degrees/s², and with the delay with 33. The arrow is up
+  to 30 degrees away from the top then. A longer delay hides the road after the turn.
 - **The arrow of the user is a source and a layer of the style, with `synchronousTiling`.** The
   `layers` of a map show a change some frames late, so the camera would turn before
   the arrow does.

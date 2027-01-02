@@ -9,6 +9,7 @@ import 'package:maplibre_navigation/src/alternative_labels.dart';
 import 'package:maplibre_navigation/src/camera_zoom.dart';
 import 'package:maplibre_navigation/src/conversions.dart';
 import 'package:maplibre_navigation/src/route_line_layer.dart';
+import 'package:maplibre_navigation/src/smooth_turn.dart';
 import 'package:maplibre_navigation/src/traffic_control_icon.dart';
 import 'package:maplibre_navigation/src/traffic_lines.dart';
 import 'package:maplibre_navigation/src/turn_arrow.dart';
@@ -58,6 +59,11 @@ class const NavigationLayer({
 
   /// Where the user is in the visible area of the map while following.
   final Alignment alignment = const Alignment(0, 0.6),
+
+  /// How long the camera is behind the user in a turn. The arrow turns first,
+  /// and the map follows gently. With [Duration.zero], they turn together, so
+  /// the arrow always points up.
+  final Duration turnDelay = const Duration(milliseconds: 800),
 
   /// The texts on the map.
   final NavigationLabels labels = const NavigationLabels(),
@@ -148,9 +154,9 @@ class _NavigationLayerState extends State<NavigationLayer>
   /// How much the tracking camera is still away from its target.
   double _offsetLat = 0;
   double _offsetLng = 0;
-  double _offsetBearing = 0;
   double _trackedZoom = 0;
   double _offsetPitch = 0;
+  SmoothTurn _turn = SmoothTurn(0);
 
   @override
   void initState() {
@@ -381,11 +387,19 @@ class _NavigationLayerState extends State<NavigationLayer>
     final left = exp(-seconds / _catchUpSeconds);
     _offsetLat *= left;
     _offsetLng *= left;
-    _offsetBearing *= left;
     _offsetPitch *= left;
     final zoom = _zoom;
     _trackedZoom = zoom + (_trackedZoom - zoom) * exp(-seconds / _zoomSeconds);
     final course = user.course;
+    if (course != null) {
+      _turn.follow(
+        course,
+        seconds: seconds,
+        delay: MediaQuery.maybeDisableAnimationsOf(context) ?? false
+            ? 0
+            : widget.turnDelay.inMicroseconds / Duration.microsecondsPerSecond,
+      );
+    }
     unawaited(
       map.moveCamera(
         .position(
@@ -393,7 +407,7 @@ class _NavigationLayerState extends State<NavigationLayer>
             lon: user.position.lon + _offsetLng,
             lat: user.position.lat + _offsetLat,
           ),
-          bearing: course == null ? null : course + _offsetBearing,
+          bearing: _turn.bearing,
           zoom: _trackedZoom,
           pitch: widget.pitch + _offsetPitch,
           focus: widget.alignment,
@@ -402,7 +416,8 @@ class _NavigationLayerState extends State<NavigationLayer>
     );
     return max(_offsetLat.abs(), _offsetLng.abs()) < 1e-7 &&
         (_trackedZoom - zoom).abs() < 0.001 &&
-        max(_offsetBearing.abs(), _offsetPitch.abs()) < 0.1;
+        _offsetPitch.abs() < 0.1 &&
+        (course == null || _turn.isAt(course));
   }
 
   void _startTracking(MapController map) {
@@ -413,7 +428,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     final camera = map.getCamera();
     _offsetLat = camera.center.lat - user.position.lat;
     _offsetLng = turn(user.position.lon, camera.center.lon);
-    _offsetBearing = turn(user.course ?? camera.bearing, camera.bearing);
+    _turn = SmoothTurn(camera.bearing);
     _trackedZoom = camera.zoom;
     _offsetPitch = camera.pitch - widget.pitch;
     _isTracking = true;

@@ -66,6 +66,12 @@ next maneuver while it comes closer:
 `min` and `max` limit the dynamic zoom, and `lookAhead` is the time of the road ahead
 that it shows.
 
+### Turns
+
+In a turn, the arrow turns first, and the map follows gently. `turnDelay` is how long it stays
+behind, 0.8 seconds by default. With `Duration.zero`, both turn together, and the arrow always
+points up.
+
 ### Alternatives and traffic
 
 The map shows the [alternatives](widgets.md#alternatives) with the difference of their

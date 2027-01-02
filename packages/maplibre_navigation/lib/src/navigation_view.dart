@@ -43,6 +43,10 @@ class const NavigationView({
   /// Where the user is in the visible area of the map while following.
   final Alignment alignment = const Alignment(0, 0.6),
 
+  /// How long the camera is behind the user in a turn, see
+  /// [NavigationLayer.turnDelay].
+  final Duration turnDelay = const Duration(milliseconds: 800),
+
   /// Called with the alternative that the user taps, see
   /// [NavigationLayer.onAlternativeTap].
   final ValueChanged<RouteAlternative>? onAlternativeTap,
@@ -168,6 +172,7 @@ class _NavigationViewState extends State<NavigationView> {
                 onAlternativeTap: widget.onAlternativeTap,
                 pitch: widget.pitch,
                 alignment: widget.alignment,
+                turnDelay: widget.turnDelay,
                 hidden: widget.hidden,
               ),
               ...widget.mapChildren,
