@@ -38,7 +38,8 @@
   Pages can't send. Flutter then renders on one thread.
 - **CI checks with the minimum and the latest stable Flutter**, and runs the
   integration test on a real map on Linux, which needs no emulator.
-- **The code has the default format of Dart, checked with the latest stable version**, as pub.dev
-  does. `trailing_commas: preserve` of `very_good_analysis` is overridden, as pub.dev doesn't see the
-  `analysis_options.yaml` of the repository and took 10 points for the difference.
+- **Each package and the example have their own `analysis_options.yaml` with
+  `very_good_analysis`**, which also sets the format. pub.dev formats with the file of the
+  package, and can't see one at the root of the repository, which cost 10 points.
+- **CI checks the format with the latest stable Flutter**, as pub.dev does.
 - **CI builds the example for Android and iOS**, as no test runs there.
