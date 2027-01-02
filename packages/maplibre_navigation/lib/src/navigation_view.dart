@@ -47,9 +47,11 @@ class const NavigationView({
   /// [NavigationLayer.onAlternativeTap].
   final ValueChanged<RouteAlternative>? onAlternativeTap,
 
-  /// The parts to leave out, for example to replace them with your own in
-  /// [mapChildren].
+  /// The parts to leave out.
   final Set<NavigationPart> hidden = const {},
+
+  /// Widgets of your own in place of those of this package.
+  final NavigationDesign design = const NavigationDesign(),
 
   /// Further widgets and layers of the map, above the route.
   final List<Widget> mapChildren = const [],
@@ -131,6 +133,7 @@ class _NavigationViewState extends State<NavigationView> {
         constraints.biggest,
         safeArea: MediaQuery.paddingOf(context),
         hidden: widget.hidden,
+        design: widget.design,
         isFreeDrive: _isFreeDrive,
       );
       return Stack(
@@ -197,6 +200,7 @@ class _NavigationViewState extends State<NavigationView> {
               style: widget.style,
               labels: widget.labels,
               hidden: widget.hidden,
+              design: widget.design,
             ),
           ),
         ],

@@ -41,10 +41,13 @@ export 'src/widgets/lane_guidance.dart';
 export 'src/widgets/maneuver_icon.dart' show ManeuverIcon;
 export 'src/widgets/navigation_button.dart'
     show NavigationButton, NavigationIcon;
+export 'src/widgets/navigation_design.dart';
 export 'src/widgets/navigation_labels.dart';
 export 'src/widgets/navigation_overlay.dart';
 export 'src/widgets/navigation_part.dart';
 export 'src/widgets/navigation_style.dart';
+export 'src/widgets/part_design.dart';
+export 'src/widgets/route_list.dart';
 export 'src/widgets/speed_limit_sign.dart';
 export 'src/widgets/speedometer.dart';
 export 'src/widgets/step_list.dart';

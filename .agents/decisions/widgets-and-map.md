@@ -54,6 +54,12 @@
 
 - **Parts to hide are a set of `NavigationPart`**, not a `bool` for each. One value
   goes through all widgets, and a new part needs no new parameter.
+- **Widgets of the app come in a sealed `PartDesign`**, `.standard()` or `.custom(…)`, so that
+  another kind can follow without a break. It has no `.hidden()`, as `NavigationPart` is the
+  one way to hide. All parts of a screen get the same data object, so there is only one to learn.
+- **A widget of the app tells its `height`.** With the measured one, the map would
+  move whenever the instruction gets a second line. The preview measures its panel, as its map
+  stands still.
 - **The speed is red by the rounded numbers that the user sees.** Otherwise, 50 of 50
   could be red.
 - **The translations are classes in Dart.** The widgets have about 30 short texts.

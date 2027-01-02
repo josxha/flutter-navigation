@@ -256,6 +256,9 @@ class const NavigationLabels({
   /// The button that ends the navigation.
   String get end => 'End navigation';
 
+  /// The button that starts the navigation.
+  String get start => 'Start navigation';
+
   /// The button that turns the voice off.
   String get mute => 'Mute the voice';
 

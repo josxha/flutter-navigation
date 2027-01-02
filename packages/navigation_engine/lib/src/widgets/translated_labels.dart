@@ -91,6 +91,9 @@ class const GermanLabels({
   String get end => 'Navigation beenden';
 
   @override
+  String get start => 'Navigation starten';
+
+  @override
   String get mute => 'Stimme ausschalten';
 
   @override
@@ -224,6 +227,9 @@ class const SpanishLabels({
 
   @override
   String get end => 'Terminar la navegación';
+
+  @override
+  String get start => 'Iniciar la navegación';
 
   @override
   String get mute => 'Silenciar la voz';
@@ -361,6 +367,9 @@ class const FrenchLabels({
   String get end => 'Terminer la navigation';
 
   @override
+  String get start => 'Démarrer la navigation';
+
+  @override
   String get mute => 'Désactiver la voix';
 
   @override
@@ -494,6 +503,9 @@ class const ItalianLabels({
 
   @override
   String get end => 'Termina la navigazione';
+
+  @override
+  String get start => 'Avvia la navigazione';
 
   @override
   String get mute => 'Disattiva la voce';
@@ -631,6 +643,9 @@ class const DutchLabels({
   String get end => 'Navigatie beëindigen';
 
   @override
+  String get start => 'Navigatie starten';
+
+  @override
   String get mute => 'Stem uitzetten';
 
   @override
@@ -764,6 +779,9 @@ class const PolishLabels({
 
   @override
   String get end => 'Zakończ nawigację';
+
+  @override
+  String get start => 'Rozpocznij nawigację';
 
   @override
   String get mute => 'Wyłącz głos';
@@ -901,6 +919,9 @@ class const PortugueseLabels({
   String get end => 'Terminar a navegação';
 
   @override
+  String get start => 'Iniciar a navegação';
+
+  @override
   String get mute => 'Desativar a voz';
 
   @override
@@ -1013,6 +1034,9 @@ class const BrazilianLabels({
 
   @override
   String get end => 'Encerrar a navegação';
+
+  @override
+  String get start => 'Iniciar a navegação';
 
   @override
   String get recenter => 'Seguir minha localização';

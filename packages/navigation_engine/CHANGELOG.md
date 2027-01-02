@@ -6,7 +6,8 @@
 - Without GPS, the position goes on with the last speed or the one of the road, or stays.
 - Requests to Valhalla, OSRM, GraphHopper and MapTiler, with an optional cache.
 - Backup servers if a routing service fails, and longer waits after repeated errors.
-- `RouteAlternative.of` compares routes before a trip.
+- `RouteList` to choose a route before the trip, and `RouteAlternative.of` to compare them.
+- `NavigationDesign` with widgets of your own in place of those of the package.
 - `NavigationController` with new routes, alternatives, voice instructions and estimates.
 - Notices when the user drives in the wrong direction, and when the GPS is weak or lost.
 - Events for reached stops, new routes, the GPS signal and alerts.
