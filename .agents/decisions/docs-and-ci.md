@@ -2,6 +2,8 @@
 
 - **The docs site is built with [Zensical](https://zensical.org)** from `docs/`
   and `zensical.toml`.
+- **The docs are sorted by what an app developer does**: get started, get the data, navigate,
+  design. `docs/services/index.md` is the one place that says which service has which data.
 - **`docs.yml` publishes the site and the demo together**, as GitHub Pages has one
   deployment per repository: the site at `/flutter-navigation/`, and the example
   app at `/flutter-navigation/demo/`. The site links to the demo without the host,
@@ -21,6 +23,13 @@
   only link to the docs site, so that it stays the one place that explains things.
 - **The icon is the arrow of the user on the green of the instructions**, in
   `docs/images/icon.svg`. The icons of the example app are made from it.
+- **The screenshots are taken of a web build in Chromium at twice the size**, of the example
+  app or of a page with a single widget, and saved as WebP:
+    - Phones have 390 x 780 and `wide` has 1200 x 780 logical pixels, so that they have the
+      same height next to each other. Single widgets are 420 wide, on `#E9EEF2`.
+    - All show the example route in San Francisco with American units. `dark` is in German.
+      `traffic` has the simulated traffic of the example app, so it doesn't belong next to a
+      real traffic service.
 - **Screenshots have no copyright notice below them**, as they only show what the
   packages do.
 - **The demo is a WebAssembly build** without the headers for threads, which GitHub

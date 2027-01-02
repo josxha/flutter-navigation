@@ -10,10 +10,10 @@
 Turn-by-turn navigation for Flutter in pure Dart, for any map and any routing
 service.
 
-**In development.** There is no release yet.
+An early version. New ones can change everything.
 
 <p>
-  <img src="../../docs/images/phone.webp" width="240" alt="Navigation on a phone">
+  <img src="https://raw.githubusercontent.com/josxha/flutter-navigation/d2d6335f2e36645a5af03d9c7a3989538361116c/docs/images/phone.webp" width="240" alt="Navigation on a phone">
 </p>
 
 - Progress, instructions and off-route for routes in the OSRM format, such as those
@@ -22,10 +22,11 @@ service.
 - A controller with new routes, voice instructions and an estimated position
   without GPS
 - Widgets for instructions, lanes, speed limits and the progress of the trip
+- Traffic, traffic lights and elevations, from any source
 - Saved trips and simulated drives
 
 For a complete navigation on a MapLibre map, use
-[maplibre_navigation](../maplibre_navigation/).
+[maplibre_navigation](https://pub.dev/packages/maplibre_navigation).
 
 [Documentation](https://josxha.github.io/flutter-navigation/) ·
 [Demo](https://josxha.github.io/flutter-navigation/demo/)
