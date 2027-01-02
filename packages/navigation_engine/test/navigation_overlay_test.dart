@@ -208,6 +208,7 @@ void main() {
       Future<void> show({
         bool isFollowing = true,
         Set<NavigationPart> hidden = const {},
+        NavigationDesign design = const NavigationDesign(),
       }) => tester.pumpWidget(
         Directionality(
           textDirection: .ltr,
@@ -219,6 +220,7 @@ void main() {
               onFollowingChanged: (_) {},
               onEnd: controller.stop,
               hidden: hidden,
+              design: design,
             ),
           ),
         ),
@@ -247,6 +249,16 @@ void main() {
       await show(hidden: const {.gpsSignal});
       expect(find.text('Weak GPS signal'), findsNothing);
 
+      // The user can end the drive without the other buttons.
+      const others = {NavigationPart.cameraButton, NavigationPart.zoomButtons};
+      final design = NavigationDesign(
+        buttons: .custom(builder: (_, _) => const Text('buttons')),
+      );
+      await show(hidden: others, design: design);
+      expect(find.text('buttons'), findsOne);
+      await show(hidden: {...others, .tripProgress}, design: design);
+      expect(find.text('buttons'), findsNothing);
+      await show(hidden: others);
       await tester.tap(find.bySemanticsLabel(const NavigationLabels().end));
       await tester.pump();
       expect(controller.isFreeDrive, isFalse);

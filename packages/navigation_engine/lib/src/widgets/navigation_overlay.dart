@@ -148,15 +148,16 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     ),
   );
 
-  /// The widget for a place with several [parts], or nothing if all of them are
-  /// hidden.
-  Widget _partOf(
+  /// The widget for a place with several parts. The [standard] one leaves out
+  /// the hidden ones itself, and one of the app is only there if it
+  /// [hasParts].
+  Widget _placeOf(
     PartDesign<NavigationData> design,
-    List<NavigationPart> parts,
-    Widget Function() standard,
-  ) => parts.any(_shows)
-      ? _part(design, standard) ?? const SizedBox.shrink()
-      : const SizedBox.shrink();
+    Widget Function() standard, {
+    required bool hasParts,
+  }) => design is CustomDesign && !hasParts
+      ? const SizedBox.shrink()
+      : _part(design, standard)!;
 
   /// The widget of the app for [design], or else the [standard] one.
   Widget? _part(
@@ -316,11 +317,21 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
   }
 
   /// The buttons that fit in [height], with the most important ones first.
-  Widget _buildButtons(double height) => _partOf(
+  Widget _buildButtons(double height) => _placeOf(
     widget.design.buttons,
-    const [.muteButton, .cameraButton, .zoomButtons],
     () => _buildStandardButtons(height),
+    hasParts:
+        _hasEndButton ||
+        _shows(.muteButton) ||
+        _shows(.cameraButton) ||
+        _shows(.zoomButtons),
   );
+
+  /// Whether the button that ends the drive is one of the buttons. It is in the
+  /// progress of the trip otherwise.
+  bool get _hasEndButton =>
+      widget.controller.isFreeDrive &&
+      !widget.hidden.contains(NavigationPart.tripProgress);
 
   Widget _buildStandardButtons(double height) {
     final NavigationOverlay(
@@ -340,9 +351,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
           label: isMuted ? labels.unmute : labels.mute,
           onPressed: () => controller.isMuted = !isMuted,
         ),
-      // It is in the progress of the trip otherwise.
-      if (controller.isFreeDrive &&
-          !widget.hidden.contains(NavigationPart.tripProgress))
+      if (_hasEndButton)
         if (widget.onEnd case final onEnd?)
           _button(icon: .close, label: labels.end, onPressed: onEnd),
       // There is no route to see without one.
@@ -391,10 +400,10 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
   );
 
   /// The speed limit and the speed of the user, if they fit in [height].
-  Widget _buildSpeeds(double height) => _partOf(
+  Widget _buildSpeeds(double height) => _placeOf(
     widget.design.speeds,
-    const [.speed, .speedLimit],
     () => _buildStandardSpeeds(height),
+    hasParts: _shows(.speed) || _shows(.speedLimit),
   );
 
   Widget _buildStandardSpeeds(double height) {
