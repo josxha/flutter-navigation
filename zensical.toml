@@ -8,11 +8,32 @@ edit_uri = "edit/main/docs/"
 docs_dir = "docs"
 nav = [
   { "Home" = "index.md" },
-  { "Get started" = "get-started.md" },
-  { "On a MapLibre map" = "maplibre.md" },
-  { "Routes" = "routing.md" },
-  { "Controller and widgets" = "widgets.md" },
-  { "Engine" = "engine.md" },
+  { "Get started" = [
+    { "First navigation" = "get-started/first-navigation.md" },
+    { "A real trip" = "get-started/real-trip.md" },
+    { "Testing" = "testing.md" },
+  ] },
+  { "Data and services" = [
+    { "Overview" = "services/index.md" },
+    { "Routes" = "services/routes.md" },
+    { "Traffic" = "services/traffic.md" },
+    { "Traffic lights and elevations" = "services/road-data.md" },
+    { "Stops and roads" = "services/stops-and-roads.md" },
+    { "Your own data" = "services/own-data.md" },
+    { "Errors and offline" = "services/offline.md" },
+  ] },
+  { "Navigation" = [
+    { "Choose a route" = "navigation/choose-route.md" },
+    { "On the map" = "navigation/map.md" },
+    { "During a trip" = "navigation/controller.md" },
+    { "Voice, alerts and events" = "navigation/alerts-and-voice.md" },
+    { "Engine" = "engine.md" },
+  ] },
+  { "Design" = [
+    { "Widgets" = "design/widgets.md" },
+    { "Colors and own widgets" = "design/customize.md" },
+    { "Languages and units" = "design/languages.md" },
+  ] },
   { "Demo" = "demo/" },
 ]
 

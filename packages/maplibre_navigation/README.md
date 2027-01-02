@@ -10,12 +10,12 @@
 Turn-by-turn navigation on a [MapLibre](https://pub.dev/packages/maplibre) map
 for Flutter.
 
-**In development.** There is no release yet.
+An early version. New ones can change everything.
 
 <p>
-  <img src="../../docs/images/preview.webp" width="140" alt="Three routes to choose from, with the elevations">
-  <img src="../../docs/images/terrain.webp" width="140" alt="Navigation on imagery with 3D terrain">
-  <img src="../../docs/images/wide.webp" width="431" alt="Navigation on a wide screen">
+  <img src="https://raw.githubusercontent.com/josxha/flutter-navigation/d2d6335f2e36645a5af03d9c7a3989538361116c/docs/images/preview.webp" width="140" alt="Three routes to choose from, with the elevations">
+  <img src="https://raw.githubusercontent.com/josxha/flutter-navigation/d2d6335f2e36645a5af03d9c7a3989538361116c/docs/images/terrain.webp" width="140" alt="Navigation on imagery with 3D terrain">
+  <img src="https://raw.githubusercontent.com/josxha/flutter-navigation/d2d6335f2e36645a5af03d9c7a3989538361116c/docs/images/wide.webp" width="431" alt="Navigation on a wide screen">
 </p>
 
 - The route, and an arrow that glides along the road

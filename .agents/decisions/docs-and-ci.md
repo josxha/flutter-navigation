@@ -2,6 +2,8 @@
 
 - **The docs site is built with [Zensical](https://zensical.org)** from `docs/`
   and `zensical.toml`.
+- **The docs are sorted by what an app developer does**: get started, get the data, navigate,
+  design. `docs/services/index.md` is the one place that says which service has which data.
 - **`docs.yml` publishes the site and the demo together**, as GitHub Pages has one
   deployment per repository: the site at `/flutter-navigation/`, and the example
   app at `/flutter-navigation/demo/`. The site links to the demo without the host,

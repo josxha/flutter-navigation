@@ -1,0 +1,81 @@
+name: Publish
+
+# Publishes the packages to pub.dev and creates the GitHub release, when a tag
+# such as v0.1.0-dev.1 is pushed. Versions that are on pub.dev already are
+# skipped. See .agents/decisions/releases.md.
+on:
+  push: { tags: ['v[0-9]+.[0-9]+.[0-9]+*'] }
+
+permissions: { contents: read }
+
+concurrency: { group: publish }
+
+jobs:
+  check:
+    name: Check the versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          version=${GITHUB_REF_NAME#v}
+          for package in packages/*/; do
+            if ! grep -qx "version: $version" "${package}pubspec.yaml"; then
+              echo "::error::The version in ${package}pubspec.yaml is not $version."
+              exit 1
+            fi
+            if ! grep -qxF "## $version" "${package}CHANGELOG.md"; then
+              echo "::error::${package}CHANGELOG.md has no section for $version."
+              exit 1
+            fi
+          done
+
+  publish:
+    name: Publish to pub.dev
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # For the sign-in at pub.dev without a secret.
+    permissions: { contents: read, id-token: write }
+    steps:
+      - uses: actions/checkout@v7
+      # Signs in at pub.dev, and has to come before Flutter.
+      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
+        with: { cache: true }
+      - run: flutter pub get
+      # maplibre_navigation needs the engine of the same version.
+      - run: |
+          version=${GITHUB_REF_NAME#v}
+          for package in navigation_engine maplibre_navigation; do
+            status=$(curl --silent --show-error --retry 3 --output /dev/null \
+              --write-out '%{http_code}' \
+              "https://pub.dev/api/packages/$package/versions/$version")
+            if [ "$status" = 200 ]; then
+              echo "::notice::$package $version is on pub.dev already."
+              continue
+            fi
+            (cd "packages/$package" && dart pub publish --force)
+          done
+
+  release:
+    name: Create the GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          version=${GITHUB_REF_NAME#v}
+          for package in navigation_engine maplibre_navigation; do
+            echo "## $package"
+            awk -v heading="## $version" \
+              '/^## / { inside = $0 == heading; next } inside' \
+              "packages/$package/CHANGELOG.md"
+          done > /tmp/notes.md
+          # Such as 0.1.0-dev.1.
+          case $version in *-*) prerelease=--prerelease ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "$version" --notes-file /tmp/notes.md $prerelease
+        env: { GH_TOKEN: '${{ github.token }}' }
