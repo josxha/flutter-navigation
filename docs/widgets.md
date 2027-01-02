@@ -35,7 +35,8 @@ request after 30 seconds. Change that with `rerouteInterval`, `rerouteDistance` 
 current route.
 
 After two or more errors in a row, the wait doubles each time, up to 1 minute. Change that
-limit with `maxRerouteInterval`, or turn it off with `Duration.zero`. For other servers
+limit with `maxRerouteInterval`, or turn it off with `Duration.zero`. Call `retryReroute`
+when the connection is back, so that the user doesn't have to wait. For other servers
 after an error, see [backup servers](routing.md#backup-servers).
 
 `replaceRoute` changes the route at any time.

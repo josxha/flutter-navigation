@@ -43,37 +43,24 @@ class BackupRoutingService extends RoutingService {
     List<RoutePoint> points, {
     double? course,
     int alternatives = 0,
-  }) {
-    for (final service in services) {
-      if (service.isCached(
-        points,
-        course: course,
-        alternatives: alternatives,
-      )) {
-        return service.requestRoutes(
-          points,
-          course: course,
-          alternatives: alternatives,
-        );
-      }
-    }
-    return _ask(
-      (service) => service.requestRoutes(
-        points,
-        course: course,
-        alternatives: alternatives,
-      ),
-    );
-  }
+  }) => _ask(
+    (service) => service.requestRoutes(
+      points,
+      course: course,
+      alternatives: alternatives,
+    ),
+  );
 
+  /// Whether the service that is asked first has the answer.
   @override
   bool isCached(
     List<RoutePoint> points, {
     double? course,
     int alternatives = 0,
-  }) => services.any(
-    (service) =>
-        service.isCached(points, course: course, alternatives: alternatives),
+  }) => _inOrder.first.isCached(
+    points,
+    course: course,
+    alternatives: alternatives,
   );
 
   @override
@@ -90,15 +77,20 @@ class BackupRoutingService extends RoutingService {
     final since => since.elapsed < pause,
   };
 
+  /// The services, with those that failed at the end.
+  List<RoutingService> get _inOrder {
+    final paused = services.where(_isPaused).toSet();
+    return [
+      ...services.where((service) => !paused.contains(service)),
+      ...paused,
+    ];
+  }
+
   Future<List<NavigationRoute>> _ask(
     Future<List<NavigationRoute>> Function(RoutingService service) request,
   ) async {
     (Object, StackTrace)? firstError;
-    final paused = services.where(_isPaused).toSet();
-    for (final service in [
-      ...services.where((service) => !paused.contains(service)),
-      ...paused,
-    ]) {
+    for (final service in _inOrder) {
       try {
         final routes = await request(service);
         _failed.remove(service);

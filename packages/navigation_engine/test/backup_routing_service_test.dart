@@ -71,13 +71,19 @@ void main() {
     expect(await routing.requestRoutes(points), [first.route]);
   });
 
-  test('takes an answer from the cache first', () async {
+  test('asks the preferred service, also if another has the answer', () async {
     final routing = BackupRoutingService([first, second]);
-    expect(routing.isCached(points), isFalse);
     second.hasCache = true;
+    expect(routing.isCached(points), isFalse);
+    expect(await routing.requestRoutes(points), [first.route]);
+    first.hasCache = true;
     expect(routing.isCached(points), isTrue);
+    // An answer on its way counts as cached, and can fail too.
+    first.error = const RoutingException('down', null, 503);
     expect(await routing.requestRoutes(points), [second.route]);
-    expect(asked, [second]);
+    // The second one is the first to ask now.
+    second.hasCache = false;
+    expect(routing.isCached(points), isFalse);
   });
 
   test('needs a service', () {

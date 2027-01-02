@@ -119,6 +119,9 @@ class NavigationController extends ChangeNotifier {
   /// The longest wait after errors of [requestRoute]. The second error in a
   /// row doubles the [rerouteInterval], and so does each further one, to spare
   /// a server with problems. With [Duration.zero], it never gets longer.
+  ///
+  /// A missing connection counts as an error too. Call [retryReroute] when it
+  /// is back.
   final Duration maxRerouteInterval;
 
   /// How many meters the user has to move between two calls of [requestRoute],
@@ -450,12 +453,26 @@ class NavigationController extends ChangeNotifier {
       rethrow;
     }
     if (routes == null) return .canceled;
+    _rerouteErrors = 0;
     if (routes.$1 case [final route, ...final alternatives]) {
       _changeRoute(route, alternatives, .waypoints);
       return .changed;
     }
     notifyListeners();
     return .noRoute;
+  }
+
+  /// Ends the wait after errors of [requestRoute], for example when the
+  /// connection is back. If the user is off the route, it requests a new one at
+  /// once.
+  void retryReroute() {
+    if (_rerouteErrors == 0 || isRerouting) return;
+    _rerouteErrors = 0;
+    _sinceReroute = null;
+    final state = _state;
+    if (state?.status != .offRoute || isChangingWaypoints) return;
+    unawaited(_reroute(state!));
+    notifyListeners();
   }
 
   /// Goes on with [route] from the current location, for example with one that

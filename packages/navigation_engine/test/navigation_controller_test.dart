@@ -217,6 +217,59 @@ void main() {
     controller.dispose();
   });
 
+  group('the longer wait ends', () {
+    late bool isOffline;
+    NavigationController startTrip() {
+      isOffline = true;
+      final controller = create(
+        requestRoute: () async =>
+            isOffline ? throw StateError('offline') : [northAndEast],
+      );
+      start(controller);
+      send(0, 0);
+      return controller;
+    }
+
+    Future<void> failFor(WidgetTester tester, int seconds) async {
+      isOffline = true;
+      for (var second = 0; second < seconds; second++) {
+        send(-500, 0);
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    testWidgets('with retryReroute', (tester) async {
+      final controller = startTrip();
+      await failFor(tester, 75);
+      expect(requests, hasLength(4));
+      isOffline = false;
+      controller.retryReroute();
+      expect(controller.isRerouting, isTrue);
+      await tester.pump();
+      expect(requests, hasLength(5));
+      // There is no wait to end.
+      controller.retryReroute();
+      expect(requests, hasLength(5));
+      controller.dispose();
+    });
+
+    testWidgets('after a change of the waypoints', (tester) async {
+      final controller = startTrip();
+      await failFor(tester, 75);
+      isOffline = false;
+      final waypoints = controller.state!.remainingWaypoints;
+      expect(
+        await controller.changeWaypoints(waypoints),
+        WaypointsChange.changed,
+      );
+      requests.clear();
+      // After 10 seconds instead of 60.
+      await failFor(tester, 15);
+      expect(requests, hasLength(1));
+      controller.dispose();
+    });
+  });
+
   testWidgets('requests no second route from the same place', (tester) async {
     final controller = create(
       rerouteInterval: .zero,
