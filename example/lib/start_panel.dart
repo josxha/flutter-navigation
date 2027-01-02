@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:navigation_example/app_texts.dart';
+import 'package:navigation_example/message_card.dart';
 import 'package:navigation_example/trip_options.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -21,6 +22,10 @@ class const StartPanel({
   /// The elevations of [route], or null if they are not known.
   required final ElevationProfile? elevations,
   required final bool isLoading,
+
+  /// What went wrong, or null.
+  required final String? message,
+  required final VoidCallback onCloseMessage,
   required final VoidCallback onStart,
 
   /// Called to start without a route.
@@ -141,6 +146,8 @@ class const StartPanel({
               ],
             ),
           ),
+          if (message case final message?)
+            MessageCard(message: message, onClose: onCloseMessage),
           const Divider(height: 1),
           Padding(padding: const .all(16), child: _buildStart(context)),
         ],

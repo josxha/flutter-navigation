@@ -38,6 +38,9 @@ class _StartPageState extends State<StartPage> {
   ElevationProfile? _elevations;
   bool _isLoading = true;
 
+  /// What went wrong, until the user changes something or closes it.
+  String? _message;
+
   /// Ignores a second tap while the GPS starts.
   bool _isStarting = false;
 
@@ -67,6 +70,7 @@ class _StartPageState extends State<StartPage> {
     final old = _settings;
     setState(() {
       _settings = settings;
+      _message = null;
     });
     if (settings.traffic != old.traffic) unawaited(_loadTraffic());
     if (settings.locationSource == .gps &&
@@ -237,10 +241,7 @@ class _StartPageState extends State<StartPage> {
   }
 
   void _showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) setState(() => _message = message);
   }
 
   @override
@@ -254,6 +255,8 @@ class _StartPageState extends State<StartPage> {
       route: _busyRoute ?? _route,
       elevations: _elevations,
       isLoading: _isLoading,
+      message: _message,
+      onCloseMessage: () => setState(() => _message = null),
       onStart: () => _start(_route),
       onStartFreeDrive: () => _start(null),
     );

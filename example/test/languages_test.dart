@@ -32,6 +32,8 @@ void main() {
               route: null,
               elevations: null,
               isLoading: false,
+              message: null,
+              onCloseMessage: () {},
               onStart: () {},
               onStartFreeDrive: () {},
             ),

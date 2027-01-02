@@ -305,12 +305,16 @@ void main() {
       [at(0, 0), at(0, 100)],
       [at(0, 100), at(100, 100)],
     ]);
-    List<DeviceLocation> drive({double startDistance = 0}) => SimulatedDrive(
+    List<DeviceLocation> drive({
+      double startDistance = 0,
+      double leavingTurn = 0,
+    }) => SimulatedDrive(
       route,
+      leavingTurn: leavingTurn,
       interval: const Duration(seconds: 2),
       startDistance: startDistance,
       leavesRouteAt: 100,
-      missedDistance: 50,
+      leavingDistance: 50,
     ).locations(start: start).toList();
     final locations = drive();
     expect(
@@ -321,6 +325,9 @@ void main() {
     expect(locations[6].course, closeTo(0, 0.1));
     expect(locations[6].speed, closeTo(10, 0.1));
     expect(locations.last.speed, 0);
+    final west = drive(leavingTurn: -90).last;
+    expect(west.position.distanceTo(at(-50, 100)), lessThan(1));
+    expect(west.course, closeTo(270, 0.1));
     // The turn is behind the driver.
     expect(
       drive(startDistance: 120).last.position.distanceTo(at(100, 100)),

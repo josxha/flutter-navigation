@@ -107,6 +107,12 @@
 - **The example has made-up traffic too, and none by default**, as the free servers
   have none, the autobahns are only in Germany, and nobody should take it for real. It depends on the place only, so that a
   new route has the same traffic on the same road.
+- **The example shows errors in a card that stays until the user closes it**, and no toasts,
+  which disappear before one can read them.
+- **The stops of the example are changed in a card with its own button.** Nobody finds a
+  long press on the map. A tap adds a stop only while the card is open.
+- **The debug menu of the example has what goes wrong on a real trip**, as a simulation
+  never misses a turn or loses the GPS by itself.
 - **The car to drive is made of `fill-extrusion` blocks.** The map draws them with the
   right perspective and at the height of the terrain, which a widget or an icon can't
   do. They grow with the distance of the camera, as a car of the real size is too small.

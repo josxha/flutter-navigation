@@ -94,8 +94,8 @@ To test a new route, let the driver miss a turn:
 SimulatedDrive(route, leavesRouteAt: state.distanceOnRoute + state.distanceToManeuver)
 ```
 
-The drive goes straight on there, and ends after 300 meters, which `missedDistance`
-changes.
+The drive goes straight on there, and ends after 300 meters. `leavingTurn` and
+`leavingDistance` change that.
 
 ## Record a trip
 

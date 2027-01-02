@@ -27,14 +27,18 @@ final class const SimulatedDrive(
   /// can expect more, as Valhalla often does.
   final bool followsSpeedLimits = true,
 
-  /// Where the driver misses a turn and goes straight on, in meters from the
-  /// start of the route, for example to test a new route. Null to follow the
+  /// Where the driver leaves the route and goes straight on, in meters from
+  /// its start, for example to test a new route. Null to follow the
   /// route to the end. A place before the [startDistance] changes nothing.
   final double? leavesRouteAt,
 
-  /// How many meters the driver goes straight on after [leavesRouteAt], where
-  /// the drive ends.
-  final double missedDistance = 300,
+  /// How far the driver turns at [leavesRouteAt], in degrees clockwise. With 0,
+  /// it is straight on.
+  final double leavingTurn = 0,
+
+  /// How many meters the driver goes on after [leavesRouteAt], where the drive
+  /// ends.
+  final double leavingDistance = 300,
 }) {
   /// All locations of the drive. The time of the first one is [start].
   Iterable<DeviceLocation> locations({required DateTime start}) sync* {
@@ -47,24 +51,21 @@ final class const SimulatedDrive(
     double distanceAfter(double time) =>
         NavigationRoute.convert(time, times, distances);
     final begin = NavigationRoute.convert(startDistance, distances, times);
-    final missed = _createMissedTurn(distances, times);
+    final exit = _createExit(distances, times);
     for (var i = 0; ; i++) {
       final driven = begin + i * seconds * speedFactor;
-      if (missed != null && driven >= missed.time) {
+      if (exit != null && driven >= exit.time) {
         final beyond = min(
-          (driven - missed.time) * missed.speed,
-          missedDistance,
+          (driven - exit.time) * exit.speed,
+          leavingDistance,
         );
-        final isEnd = beyond >= missedDistance;
+        final isEnd = beyond >= leavingDistance;
         yield DeviceLocation(
-          position: missed.from.lerp(
-            missed.to,
-            1 + beyond / max(missed.from.distanceTo(missed.to), 0.1),
-          ),
+          position: exit.position.moved(exit.course, beyond),
           accuracy: 5,
           time: start.add(interval * i),
-          course: missed.from.courseTo(missed.to),
-          speed: isEnd ? 0 : missed.speed,
+          course: exit.course,
+          speed: isEnd ? 0 : exit.speed,
         );
         if (isEnd) return;
         continue;
@@ -87,9 +88,9 @@ final class const SimulatedDrive(
     }
   }
 
-  /// When the driver leaves the route, and the last meters before, which give
-  /// the direction and the speed. Null if the driver stays on it.
-  ({double time, double speed, GeoPoint from, GeoPoint to})? _createMissedTurn(
+  /// When and where the driver leaves the route, with the direction and the
+  /// speed after that. Null if the driver stays on it.
+  ({double time, double speed, GeoPoint position, double course})? _createExit(
     List<double> distances,
     List<double> times,
   ) {
@@ -101,11 +102,12 @@ final class const SimulatedDrive(
         NavigationRoute.convert(distance, distances, times);
     final before = max<double>(0, at - 10);
     final seconds = timeAt(at) - timeAt(before);
+    final position = route.positionAt(at);
     return (
       time: timeAt(at),
       speed: seconds > 0 ? (at - before) / seconds : 10,
-      from: route.positionAt(before),
-      to: route.positionAt(at),
+      position: position,
+      course: (route.positionAt(before).courseTo(position) + leavingTurn) % 360,
     );
   }
 
