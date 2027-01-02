@@ -95,7 +95,9 @@ if (current != null && current.hasLineOf(route)) {
 }
 ```
 
-With `requestTraffic`, the controller [asks for it itself](routing.md#traffic).
+With `requestTraffic`, the controller [asks for it itself](routing.md#traffic). To add other
+data, copy `controller.routeWithoutTraffic` instead of `route`, as the controller then adds
+the traffic again.
 
 An answer with traffic replaces your data, so turn `updatesTraffic` off if the routing
 service has its own. The alternatives keep their times. Pass traffic for them too, in

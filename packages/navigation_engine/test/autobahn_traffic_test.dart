@@ -117,6 +117,8 @@ void main() {
             'Ereignismeldung:',
             '- Stockender Verkehr',
             '- Reisezeitverlust: 5 Minuten (abnehmend)',
+            '',
+            'A3: Hier -> Dort',
           ],
           fields: {
             'abnormalTrafficType': 'SLOW_TRAFFIC',
@@ -190,10 +192,16 @@ void main() {
     expect(
       [for (final Incident(:id, :startsAt) in busy.incidents) (id, startsAt)],
       [
-        ('nights', DateTime.utc(2027, 7, 4, 19)),
-        ('nights#1', DateTime.utc(2027, 12, 6, 6, 30)),
+        ('nights#2027-07-04T19:00:00.000Z', DateTime.utc(2027, 7, 4, 19)),
+        (
+          'nights#2027-12-06T06:30:00.000Z',
+          DateTime.utc(2027, 12, 6, 6, 30),
+        ),
         // One site, with summer time until this day.
-        ('part 0', DateTime.utc(2027, 10, 30, 22)),
+        (
+          'part 0#2027-10-30T22:00:00.000Z',
+          DateTime.utc(2027, 10, 30, 22),
+        ),
       ],
     );
     expect(busy.incidents.first.endsAt, DateTime.utc(2027, 7, 5, 3));
@@ -201,31 +209,130 @@ void main() {
     expect(busy.incidents.last.endIndex, closeTo(29, 1));
   });
 
+  test('reads times that repeat', () async {
+    Future<List<(DateTime?, DateTime?)>> timesOf(
+      List<String> description,
+    ) async {
+      final busy = await create(
+        closure: [
+          report('a', [at(0, 1000), at(0, 1400)], description: description),
+        ],
+      ).addTraffic(route);
+      return [
+        for (final Incident(:startsAt, :endsAt) in busy.incidents)
+          (startsAt, endsAt),
+      ];
+    }
+
+    const nights = [
+      // ignore: no_adjacent_strings_in_list, one line of the text
+      'Jeden Mittwoch und Mittwoch zwischen '
+          'dem 06.01.27 und dem 28.10.27 von 22:00 bis 00:00 Uhr.',
+      // ignore: no_adjacent_strings_in_list, one line of the text
+      'Jeden Donnerstag und Donnerstag zwischen '
+          'dem 07.01.27 und dem 28.10.27 von 00:00 bis 05:00 Uhr.',
+    ];
+    // A Saturday, and a Tuesday.
+    await withClock(Clock.fixed(DateTime.utc(2027, 1, 2, 9)), () async {
+      expect(await timesOf(nights), isEmpty);
+    });
+    await withClock(Clock.fixed(DateTime.utc(2027, 1, 5, 9)), () async {
+      expect(await timesOf(nights), [
+        (DateTime.utc(2027, 1, 6, 21), DateTime.utc(2027, 1, 7, 4)),
+      ]);
+      expect(
+        await timesOf([
+          // ignore: no_adjacent_strings_in_list, one line of the text
+          'Jeden Tag '
+              'zwischen dem 04.01.27 und dem 05.01.27 von 21:00 bis 05:00 Uhr.',
+        ]),
+        [
+          (DateTime.utc(2027, 1, 4, 20), DateTime.utc(2027, 1, 5, 4)),
+          (DateTime.utc(2027, 1, 5, 20), DateTime.utc(2027, 1, 6, 4)),
+        ].skip(1),
+      );
+      expect(
+        await timesOf([
+          '25.08.26 00:00 Uhr bis zum 31.01.27 24:00 Uhr.',
+          '04.01.27 00:00 bis zum 05.01.27 24:00 Uhr.',
+        ]),
+        [(DateTime.utc(2026, 8, 24, 22), DateTime.utc(2027, 1, 31, 23))],
+      );
+      // It is over, and a text that we don't know.
+      expect(await timesOf(['04.01.27 von 07:00 bis 16:00 Uhr']), isEmpty);
+      expect(await timesOf(['Immer bei Vollmond ab 22:00 Uhr']), isEmpty);
+    });
+  });
+
   test('reads closures and warnings', () async {
     final line = [at(0, 1000), at(0, 1400)];
+    const since = {'startTimestamp': '2027-01-01T00:00:00Z'};
     final busy = await create(
       closure: [
-        report('closed', line, fields: {'display_type': 'CLOSURE'}),
-        report('trucks', line, fields: {'display_type': 'CLOSURE_LOAD_VZ_16'}),
-        report('later', line, fields: {'future': true}),
+        report('closed', line, fields: since),
+        report(
+          'trucks',
+          line,
+          fields: {...since, 'display_type': 'CLOSURE_LOAD_VZ_16'},
+        ),
       ],
       warning: [
-        for (final text in ['Unfall', 'Gegenstand auf der Fahrbahn', 'Etwas'])
-          report(text, line, description: ['- $text']),
+        for (final events in [
+          ['- Unfall', 'Vollsperrung'],
+          ['Vollsperrung'],
+          ['1 Fahrstreifen gesperrt'],
+          ['- Gegenstand auf der Fahrbahn'],
+          ['- Geschwindigkeit reduzieren'],
+          ['- Seitenwind'],
+          <String>[],
+        ])
+          report(
+            events.join(),
+            line,
+            description: ['Ereignismeldung:', ...events, '', 'A3: Unfall'],
+            fields: since,
+          ),
       ],
     ).addTraffic(route);
     expect(
-      {
-        for (final Incident(:id, :type, :isClosed) in busy.incidents)
-          id: (type, isClosed),
-      },
-      {
-        'closed': (IncidentType.roadClosure, true),
-        'Unfall': (IncidentType.accident, false),
-        'Gegenstand auf der Fahrbahn': (IncidentType.roadHazard, false),
-        'Etwas': (null, false),
-      },
+      [
+        for (final Incident(:type, :isClosed, :description) in busy.incidents)
+          (description, type, isClosed),
+      ],
+      [
+        (null, IncidentType.roadClosure, true),
+        ('Unfall, Vollsperrung', IncidentType.accident, true),
+        ('Vollsperrung', IncidentType.roadClosure, true),
+        ('1 Fahrstreifen gesperrt', IncidentType.laneRestriction, false),
+        ('Gegenstand auf der Fahrbahn', IncidentType.roadHazard, false),
+        ('Geschwindigkeit reduzieren', null, false),
+        ('Seitenwind', IncidentType.weather, false),
+        (null, IncidentType.miscellaneous, false),
+      ],
     );
+    expect(busy.incidents.first.roadNames, ['A3']);
+  });
+
+  test('uses the answers that arrive', () async {
+    final service = AutobahnTrafficService(
+      client: MockClient(
+        (request) async => request.url.path.endsWith('closure')
+            ? http.Response(
+                jsonEncode({
+                  'closure': [
+                    report(
+                      'a',
+                      [at(0, 1000), at(0, 1400)],
+                      fields: {'startTimestamp': '2027-01-01T00:00:00Z'},
+                    ),
+                  ],
+                }),
+                200,
+              )
+            : http.Response('', 500),
+      ),
+    );
+    expect((await service.addTraffic(route)).incidents, hasLength(1));
   });
 
   test('throws errors, except for an unknown road', () async {

@@ -1,17 +1,15 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/route.dart';
-import 'package:navigation_engine/src/route_place.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
 import 'package:navigation_engine/src/routing/send_request.dart';
 import 'package:navigation_engine/src/routing/traffic_service.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
+import 'package:navigation_engine/src/traffic_report.dart';
 
 /// What the [AutobahnTrafficService] can load. Each one is a request for each
 /// autobahn.
@@ -60,7 +58,7 @@ class AutobahnTrafficService extends TrafficService {
   /// same trip.
   final Duration maxAge;
 
-  final _answers = <Uri, (DateTime, Future<List<_Report>>)>{};
+  final _answers = <Uri, (DateTime, Future<List<TrafficReport>>)>{};
 
   static final _number = RegExp(r'^A ?(\d+[a-z]?)$');
 
@@ -73,11 +71,25 @@ class AutobahnTrafficService extends TrafficService {
           for (final number in step.roadNumber?.split(';') ?? const <String>[])
             ?_number.firstMatch(number.trim())?[1],
     };
-    final reports = await Future.wait([
+    final answers = await Future.wait([
       for (final road in roads)
-        for (final kind in this.reports) _load(road, kind),
+        for (final kind in reports)
+          _load(road, kind).then<Object>(
+            (reports) => reports,
+            // The other answers are still useful.
+            onError: (Object error, StackTrace trace) => (error, trace),
+          ),
     ]);
-    return _apply(route, [for (final list in reports) ...list]);
+    final loaded = answers.whereType<List<TrafficReport>>().toList();
+    if (loaded.isEmpty) {
+      if (answers.firstOrNull case (
+        final Object error,
+        final StackTrace trace,
+      )) {
+        Error.throwWithStackTrace(error, trace);
+      }
+    }
+    return addTrafficReports(route, [for (final list in loaded) ...list]);
   }
 
   static bool _isNearGermany(GeoPoint point) =>
@@ -86,7 +98,7 @@ class AutobahnTrafficService extends TrafficService {
       point.lon > 5.8 &&
       point.lon < 15.1;
 
-  Future<List<_Report>> _load(String road, AutobahnReport kind) {
+  Future<List<TrafficReport>> _load(String road, AutobahnReport kind) {
     final now = clock.now();
     _answers.removeWhere((_, answer) => now.difference(answer.$1) >= maxAge);
     final address = url.replace(
@@ -98,7 +110,7 @@ class AutobahnTrafficService extends TrafficService {
       ],
     );
     if (_answers[address] case (_, final answer)?) return answer;
-    final answer = _request(address, kind);
+    final answer = _request(address, kind, road);
     _answers[address] = (now, answer);
     return answer.onError((error, stackTrace) {
       // Try again the next time.
@@ -107,13 +119,17 @@ class AutobahnTrafficService extends TrafficService {
     });
   }
 
-  Future<List<_Report>> _request(Uri address, AutobahnReport kind) async {
+  Future<List<TrafficReport>> _request(
+    Uri address,
+    AutobahnReport kind,
+    String road,
+  ) async {
     try {
       return await sendRequest(
         http.Request('GET', address)..headers.addAll(headers),
         client: client,
         timeout: timeout,
-        read: (body) => _readReports(body, kind),
+        read: (body) => _readReports(body, kind, road),
       );
     } on RoutingException catch (error) {
       // There is no such autobahn.
@@ -121,164 +137,31 @@ class AutobahnTrafficService extends TrafficService {
       rethrow;
     }
   }
-
-  static NavigationRoute _apply(NavigationRoute route, List<_Report> reports) {
-    final parts = <_Part>[];
-    final ids = {for (final incident in route.incidents) incident.id};
-    for (final report in reports) {
-      // A junction belongs to two roads.
-      if (!ids.add(report.id)) continue;
-      if (findPartAlong(route, report.line) case (:final start, :final end)) {
-        parts.add((report: report, start: start, end: end));
-      }
-    }
-    if (parts.isEmpty) return route;
-    parts.sort((a, b) => a.start.compareTo(b.start));
-
-    final incidents = <Incident>[];
-    final segments = route.geometry.length - 1;
-    final congestion = <int, Congestion>{};
-    final delays = <int, double>{};
-    for (final part in _joinRoadworks(parts)) {
-      final report = part.report;
-      final first = route.segmentAt(part.start);
-      final last = route.segmentAt(part.end);
-      for (final (i, (startsAt, endsAt)) in report.times.indexed) {
-        incidents.add(
-          Incident(
-            id: i == 0 ? report.id : '${report.id}#$i',
-            type: report.type,
-            startIndex: first,
-            endIndex: min(last + 1, segments),
-            description: report.description,
-            longDescription: report.longDescription,
-            startsAt: startsAt,
-            endsAt: endsAt,
-            isClosed: report.isClosed,
-            roadNames: [report.road],
-          ),
-        );
-      }
-      if (report.congestion case final level?) {
-        for (var i = first; i <= last; i++) {
-          final other = congestion[i];
-          if (other == null || other.index < level.index) {
-            congestion[i] = level;
-          }
-        }
-      }
-      if (report.delay > 0) {
-        final length = part.end - part.start;
-        // The user can drive along a part of the traffic jam only.
-        final delay =
-            report.delay * min(1, length / max(1, _lengthOf(report.line)));
-        for (var i = first; i <= last; i++) {
-          final from = max(part.start, route.distanceAt(i));
-          final to = min(part.end, route.distanceAt(i + 1));
-          if (to > from) {
-            delays[i] = (delays[i] ?? 0) + delay * (to - from) / length;
-          }
-        }
-      }
-    }
-
-    SegmentAnnotation annotationOf(int i) {
-      final old =
-          route.annotations.elementAtOrNull(i) ?? const SegmentAnnotation();
-      final from = route.distanceAt(i);
-      final to = route.distanceAt(i + 1);
-      return old.copyWith(
-        congestion: congestion[i],
-        // The route only uses them if each segment has one.
-        duration: delays.isEmpty
-            ? null
-            : route.durationTo(to) - route.durationTo(from) + (delays[i] ?? 0),
-      );
-    }
-
-    return route.copyWith(
-      incidents: [...route.incidents, ...incidents],
-      annotations: [for (var i = 0; i < segments; i++) annotationOf(i)],
-      steps: [
-        for (final step in route.steps)
-          step.copyWith(
-            duration: [
-              step.duration,
-              for (var i = step.startIndex; i < step.endIndex; i++) ?delays[i],
-            ].reduce((a, b) => a + b),
-          ),
-      ],
-    );
-  }
-
-  /// One site has several reports for its parts, which overlap.
-  static List<_Part> _joinRoadworks(List<_Part> parts) {
-    final joined = <_Part>[];
-    for (final part in parts) {
-      final i = part.report.type != .construction
-          ? -1
-          : joined.lastIndexWhere(
-              (other) =>
-                  other.report.type == .construction &&
-                  other.end >= part.start &&
-                  listEquals(other.report.times, part.report.times),
-            );
-      if (i < 0) {
-        joined.add(part);
-      } else {
-        final (:report, :start, :end) = joined[i];
-        joined[i] = (report: report, start: start, end: max(end, part.end));
-      }
-    }
-    return joined;
-  }
-
-  static double _lengthOf(List<GeoPoint> line) {
-    var length = 0.0;
-    for (var i = 0; i + 1 < line.length; i++) {
-      length += line[i].distanceTo(line[i + 1]);
-    }
-    return length;
-  }
 }
 
-/// A report, and where it is on the route.
-typedef _Part = ({_Report report, double start, double end});
-
-/// One of the messages for an autobahn.
-class const _Report({
-  required final String id,
-  required final String road,
-  required final IncidentType? type,
-  required final List<GeoPoint> line,
-  required final String? description,
-  required final String longDescription,
-
-  /// When it counts, with at least one entry.
-  required final List<(DateTime?, DateTime?)> times,
-  required final bool isClosed,
-  required final Congestion? congestion,
-
-  /// The seconds that it costs.
-  required final double delay,
-});
-
-List<_Report> _readReports(String body, AutobahnReport kind) {
+List<TrafficReport> _readReports(
+  String body,
+  AutobahnReport kind,
+  String road,
+) {
   if (jsonDecode(body) case final Map<String, Object?> json) {
     if (json[kind._path] case final List<Object?> items) {
       return [
         for (final item in items)
-          if (item is Map<String, Object?>) ?_readReport(item, kind),
+          if (item is Map<String, Object?>) ?_readReport(item, kind, road),
       ];
     }
   }
   throw FormatException('There is no list of ${kind._path}');
 }
 
-_Report? _readReport(Map<String, Object?> json, AutobahnReport kind) {
-  final displayType = '${json['display_type']}';
+TrafficReport? _readReport(
+  Map<String, Object?> json,
+  AutobahnReport kind,
+  String road,
+) {
   // A weight limit for trucks.
-  if (displayType.startsWith('CLOSURE_LOAD')) return null;
+  if ('${json['display_type']}'.startsWith('CLOSURE_LOAD')) return null;
   final line = switch (json['geometry']) {
     {'type': 'LineString', 'coordinates': final List<Object?> points} => [
       for (final point in points)
@@ -291,12 +174,16 @@ _Report? _readReport(Map<String, Object?> json, AutobahnReport kind) {
   final texts = [
     if (json['description'] case final List<Object?> lines)
       for (final line in lines)
-        if (line is String && line.trim().isNotEmpty) line.trim(),
+        if (line is String) line.trim(),
   ];
-  // The events are a list, and the numbers in it are also in fields.
   final events = [
-    for (final text in texts)
-      if (text.startsWith('- ') && !text.contains(':')) text.substring(2),
+    for (final text
+        in texts
+            .skipWhile((text) => text != 'Ereignismeldung:')
+            .skip(1)
+            .takeWhile((text) => text.isNotEmpty))
+      // The numbers are also in fields.
+      if (!text.contains(':')) text.replaceFirst(RegExp('^- '), ''),
   ];
   final congestion = switch (json['abnormalTrafficType']) {
     'STATIONARY_TRAFFIC' || 'QUEUING_TRAFFIC' => Congestion.severe,
@@ -304,27 +191,51 @@ _Report? _readReport(Map<String, Object?> json, AutobahnReport kind) {
     'HEAVY_TRAFFIC' => Congestion.moderate,
     _ => null,
   };
-  final isClosed =
-      json['isBlocked'] == 'true' || displayType.startsWith('CLOSURE');
-  final times = _readTimes(texts);
   final startsAt = DateTime.tryParse('${json['startTimestamp']}');
-  if (times.isEmpty && startsAt == null && json['future'] == true) return null;
-  final title = '${json['title'] ?? ''}'.trim();
-  return _Report(
-    id: '${json['identifier']}',
-    road: title.split(RegExp('[ ,|]')).first,
-    type: switch (kind) {
-      .roadworks => .construction,
-      .closures => .roadClosure,
-      .warnings when isClosed => .roadClosure,
-      .warnings when congestion != null => .congestion,
-      .warnings => _typeOf(events),
-    },
+  final readTimes = _readTimes(texts);
+  // Without any time, a closure could be for another day.
+  if (readTimes == null && startsAt == null && kind != .warnings) return null;
+  final times = readTimes ?? <(DateTime?, DateTime?)>[(startsAt, null)];
+  final now = clock.now();
+  final id = '${json['identifier']}';
+  final description = [
+    '${json['title'] ?? ''}'.trim(),
+    for (final text in texts)
+      if (text.isNotEmpty) text,
+  ].join('\n');
+  final incidents = [
+    for (final (start, end) in times)
+      if (end == null || end.isAfter(now))
+        Incident(
+          // The same after others are over.
+          id: start == null || end == null
+              ? id
+              : '$id#${start.toIso8601String()}',
+          type: switch (kind) {
+            .roadworks => .construction,
+            .closures => .roadClosure,
+            .warnings when events.isEmpty && congestion == null =>
+              .miscellaneous,
+            .warnings =>
+              _typeOf(events) ?? (congestion == null ? null : .congestion),
+          },
+          // Where it is on the route is found later.
+          startIndex: 0,
+          description: events.isEmpty ? null : events.join(', '),
+          longDescription: description,
+          startsAt: start,
+          endsAt: end,
+          isClosed:
+              kind == .closures ||
+              json['isBlocked'] == 'true' ||
+              events.any((text) => text.toLowerCase().contains('vollsperrung')),
+          roadNames: ['A$road'],
+        ),
+  ];
+  if (incidents.isEmpty) return null;
+  return TrafficReport(
     line: line,
-    description: events.isEmpty ? null : events.join(', '),
-    longDescription: [title, ...texts].join('\n'),
-    times: times.isEmpty ? [(startsAt, null)] : times,
-    isClosed: isClosed,
+    incidents: incidents,
     congestion: congestion,
     delay: 60 * (double.tryParse('${json['delayTimeValue']}') ?? 0),
   );
@@ -336,62 +247,116 @@ IncidentType? _typeOf(List<String> events) {
     final text = event.toLowerCase();
     for (final (words, type) in const <(String, IncidentType)>[
       ('unfall', .accident),
-      ('sperr', .roadClosure),
+      // Before the closed road, as a lane can be closed too.
       ('fahrstreifen', .laneRestriction),
+      ('sperr', .roadClosure),
       ('panne|defekt|liegengeblieben', .disabledVehicle),
       ('baustelle|bauarbeiten', .construction),
-      ('nebel|glätte|glatt|schnee|eis|sturm|wind|regen|aquaplaning', .weather),
+      // Not "Geschwindigkeit" and "Kreis".
       (
-        'gegenst|hindernis|tier|person|schäden|gefahr|falschfahrer|ölspur',
+        r'nebel|glätte|glatt|schnee|\beis\b|sturm|(?<!sch)wind|regen|aquaplaning',
+        .weather,
+      ),
+      (
+        r'gegenst|hindernis|\btier|person|schäden|gefahr|falschfahrer|ölspur',
         .roadHazard,
       ),
     ]) {
       if (RegExp(words).hasMatch(text)) return type;
     }
   }
-  return events.isEmpty ? .miscellaneous : null;
+  return null;
 }
 
 /// Reads when a message counts from its German text, as the fields only have
-/// the start, and road works at night have several times.
-List<(DateTime, DateTime)> _readTimes(List<String> texts) {
+/// the start, and road works at night have several times. Null if it has no
+/// time, and an empty list if there is none in the next days.
+List<(DateTime, DateTime)>? _readTimes(List<String> texts) {
   const date = r'(\d\d)\.(\d\d)\.(\d\d)';
   const time = r'(\d\d):(\d\d)';
   final period = RegExp(
-    '^$date (?:von )?$time bis (?:zum $date )?$time',
+    '^$date (?:von )?$time (?:Uhr )?bis (?:zum $date )?$time',
   );
-  final single = RegExp('$date um $time');
-  DateTime read(Match match, {required int date, required int time}) {
-    int group(int i) => int.parse(match[i]!);
-    return _germanTime(
-      2000 + group(date + 2),
-      group(date + 1),
-      group(date),
-      group(time),
-      group(time + 1),
-    );
-  }
+  final weekly = RegExp(
+    '^Jeden (.+) zwischen dem $date und dem $date von $time bis $time',
+  );
+  final single = RegExp('^(Beginn|Ende): $date um $time');
+  // The day at a group of a match, and the time of a day at another group.
+  DateTime day(Match match, int i) => DateTime.utc(
+    2000 + int.parse(match[i + 2]!),
+    int.parse(match[i + 1]!),
+    int.parse(match[i]!),
+  );
+  DateTime at(DateTime day, Match match, int i) => _germanTime(
+    day.year,
+    day.month,
+    day.day,
+    int.parse(match[i]!),
+    int.parse(match[i + 1]!),
+  );
 
+  var hasTimes = false;
   final times = <(DateTime, DateTime)>[];
   DateTime? start;
   for (final text in texts) {
     if (period.firstMatch(text) case final match?) {
-      times.add((
-        read(match, date: 1, time: 4),
-        read(match, date: match[6] == null ? 1 : 6, time: 9),
-      ));
+      hasTimes = true;
+      final first = day(match, 1);
+      final last = match[6] == null ? first : day(match, 6);
+      times.add((at(first, match, 4), at(last, match, 9)));
+    } else if (weekly.firstMatch(text) case final match?) {
+      hasTimes = true;
+      final (first, last) = (day(match, 2), day(match, 5));
+      final now = clock.now().toUtc();
+      // It can go on for years, but a trip doesn't.
+      for (var i = -1; i <= 2; i++) {
+        final date = DateTime.utc(now.year, now.month, now.day + i);
+        if (date.isBefore(first) || date.isAfter(last)) continue;
+        if (!match[1]!.contains('Tag') &&
+            !match[1]!.contains(_weekdays[date.weekday - 1])) {
+          continue;
+        }
+        final from = at(date, match, 8);
+        final to = at(date, match, 10);
+        final nextDay = DateTime.utc(date.year, date.month, date.day + 1);
+        times.add((from, to.isAfter(from) ? to : at(nextDay, match, 10)));
+      }
     } else if (single.firstMatch(text) case final match?) {
-      final at = read(match, date: 1, time: 4);
-      if (text.startsWith('Beginn:')) {
-        start = at;
-      } else if (text.startsWith('Ende:') && start != null) {
-        times.add((start, at));
+      final time = at(day(match, 2), match, 5);
+      if (match[1] == 'Beginn') {
+        start = time;
+      } else if (start != null) {
+        hasTimes = true;
+        times.add((start, time));
         start = null;
       }
     }
   }
-  return times;
+  if (!hasTimes) return null;
+
+  // The evening and the night after it, for example.
+  times.sort((a, b) => a.$1.compareTo(b.$1));
+  final joined = <(DateTime, DateTime)>[];
+  for (final (from, to) in times) {
+    if (joined.lastOrNull case (final start, final end)
+        when !from.isAfter(end)) {
+      joined.last = (start, to.isAfter(end) ? to : end);
+    } else {
+      joined.add((from, to));
+    }
+  }
+  return joined;
 }
+
+const _weekdays = [
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+  'Sonntag',
+];
 
 /// The time of a clock in Germany, which can be in another time zone than the
 /// device.

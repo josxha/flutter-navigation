@@ -1075,6 +1075,48 @@ void main() {
       controller.dispose();
     });
 
+    testWidgets('forgets old traffic after updateRoute', (tester) async {
+      var isBusy = true;
+      final controller = NavigationController(
+        requestTraffic: (route) async => isBusy ? slower(route) : route,
+        trafficInterval: const Duration(minutes: 1),
+      );
+      start(controller);
+      await tester.pump();
+      expect(controller.routeWithoutTraffic, northAndEast);
+      final own = controller.routeWithoutTraffic!.copyWith(
+        annotations: const [SegmentAnnotation(speed: 9), SegmentAnnotation()],
+      );
+      controller.updateRoute(own);
+      await tester.pump();
+      expect(controller.route!.annotations.first.speed, 9);
+      expect(controller.route!.duration, closeTo(own.duration + 120, 1));
+      isBusy = false;
+      await tester.pump(const Duration(minutes: 1));
+      send(0, 0);
+      await tester.pump();
+      expect(controller.route, own);
+      expect(controller.alerts, isEmpty);
+      controller.dispose();
+    });
+
+    testWidgets('keeps the traffic of the routes that work', (tester) async {
+      final controller = NavigationController(
+        requestTraffic: (route) async =>
+            route == other ? throw StateError('offline') : slower(route),
+        onError: (error, _) => errors.add(error),
+      );
+      start(controller, alternatives: [other]);
+      await tester.pump();
+      expect(
+        controller.route!.duration,
+        closeTo(northAndEast.duration + 120, 1),
+      );
+      expect(controller.alternatives.single.route, other);
+      expect(errors, [isStateError]);
+      controller.dispose();
+    });
+
     testWidgets('keeps the trip after an error or the end', (tester) async {
       final answers = <Completer<NavigationRoute>>[];
       final controller = NavigationController(
@@ -1096,7 +1138,7 @@ void main() {
       controller.updateRoute(own);
       answers[1].complete(slower(other));
       await tester.pump();
-      // The data of the app stays.
+      // That answer is for the route from before.
       expect(controller.route, own);
       expect(answers, hasLength(3));
       controller.stop();

@@ -131,7 +131,11 @@ The texts are in German.
 The data comes from the [Autobahn GmbH](https://www.autobahn.de), and needs no key. We
 found no terms of use for its API, so ask them before you rely on it in an app.
 
-Extend `TrafficService` for another source. Check first if its terms allow navigation.
+If a request fails, the route still gets what the other ones returned.
+
+For another source, extend `TrafficService` or pass any function. `addTrafficReports` finds
+where the reports are on the route, and adds their delays, traffic and incidents. Check
+first if the terms of the source allow navigation.
 
 ## Traffic lights and signs
 

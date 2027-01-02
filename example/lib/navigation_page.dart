@@ -120,7 +120,9 @@ class _NavigationPageState extends State<NavigationPage> {
     if (widget.locations != null ||
         widget.isDriving ||
         route == null ||
-        route.hasLineOf(_simulatedRoute)) {
+        // New traffic changes the speed.
+        (route.hasLineOf(_simulatedRoute) &&
+            route.duration == _simulatedRoute?.duration)) {
       return;
     }
     _simulatedRoute = route;

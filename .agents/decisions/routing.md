@@ -59,5 +59,9 @@
 - **The reports of the autobahns are matched by their line and its direction.** The other
   direction is only 6 to 20 m away. In January 2027, most lines had the same points as
   Valhalla, and the warnings were up to 10 m off.
-- **The times of road works come from their German text.** The fields only have the start,
-  and not for works at night, which have several times.
+- **The times of reports come from their German text.** The fields only have the start, and
+  not for works at night, which have several times. A closure without a start
+  and with a text that we can't read is left out, as it would close the road all day.
+- **Lines are compared every 100 m, and can be elsewhere for 300 m.** Reports are up to
+  65 km long and a route can use any part of them, and where lanes split, some points are
+  on the other ones.

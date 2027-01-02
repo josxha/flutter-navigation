@@ -145,8 +145,7 @@ class NavigationController extends ChangeNotifier {
   /// [alternatives], from any source, such as [TrafficService.addTraffic].
   ///
   /// It gets the routes as they were before, without what it added the last
-  /// time. Add data of your own here too, as a route from [updateRoute] that is
-  /// a copy of the current one has the old traffic.
+  /// time, see [routeWithoutTraffic].
   final TrafficRequest? requestTraffic;
 
   /// How often to call [requestTraffic] on the same route. Null for only once.
@@ -286,6 +285,12 @@ class NavigationController extends ChangeNotifier {
 
   /// The route, or null while there is no trip.
   NavigationRoute? get route => _session?.route;
+
+  /// The [route] without what [requestTraffic] added to it.
+  NavigationRoute? get routeWithoutTraffic => switch (route) {
+    final route? => _withoutTraffic[route] ?? route,
+    null => null,
+  };
 
   /// The other routes that the user can still take. See [chooseAlternative].
   ///
@@ -470,16 +475,17 @@ class NavigationController extends ChangeNotifier {
 
   /// Goes on with other data along the same route, for example with the traffic
   /// of another service. Create it with [NavigationRoute.copyWith] from
-  /// [NavigationController.route].
+  /// [NavigationController.route], or from [routeWithoutTraffic] if there is
+  /// [requestTraffic], which then adds the traffic to it again.
   ///
   /// The [alternatives] keep their times, and are compared with the new ones.
   ///
   /// Throws an [ArgumentError] if the line of [route] is another one, and a
   /// [StateError] if there is no trip.
-  void updateRoute(NavigationRoute route) => _updateRoute(
-    route,
-    [for (final other in _alternatives) other.route],
-  );
+  void updateRoute(NavigationRoute route) {
+    _updateRoute(route, [for (final other in _alternatives) other.route]);
+    unawaited(_loadTraffic());
+  }
 
   void _updateRoute(
     NavigationRoute route,
@@ -818,13 +824,17 @@ class NavigationController extends ChangeNotifier {
       if (answer == null || _state?.status != .onRoute) return;
       _compare(answer.$1);
       if (_latestRoute case final latest? when updatesTraffic) {
-        final current = _session!.route;
+        final current = routeWithoutTraffic!;
         final updated = updateRouteData(
           current,
           latest,
           distance: _state!.distanceOnRoute,
         );
-        if (updated != current) updateRoute(updated);
+        if (updated != current) {
+          _updateRoute(updated, [
+            for (final other in _alternatives) other.route,
+          ]);
+        }
       }
       notifyListeners();
       // The new routes have none yet.
@@ -841,31 +851,34 @@ class NavigationController extends ChangeNotifier {
     _sinceTraffic
       ..reset()
       ..start();
+    final errors = <(Object, StackTrace)>[];
     Future<NavigationRoute> addTo(NavigationRoute route) async {
       final plain = _withoutTraffic[route] ?? route;
-      final busy = await requestTraffic(plain);
-      if (busy != plain) _withoutTraffic[busy] = plain;
-      return busy;
+      try {
+        final busy = await requestTraffic(plain).timeout(rerouteTimeout);
+        if (busy != plain) _withoutTraffic[busy] = plain;
+        return busy;
+      } on Object catch (error, stackTrace) {
+        errors.add((error, stackTrace));
+        // The traffic from before is better than none.
+        return route;
+      }
     }
 
-    try {
-      final answer = await _newTraffic.run(
-        () => Future.wait([
-          addTo(route),
-          for (final other in _alternatives) addTo(other.route),
-        ]),
-        timeout: rerouteTimeout,
-      );
-      if (answer == null || _state?.status == .arrived) return;
-      // The app changed the route meanwhile.
-      if (!identical(route, this.route)) return unawaited(_loadTraffic());
-      final [updated, ...others] = answer.$1;
-      _updateRoute(updated, [
-        // The user can have passed some of them meanwhile.
-        for (final RouteAlternative(:route) in _alternatives)
-          others.where(route.hasLineOf).firstOrNull ?? route,
-      ]);
-    } on Object catch (error, stackTrace) {
+    final answer = await _newTraffic.run(
+      () => Future.wait([
+        addTo(route),
+        for (final other in _alternatives) addTo(other.route),
+      ]),
+    );
+    if (answer == null || _state?.status == .arrived) return;
+    final [updated, ...others] = answer.$1;
+    _updateRoute(updated, [
+      // The user can have passed some of them meanwhile.
+      for (final RouteAlternative(:route) in _alternatives)
+        others.where(route.hasLineOf).firstOrNull ?? route,
+    ]);
+    for (final (error, stackTrace) in errors) {
       _reportError(error, stackTrace);
     }
   }
