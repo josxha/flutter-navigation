@@ -1,5 +1,9 @@
 include: package:very_good_analysis/analysis_options.yaml
 
+formatter:
+  # The default, which pub.dev checks, as it doesn't know this file.
+  trailing_commas: automate
+
 analyzer:
   exclude:
     - build/**

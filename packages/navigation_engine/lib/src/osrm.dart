@@ -128,10 +128,7 @@ List<NavigationRoute> readOsrmMatchings(List<String> responses) {
     });
     // The first location is the last one of the part before.
     if ((matchings.lastOrNull, part.firstOrNull)
-        case (
-          final before?,
-          final after?,
-        )
+        case (final before?, final after?)
         when _startsAtEnd(before.last, after.first)) {
       matchings.last = (
         legs: [...before.legs, ...after.legs],

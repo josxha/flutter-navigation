@@ -3,10 +3,8 @@ import 'package:navigation_example/app_texts.dart';
 import 'package:navigation_example/drive/car.dart';
 
 /// A joystick to steer, and the pedals of the car.
-class const CarControlsView({
-  required final CarControls controls,
-  super.key,
-}) extends StatelessWidget {
+class const CarControlsView({required final CarControls controls, super.key})
+    extends StatelessWidget {
   /// With less space, everything gets smaller.
   static const double _minWidth = 300;
 

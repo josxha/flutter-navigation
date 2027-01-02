@@ -140,9 +140,8 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
         child: ListenableBuilder(
           listenable: widget.controller,
           // With the size of the map, as in `coveredBy`.
-          builder: (context, _) => _build(
-            isWide: NavigationOverlay.isWide(constraints.biggest),
-          ),
+          builder: (context, _) =>
+              _build(isWide: NavigationOverlay.isWide(constraints.biggest)),
         ),
       ),
     ),
@@ -274,10 +273,8 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
         ?banner,
         Expanded(
           child: LayoutBuilder(
-            builder: (_, constraints) => _buildBelowBanner(
-              constraints.maxHeight,
-              roadName: roadName,
-            ),
+            builder: (_, constraints) =>
+                _buildBelowBanner(constraints.maxHeight, roadName: roadName),
           ),
         ),
         ?progress,
@@ -286,10 +283,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
   }
 
   /// The parts on the map that fit in [height], between the panels.
-  Widget _buildBelowBanner(
-    double height, {
-    required Widget? roadName,
-  }) {
+  Widget _buildBelowBanner(double height, {required Widget? roadName}) {
     // The buttons for the voice and the camera matter more than the road.
     final hasRoadName =
         height >=
@@ -301,10 +295,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
         Row(
           crossAxisAlignment: .start,
           mainAxisAlignment: .spaceBetween,
-          children: [
-            _buildSpeeds(left),
-            _buildButtons(left),
-          ],
+          children: [_buildSpeeds(left), _buildButtons(left)],
         ),
         if (hasRoadName && roadName != null)
           Padding(

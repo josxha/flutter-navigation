@@ -344,9 +344,7 @@ void main() {
       );
     });
     final list = find.byType(RouteList);
-    await tester.tap(
-      find.descendant(of: list, matching: find.text('+2 min')),
-    );
+    await tester.tap(find.descendant(of: list, matching: find.text('+2 min')));
     await tester.pump();
     await tester.tap(find.text('Start navigation'));
     expect(started?.$1, routes[1]);

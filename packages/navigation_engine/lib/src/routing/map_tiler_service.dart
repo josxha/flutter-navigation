@@ -78,16 +78,12 @@ class MapTilerService extends HttpRoutingService {
   @override
   RoutingException readError(int statusCode, String body) {
     final error = super.readError(statusCode, body);
-    return RoutingException(
-      error.message,
-      switch (error.code) {
-        'MT_PATH_NOT_FOUND' ||
-        'MT_UNCONNECTED_REGIONS' ||
-        'MT_LOCATION_UNREACHABLE' => 'NoRoute',
-        'MT_NO_SUITABLE_EDGES' => 'NoSegment',
-        final code => code,
-      },
-      statusCode,
-    );
+    return RoutingException(error.message, switch (error.code) {
+      'MT_PATH_NOT_FOUND' ||
+      'MT_UNCONNECTED_REGIONS' ||
+      'MT_LOCATION_UNREACHABLE' => 'NoRoute',
+      'MT_NO_SUITABLE_EDGES' => 'NoSegment',
+      final code => code,
+    }, statusCode);
   }
 }

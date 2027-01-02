@@ -25,9 +25,9 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ matrix.flutter }}', cache: true }
       - run: flutter pub get
-      # Each version of Dart can format differently.
+      # Each version of Dart can format differently. pub.dev uses the latest one.
       - run: dart format --output=none --set-exit-if-changed .
-        if: matrix.flutter
+        if: ${{ !matrix.flutter }}
       - run: dart analyze --fatal-infos
       - run: flutter test --coverage
         working-directory: packages/navigation_engine

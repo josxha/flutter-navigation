@@ -10,10 +10,9 @@ void main() {
     final route = (await loadExampleRoutes()).first;
     final busy = withSimulatedTraffic(route);
 
-    expect(
-      {for (final annotation in busy.annotations) annotation.congestion},
-      Congestion.values.toSet(),
-    );
+    expect({
+      for (final annotation in busy.annotations) annotation.congestion,
+    }, Congestion.values.toSet());
     expect(busy.incidents.first.type, IncidentType.accident);
     expect(
       [for (final annotation in busy.annotations) annotation.speedLimit],

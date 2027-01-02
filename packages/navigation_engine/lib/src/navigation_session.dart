@@ -149,13 +149,8 @@ final class NavigationSession {
     final course = location.courseFrom(null);
     final match = _avoidArrival(
       _matchFar(location, course, from: 0, to: _route.distance, expected: 0),
-      near: () => _matchNear(
-        location,
-        course,
-        distance: 0,
-        moved: 0,
-        isBack: false,
-      ),
+      near: () =>
+          _matchNear(location, course, distance: 0, moved: 0, isBack: false),
       isOff: (match) => offRouteRule.isOffRoute(
         location,
         distanceToRoute: match.distanceToRoute,
@@ -278,13 +273,8 @@ final class NavigationSession {
       moved: moved,
       isBack: isBack,
     );
-    RouteMatch far({required double from, required double to}) => _matchFar(
-      location,
-      course,
-      from: from,
-      to: to,
-      expected: trip.place,
-    );
+    RouteMatch far({required double from, required double to}) =>
+        _matchFar(location, course, from: from, to: to, expected: trip.place);
 
     final wasFar = trip.isOffRoute && !trip.direction.isWrongWay;
     var match = wasFar ? null : near();

@@ -108,10 +108,7 @@ void main() {
         }),
         polylinePrecision: 5,
       ).single;
-      expect(
-        [for (final point in route.geometry) point.lon],
-        [0, 1, 2, 3, 4],
-      );
+      expect([for (final point in route.geometry) point.lon], [0, 1, 2, 3, 4]);
       expect(
         [for (final waypoint in route.waypoints) waypoint.index],
         [0, 1, 2, 4],
@@ -237,10 +234,7 @@ void main() {
           },
         ],
       });
-      expect(
-        () => NavigationRoute.parseOsrm(response),
-        throwsFormatException,
-      );
+      expect(() => NavigationRoute.parseOsrm(response), throwsFormatException);
     }
   });
 

@@ -15,11 +15,7 @@ import 'package:navigation_engine/src/routing/routing_exception.dart';
 /// {@category Traffic and speed limits}
 abstract class TrafficService extends HttpService {
   /// Sets what all services have in common.
-  const new({
-    super.headers,
-    super.timeout,
-    super.client,
-  });
+  const new({super.headers, super.timeout, super.client});
 
   /// Returns [route] with the traffic, the incidents and the delays, see
   /// [NavigationRoute.copyWith]. The route must have no traffic of this service

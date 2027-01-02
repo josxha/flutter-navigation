@@ -33,11 +33,7 @@ class const NearestRoad({
 /// {@category Routing services}
 abstract class NearestRoadService extends HttpService {
   /// Sets what all services have in common.
-  const new({
-    super.headers,
-    super.timeout,
-    super.client,
-  });
+  const new({super.headers, super.timeout, super.client});
 
   /// Creates the request for the road next to [position].
   @protected
@@ -74,12 +70,7 @@ abstract class NearestRoadService extends HttpService {
 /// {@category Routing services}
 class OsrmNearestRoadService extends NearestRoadService {
   /// Creates the service for a server.
-  const new({
-    required this.url,
-    super.headers,
-    super.timeout,
-    super.client,
-  });
+  const new({required this.url, super.headers, super.timeout, super.client});
 
   /// The address up to the profile, such as
   /// `https://example.com/nearest/v1/driving`.

@@ -513,10 +513,7 @@ class NavigationController extends ChangeNotifier {
     unawaited(_loadTraffic());
   }
 
-  void _updateRoute(
-    NavigationRoute route,
-    List<NavigationRoute> alternatives,
-  ) {
+  void _updateRoute(NavigationRoute route, List<NavigationRoute> alternatives) {
     final session = _session;
     if (session == null) throw StateError('There is no trip.');
     final previous = session.route;
@@ -539,15 +536,12 @@ class NavigationController extends ChangeNotifier {
   /// them.
   ///
   /// Throws as [replaceRoute] does.
-  void chooseAlternative(RouteAlternative alternative) => _replaceRoute(
-    alternative.route,
-    [
-      ?_latestRoute ?? route,
-      for (final other in _alternatives)
-        if (other.route != alternative.route) other.route,
-    ],
-    .alternative,
-  );
+  void chooseAlternative(RouteAlternative alternative) =>
+      _replaceRoute(alternative.route, [
+        ?_latestRoute ?? route,
+        for (final other in _alternatives)
+          if (other.route != alternative.route) other.route,
+      ], .alternative);
 
   void _changeRoute(
     NavigationRoute route,

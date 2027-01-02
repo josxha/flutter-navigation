@@ -32,11 +32,7 @@ class const OrderedRoute({
 /// {@category Routing services}
 abstract class StopOrderService extends HttpService {
   /// Sets what all services have in common.
-  const new({
-    super.headers,
-    super.timeout,
-    super.client,
-  });
+  const new({super.headers, super.timeout, super.client});
 
   /// Creates the request for a route from the first of the [points] to the last
   /// one, and over the others in any order.
@@ -62,10 +58,7 @@ abstract class StopOrderService extends HttpService {
     if (points.length < 2) {
       throw ArgumentError.value(points, 'points', 'needs two points');
     }
-    return send(
-      createRequest(points),
-      (body) => readRoute(body, points),
-    );
+    return send(createRequest(points), (body) => readRoute(body, points));
   }
 }
 

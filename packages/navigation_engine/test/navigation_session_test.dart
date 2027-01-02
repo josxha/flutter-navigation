@@ -45,9 +45,7 @@ void main() {
       [at(0, 0), at(0, 500)],
       [at(0, 500), at(400, 500)],
     ];
-    final back = [
-      for (final line in out.reversed) line.reversed.toList(),
-    ];
+    final back = [for (final line in out.reversed) line.reversed.toList()];
 
     test('with an inaccurate GPS', () {
       for (var seed = 0; seed < 20; seed++) {
@@ -188,9 +186,8 @@ void main() {
     group('in the wrong direction', () {
       test('is reported after 50 m, and ends when the user turns', () {
         final session = NavigationSession(corner)..update(location(at(0, 300)));
-        TripState drive(double north, double course) => session.update(
-          location(at(0, north), course: course, speed: 10),
-        );
+        TripState drive(double north, double course) =>
+            session.update(location(at(0, north), course: course, speed: 10));
         expect(drive(280, 180).status, TripStatus.onRoute);
         expect(drive(260, 180).status, TripStatus.onRoute);
         final state = drive(240, 180);
@@ -323,10 +320,7 @@ void main() {
     test('follows a rule of the app', () {
       final session = NavigationSession(corner, offRouteRule: const _Never())
         ..update(location(at(0, 200)));
-      expect(
-        session.update(location(at(300, 200))).status,
-        TripStatus.onRoute,
-      );
+      expect(session.update(location(at(300, 200))).status, TripStatus.onRoute);
     });
   });
 
@@ -339,10 +333,7 @@ void main() {
         corner.steps.first.visualInstructions.first,
       );
       expect(state.spokenInstruction, isNull);
-      expect(
-        session.update(location(at(0, 390))).spokenInstruction,
-        isNull,
-      );
+      expect(session.update(location(at(0, 390))).spokenInstruction, isNull);
       state = session.update(location(at(0, 405)));
       expect(
         state.visualInstruction,
@@ -425,18 +416,12 @@ void main() {
         hasLength(1),
       );
       session.update(location(at(200, 500)));
-      expect(
-        session.update(location(at(460, 500))).status,
-        TripStatus.onRoute,
-      );
+      expect(session.update(location(at(460, 500))).status, TripStatus.onRoute);
       final state = session.update(location(at(480, 500)));
       expect(state.status, TripStatus.arrived);
       expect(state.remainingWaypoints, isEmpty);
       // Nothing changes after the arrival.
-      expect(
-        session.update(location(at(0, 0))).status,
-        TripStatus.arrived,
-      );
+      expect(session.update(location(at(0, 0))).status, TripStatus.arrived);
     });
 
     test('does not arrive at the start of a round trip', () {
@@ -473,10 +458,7 @@ void main() {
       state = session.estimate(after(30))!;
       expect(state.stepIndex, 1);
       expect(state.distanceOnRoute, closeTo(650, 1));
-      expect(
-        session.estimate(after(1000))!.distanceOnRoute,
-        closeTo(800, 1),
-      );
+      expect(session.estimate(after(1000))!.distanceOnRoute, closeTo(800, 1));
       expect(session.state!.distanceOnRoute, closeTo(200, 1));
     });
 
@@ -502,10 +484,8 @@ void main() {
     });
 
     test('does not move a user who stood', () {
-      final session = NavigationSession(
-        corner,
-        estimation: const .routeSpeed(),
-      )..update(location(at(0, 400), speed: 0));
+      final session = NavigationSession(corner, estimation: const .routeSpeed())
+        ..update(location(at(0, 400), speed: 0));
       expect(session.estimate(after(60))!.distanceOnRoute, closeTo(400, 1));
     });
 

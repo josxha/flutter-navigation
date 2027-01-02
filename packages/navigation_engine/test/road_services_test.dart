@@ -21,11 +21,8 @@ void main() {
   Map<String, Object?> sentJson() =>
       jsonDecode(requests.single.body) as Map<String, Object?>;
 
-  Matcher isAt(GeoPoint point) => isA<GeoPoint>().having(
-    point.distanceTo,
-    'distance',
-    lessThan(0.1),
-  );
+  Matcher isAt(GeoPoint point) =>
+      isA<GeoPoint>().having(point.distanceTo, 'distance', lessThan(0.1));
   List<double> lonLat(GeoPoint point) => [point.lon, point.lat];
   Map<String, Object?> step(
     List<GeoPoint> line, {
@@ -283,23 +280,14 @@ void main() {
       );
       expect(
         [for (final part in route.annotations) part.speed],
-        [
-          50,
-          100,
-          null,
-        ],
+        [50, 100, null],
       );
 
       (lat, gap) = (0, 10);
       final bridged = (await match()).single;
       expect(
         [for (final part in bridged.annotations) part.speed],
-        [
-          50,
-          null,
-          100,
-          null,
-        ],
+        [50, null, 100, null],
       );
       (lat, gap) = (0, 40);
       expect(await match(), hasLength(2));
@@ -536,10 +524,7 @@ void main() {
       ).requestBestOrder(points);
       expect(order, [0, 2, 1, 3]);
       expect([for (final stop in route.waypoints) stop.index], [0, 2, 4, 6]);
-      expect(
-        route.waypoints[1].position.distanceTo(c),
-        lessThan(0.1),
-      );
+      expect(route.waypoints[1].position.distanceTo(c), lessThan(0.1));
       expect(
         requests.single.url.queryParameters,
         allOf(
@@ -607,9 +592,7 @@ void main() {
         );
       }
       await expectLater(
-        OsrmStopOrderService(
-          url: url('trip'),
-        ).requestBestOrder([points.first]),
+        OsrmStopOrderService(url: url('trip')).requestBestOrder([points.first]),
         throwsArgumentError,
       );
     });

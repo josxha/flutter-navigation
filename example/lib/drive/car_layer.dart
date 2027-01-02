@@ -106,10 +106,7 @@ class _CarLayerState extends State<CarLayer> {
           ? widget.controls.steering * 30 * pi / 180
           : 0.0;
       Geographic corner(double side, double end) {
-        final (dx, dy) = (
-          side * block.width / 2,
-          end * block.length / 2,
-        );
+        final (dx, dy) = (side * block.width / 2, end * block.length / 2);
         final x = (block.x + dx * cos(angle) + dy * sin(angle)) * scale;
         final y = (block.y - dx * sin(angle) + dy * cos(angle)) * scale;
         return Geographic(

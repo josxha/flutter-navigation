@@ -83,10 +83,7 @@ void main() {
     );
     await routing.requestRoutes(const [start, via, destination], course: 90);
     final uri = requests.single.url;
-    expect(
-      uri.path,
-      '/route/v1/driving/13.0,47.0;13.0,47.05;13.0,47.1',
-    );
+    expect(uri.path, '/route/v1/driving/13.0,47.0;13.0,47.05;13.0,47.1');
     expect(uri.queryParameters, {
       'key': '1',
       'steps': 'true',
@@ -240,9 +237,11 @@ void main() {
       }
       json['alternates'] = [json['route']];
       answer = () => http.Response.bytes(utf8.encode(jsonEncode(json)), 200);
-      final routes = await routing.requestRoutes(
-        const [start, destination, destination],
-      );
+      final routes = await routing.requestRoutes(const [
+        start,
+        destination,
+        destination,
+      ]);
       expect(routes, hasLength(2));
       expect(routes.last.geometry, hasLength(5));
       expect([for (final w in routes.last.waypoints) w.index], [0, 3, 4]);
@@ -538,10 +537,7 @@ void main() {
 
     test('are at the end of their segment', () {
       // The second one is 200 m after the middle of the route.
-      expect(
-        read(_responseWithVia),
-        [(0, true), (2, false), (2, true)],
-      );
+      expect(read(_responseWithVia), [(0, true), (2, false), (2, true)]);
       expect(
         read(
           _osrm([
@@ -561,10 +557,7 @@ void main() {
         [13, 47.007],
         [13, 47.018],
       ]);
-      expect(
-        read(response),
-        [(0, true), (1, false), (1, false), (2, true)],
-      );
+      expect(read(response), [(0, true), (1, false), (1, false), (2, true)]);
     });
 
     test('can be at the end of a leg', () {
@@ -604,10 +597,12 @@ void main() {
         [13, 47.018],
         [13, 47.027],
       ]);
-      expect(
-        read(response, const [start, via, destination, destination]),
-        [(0, true), (2, false), (2, true), (3, true)],
-      );
+      expect(read(response, const [start, via, destination, destination]), [
+        (0, true),
+        (2, false),
+        (2, true),
+        (3, true),
+      ]);
     });
 
     test('are no stops either if the service sends a leg for them', () {
@@ -616,10 +611,11 @@ void main() {
         [13, 47.018],
         [13, 47.027],
       ]);
-      expect(
-        read(response, const [start, via, destination]),
-        [(0, true), (2, false), (3, true)],
-      );
+      expect(read(response, const [start, via, destination]), [
+        (0, true),
+        (2, false),
+        (3, true),
+      ]);
       expect(read(response), [(0, true), (2, true), (3, true)]);
     });
   });

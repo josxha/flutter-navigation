@@ -55,10 +55,7 @@ final class const SimulatedDrive(
     for (var i = 0; ; i++) {
       final driven = begin + i * seconds * speedFactor;
       if (exit != null && driven >= exit.time) {
-        final beyond = min(
-          (driven - exit.time) * exit.speed,
-          leavingDistance,
-        );
+        final beyond = min((driven - exit.time) * exit.speed, leavingDistance);
         final isEnd = beyond >= leavingDistance;
         yield DeviceLocation(
           position: exit.position.moved(exit.course, beyond),
