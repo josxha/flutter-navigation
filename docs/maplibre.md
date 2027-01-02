@@ -36,6 +36,27 @@ the user first.
 
 With [traffic](routing.md#traffic), the route shows it in other colors.
 
+### Choose a route before the trip
+
+`RouteSelectionLayer` shows several routes on a map of your own, each with how much longer or
+shorter it takes than the selected one. A tap on a route selects it:
+
+```dart
+MapLibreMap(
+  children: [
+    RouteSelectionLayer(
+      routes: routes,
+      selected: selected,
+      onSelected: (route) => setState(() => selected = route),
+    ),
+  ],
+)
+```
+
+Then start with the selected route, and pass the others as
+[alternatives](widgets.md#alternatives). Without this layer, `RouteAlternative.of` has
+the differences.
+
 ### Traffic lights and signs
 
 The map shows the [traffic lights and signs](routing.md#traffic-lights-and-signs) ahead

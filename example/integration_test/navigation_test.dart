@@ -15,11 +15,14 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('follows the drive on the map until the arrival', (tester) async {
-    final route = await loadExampleRoute();
+    final route = (await loadExampleRoutes()).first;
     final controller = NavigationController(
       requestTrafficControls: (route) async => [
         for (final type in TrafficControlType.values)
-          TrafficControl(type: type, distance: 1000 + 50.0 * type.index),
+          TrafficControl(
+            type: type,
+            distance: route.distance - 7000 + 50.0 * type.index,
+          ),
       ],
     );
     addTearDown(controller.dispose);
@@ -29,6 +32,8 @@ void main() {
         route,
         interval: const Duration(milliseconds: 50),
         speedFactor: 40,
+        // The last part is enough.
+        startDistance: route.distance - 8000,
       ).play(),
     );
     await tester.pumpWidget(
@@ -111,7 +116,7 @@ void main() {
     final controller = NavigationController();
     addTearDown(locations.close);
     addTearDown(controller.dispose);
-    final route = await loadExampleRoute();
+    final route = (await loadExampleRoutes()).first;
     controller.start(NavigationSession(route), locations.stream);
     var hasEnded = false;
     await tester.pumpWidget(
@@ -249,6 +254,52 @@ void main() {
     await show();
     await tapLabel();
     expect(controller.route, other);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('selects a route before the trip', (tester) async {
+    final routes = await loadExampleRoutes();
+    var selected = routes.first;
+    var clicks = 0;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: StatefulBuilder(
+          builder: (context, setState) => MapLibreMap(
+            options: MapOptions(
+              style: const .json('{"version":8,"sources":{},"layers":[]}'),
+              initCamera: .points([
+                for (final route in routes)
+                  for (final point in route.geometry) point.toGeographic(),
+              ], margin: const .all(60)),
+            ),
+            onClick: (_) => clicks++,
+            children: [
+              RouteSelectionLayer(
+                routes: routes,
+                selected: selected,
+                onSelected: (route) => setState(() => selected = route),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final labels = find.bySemanticsLabel(RegExp('^Another route, '));
+    final timeout = Stopwatch()..start();
+    while (labels.hitTestable().evaluate().length < 2) {
+      if (timeout.elapsed > const Duration(seconds: 20)) fail('No labels');
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('+2 min'), findsOne);
+    expect(find.text('+4 min'), findsOne);
+    await tester.tap(find.text('+2 min'));
+    await tester.pump();
+    expect(selected, routes[1]);
+    await tester.pump(const Duration(milliseconds: 500));
+    // The first route is an alternative now.
+    expect(find.text('−2 min'), findsOne);
+    expect(clicks, 0);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -102,7 +102,8 @@ enum ExampleRoute {
   sanFrancisco(
     'San Francisco',
     GeoPoint(lat: 37.79555, lon: -122.3935),
-    GeoPoint(lat: 37.8075, lon: -122.475),
+    // Far enough for alternatives.
+    GeoPoint(lat: 37.7599, lon: -122.5107),
     units: .imperial,
   ),
   salzburg(

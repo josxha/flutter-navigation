@@ -15,7 +15,7 @@ Plans a route and navigates along it. Before the start, choose:
 - the routing service: Valhalla or OSRM
 - the language of the app and the voice. By default, it is the one of your device.
 
-On the way, edit the stops of the route. In a simulation, a debug menu lets the driver miss
+Tap one of the other routes on the map to take that one. On the way, edit the stops of the route. In a simulation, a debug menu lets the driver miss
 a turn or leave the route, and turns off the GPS.
 
 [Try it in your browser](https://josxha.github.io/flutter-navigation/demo/), or run

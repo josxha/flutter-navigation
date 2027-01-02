@@ -62,8 +62,9 @@ ValhallaTrafficControlService createTrafficControlService(TravelMode mode) =>
       headers: _headers,
     );
 
-/// The route of [ExampleRoute.sanFrancisco] by car, an answer of Valhalla from
+/// The routes of [ExampleRoute.sanFrancisco] by car, an answer of Valhalla from
 /// 2027-01-02, so that the app starts without a request.
-Future<NavigationRoute> loadExampleRoute() async => NavigationRoute.parseOsrm(
-  await rootBundle.loadString('assets/san_francisco.json'),
-).first;
+Future<List<NavigationRoute>> loadExampleRoutes() async =>
+    NavigationRoute.parseOsrm(
+      await rootBundle.loadString('assets/san_francisco.json'),
+    );

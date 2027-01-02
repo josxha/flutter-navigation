@@ -2,6 +2,7 @@
 
 - First version with `NavigationView` for a whole screen, and `NavigationLayer` for
   a map of your own.
+- `RouteSelectionLayer` to choose a route before the trip.
 - Other routes with their time, and the traffic on the route.
 - The traffic lights and signs ahead of the user.
 - An arrow on the route at the next maneuver.

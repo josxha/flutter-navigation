@@ -8,6 +8,7 @@ import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/src/alternative_labels.dart';
 import 'package:maplibre_navigation/src/camera_zoom.dart';
 import 'package:maplibre_navigation/src/conversions.dart';
+import 'package:maplibre_navigation/src/route_line_layer.dart';
 import 'package:maplibre_navigation/src/traffic_control_icon.dart';
 import 'package:maplibre_navigation/src/traffic_lines.dart';
 import 'package:maplibre_navigation/src/turn_arrow.dart';
@@ -222,7 +223,7 @@ class _NavigationLayerState extends State<NavigationLayer>
           for (final MapEntry(:key, :value) in createTrafficLines(
             route,
           ).entries)
-            key: [for (final line in value) _feature(line)],
+            key: [for (final line in value) lineFeature(line)],
       };
     }
     if (isNewRoute) {
@@ -231,7 +232,7 @@ class _NavigationLayerState extends State<NavigationLayer>
       _traveledPoints = 0;
       _turnArrow = const [];
       _turnArrowStep = null;
-      _line = route == null ? const [] : [_feature(route.geometry)];
+      _line = route == null ? const [] : [lineFeature(route.geometry)];
       _stops = [
         if (route != null) ...[
           for (final Waypoint(:index, :isStop) in route.waypoints)
@@ -246,7 +247,7 @@ class _NavigationLayerState extends State<NavigationLayer>
       _alternatives = alternatives;
       _alternativeLines = [
         for (final alternative in alternatives)
-          _feature(alternative.lineFromFork),
+          lineFeature(alternative.lineFromFork),
       ];
     }
     final controls = controller.trafficControls;
@@ -298,7 +299,8 @@ class _NavigationLayerState extends State<NavigationLayer>
       _turnArrowStep = step;
       _turnArrow = [
         if (step != null)
-          for (final line in createTurnArrow(state.route, step)) _feature(line),
+          for (final line in createTurnArrow(state.route, step))
+            lineFeature(line),
       ];
     }
     _moveUser(state);
@@ -424,10 +426,10 @@ class _NavigationLayerState extends State<NavigationLayer>
     final done = count - count % _traveledChunk;
     if (done != _traveledPoints) {
       _traveledPoints = done;
-      _traveled = [if (done > 1) _feature(geometry.sublist(0, done))];
+      _traveled = [if (done > 1) lineFeature(geometry.sublist(0, done))];
     }
     _traveledEnd = [
-      _feature([
+      lineFeature([
         ...geometry.getRange(max(0, done - 1), count),
         state.position,
       ]),
@@ -518,7 +520,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     return MapChild(
       onCameraMoveStart: _onCameraMoveStart,
       layers: [
-        _RouteLineLayer(
+        RouteLineLayer(
           list: showsAlternatives ? _alternativeLines : const [],
           color: style.alternativeColor,
           onClick: (event) {
@@ -528,43 +530,43 @@ class _NavigationLayerState extends State<NavigationLayer>
             _onAlternativeTap(alternative);
           },
         ),
-        _RouteLineLayer(
+        RouteLineLayer(
           list: _line,
           color: style.routeBorderColor,
           scale: 1.4,
         ),
-        _RouteLineLayer(list: _line, color: style.routeColor),
+        RouteLineLayer(list: _line, color: style.routeColor),
         for (final (congestion, color) in [
           (Congestion.moderate, style.moderateTrafficColor),
           (Congestion.heavy, style.heavyTrafficColor),
           (Congestion.severe, style.severeTrafficColor),
         ])
-          _RouteLineLayer(
+          RouteLineLayer(
             list: showsTraffic ? _traffic[congestion] ?? const [] : const [],
             color: color,
           ),
-        _RouteLineLayer(
+        RouteLineLayer(
           list: showsTraveled ? _traveled : const [],
           color: style.traveledColor,
         ),
-        _RouteLineLayer(
+        RouteLineLayer(
           list: showsTraveled ? _traveledEnd : const [],
           color: style.traveledColor,
         ),
-        _RouteLineLayer(
+        RouteLineLayer(
           list: turnArrow,
           color: style.routeBorderColor,
           scale: 0.8,
           minZoom: _turnArrowMinZoom,
         ),
-        _RouteLineLayer(
+        RouteLineLayer(
           list: turnArrow,
           color: style.turnArrowColor,
           scale: 0.5,
           minZoom: _turnArrowMinZoom,
         ),
         CircleLayer(
-          anchor: _belowLabelsAndUser,
+          anchor: belowLabelsAndUser,
           points: _stops,
           radius: const .literal(8),
           color: const .literal(Color(0xFFFFFFFF)),
@@ -617,58 +619,3 @@ class _NavigationLayerState extends State<NavigationLayer>
 
 /// The arrow is too small to see below it.
 const double _turnArrowMinZoom = 14;
-
-Feature<LineString> _feature(List<GeoPoint> line) => Feature(
-  geometry: LineString.from([for (final point in line) point.toGeographic()]),
-);
-
-/// Below the labels of the map, or below the arrow if it has none.
-const _belowLabelsAndUser = LayerAnchor.belowWhere(_isLabelOrUser);
-
-bool _isLabelOrUser(StyleLayer layer) =>
-    layer is SymbolStyleLayer &&
-    (layer.textField.toJson() != '' || UserArrow.isLayer(layer));
-
-/// A line with round corners below the labels of the map, which is wider at
-/// higher zoom levels.
-class const _RouteLineLayer({
-  required super.list,
-  required final Color color,
-
-  /// Scales the width.
-  final double scale = 1,
-  super.minZoom,
-  super.onClick,
-}) extends Layer<Feature<LineString>> {
-  this : super(anchor: _belowLabelsAndUser);
-
-  @override
-  StyleLayer createStyleLayer({required String id, required String sourceId}) =>
-      LineStyleLayer(
-        id: id,
-        sourceId: sourceId,
-        minZoom: minZoom,
-        cap: const .literal(LineCap.round),
-        join: const .literal(LineJoin.round),
-        color: .literal(color),
-        width: Expression.interpolate(
-          const .exponential(1.5),
-          Expression.zoom(),
-          {
-            5: .literal(3 * scale),
-            14: .literal(6 * scale),
-            18: .literal(18 * scale),
-          },
-        ),
-      );
-
-  @override
-  bool operator ==(Object other) =>
-      super == other &&
-      other is _RouteLineLayer &&
-      other.color == color &&
-      other.scale == scale;
-
-  @override
-  int get hashCode => Object.hash(super.hashCode, color, scale);
-}

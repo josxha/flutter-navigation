@@ -44,6 +44,9 @@
   decides if and when to speak between the instructions.
 - **An alternative starts where it is more than 15 m away from the route.** Two answers
   of a service can have slightly different lines for the same road.
+- **Before the trip, the label of a route is where it is farthest from the others**, as the
+  map shows the whole routes. During the trip, it is close to the fork, as the camera follows
+  the user.
 - **The location type is called `DeviceLocation`.** `maplibre` exports a
   `UserLocation`, and an app would have to hide one of them in each import.
 
@@ -107,6 +110,7 @@
 - **The example has made-up traffic too, and none by default**, as the free servers
   have none, the autobahns are only in Germany, and nobody should take it for real. It depends on the place only, so that a
   new route has the same traffic on the same road.
+- **The first example is long enough for alternatives**, as Valhalla has none for short routes.
 - **The example shows errors in a card that stays until the user closes it**, and no toasts,
   which disappear before one can read them.
 - **The stops of the example are changed in a card with its own button.** Nobody finds a

@@ -18,6 +18,15 @@ final class RouteAlternative {
     required this.timeDifference,
   });
 
+  /// The routes [others] compared with the [current] one, from the start. Those
+  /// that are the same are left out.
+  ///
+  /// During a trip, `NavigationController.alternatives` has them.
+  static List<RouteAlternative> of(
+    NavigationRoute current,
+    List<NavigationRoute> others,
+  ) => compareAll(current, others).alternatives;
+
   /// Compares the routes [others] with the [current] one, for a user who has
   /// done [distance] meters of the current one.
   ///

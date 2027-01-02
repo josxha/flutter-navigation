@@ -7,14 +7,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('the first route has every kind of simulated traffic', () async {
-    final route = await loadExampleRoute();
+    final route = (await loadExampleRoutes()).first;
     final busy = withSimulatedTraffic(route);
 
     expect(
       {for (final annotation in busy.annotations) annotation.congestion},
       Congestion.values.toSet(),
     );
-    expect(busy.incidents.single.type, IncidentType.accident);
+    expect(busy.incidents.first.type, IncidentType.accident);
     expect(
       [for (final annotation in busy.annotations) annotation.speedLimit],
       [for (final annotation in route.annotations) annotation.speedLimit],
