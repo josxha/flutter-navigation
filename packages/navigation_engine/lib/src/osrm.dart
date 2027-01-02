@@ -3,16 +3,47 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
 import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
+import 'package:navigation_engine/src/routing/stop_order_service.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/traffic_control.dart';
 
 typedef _Json = Map<String, Object?>;
+
+/// What a request for a route has in common, also with other services of OSRM.
+@internal
+const osrmRouteParameters = {
+  'steps': 'true',
+  'overview': 'false',
+  'geometries': 'polyline6',
+  'annotations': 'duration',
+};
+
+/// Creates a request to [url] of OSRM, with [points] at the end of the path.
+@internal
+http.Request createOsrmRequest(
+  Uri url,
+  List<GeoPoint> points,
+  Map<String, String> parameters,
+) => http.Request(
+  'GET',
+  url.replace(
+    pathSegments: [
+      ...url.pathSegments.where((segment) => segment.isNotEmpty),
+      [for (final point in points) '${point.lon},${point.lat}'].join(';'),
+    ],
+    queryParameters: switch ({...url.queryParameters, ...parameters}) {
+      final all when all.isNotEmpty => all,
+      _ => null,
+    },
+  ),
+);
 
 /// Reads the routes of an OSRM response.
 @internal
@@ -20,7 +51,154 @@ List<NavigationRoute> readOsrmResponse(
   String response,
   List<RoutePoint>? points,
   int precision,
-) {
+) => _readResponse(
+  response,
+  (json) => [
+    for (final route in json.objects('routes'))
+      _readRoute(route, json.objects('waypoints'), points, precision),
+  ],
+);
+
+/// Reads a route at [key] over [count] stops, which the service has ordered.
+/// The waypoints are in the order of the request.
+@internal
+OrderedRoute readOsrmTrip(String response, String key, int count) =>
+    _readResponse(response, (json) {
+      final waypoints = json.objects('waypoints');
+      final places = [
+        for (final waypoint in waypoints)
+          (waypoint['waypoint_index']! as num).toInt(),
+      ];
+      final order = [for (var i = 0; i < count; i++) places.indexOf(i)];
+      final trips = json.objects(key);
+      if (trips.isEmpty) {
+        throw const RoutingException(
+          'The service returned no route',
+          'NoRoute',
+        );
+      }
+      if (trips.length > 1 || places.length != count || order.contains(-1)) {
+        throw const FormatException('The route does not have all stops');
+      }
+      return OrderedRoute(
+        route: _readRoute(
+          trips.single,
+          [for (final i in order) waypoints[i]],
+          null,
+          6,
+        ),
+        order: List.unmodifiable(order),
+      );
+    });
+
+/// Reads the routes along a track, each from its first to its last location.
+@internal
+List<NavigationRoute> readOsrmMatchings(String response) =>
+    _readResponse(response, (json) {
+      final tracepoints = (json['tracepoints']! as List).cast<_Json?>();
+      final routes = <NavigationRoute>[];
+      for (final (i, matching) in json.objects('matchings').indexed) {
+        final places = [
+          for (final place in tracepoints)
+            if (place?['matchings_index'] == i) place!,
+        ];
+        final joined = _joinLegs(matching);
+        // The user stood all the time.
+        if (_isPoint(joined)) continue;
+        routes.add(_readRoute(joined, [places.first, places.last], null, 6));
+      }
+      return List.unmodifiable(routes);
+    });
+
+/// Reads the places on roads from a response.
+@internal
+List<({GeoPoint position, String? name})> readOsrmWaypoints(String response) =>
+    _readResponse(
+      response,
+      (json) => [
+        for (final waypoint in json.objects('waypoints'))
+          (
+            position: _readPosition(waypoint['location']! as List),
+            name: waypoint.text('name'),
+          ),
+      ],
+    );
+
+bool _isPoint(_Json matching) {
+  final points = {
+    for (final leg in matching.objects('legs'))
+      for (final step in leg.objects('steps'))
+        ...decodePolyline(step['geometry']! as String, 6),
+  };
+  return points.length < 2;
+}
+
+/// Makes one leg of all legs of [matching]. OSRM has one between each two
+/// locations of a track, as if the user stopped at all of them.
+_Json _joinLegs(_Json matching) {
+  final legs = matching.objects('legs');
+  if (legs.length < 2) return matching;
+  final steps = <_Json>[];
+  final durations = <Object?>[];
+  for (final (i, leg) in legs.indexed) {
+    final legSteps = leg.objects('steps');
+    for (final (j, step) in legSteps.indexed) {
+      // The arrival at a location on the way.
+      if (j == legSteps.length - 1 && i < legs.length - 1) continue;
+      final previous = steps.lastOrNull;
+      if (j > 0 || previous == null) {
+        steps.add(step);
+      } else if (previous['name'] == step['name'] &&
+          previous['ref'] == step['ref']) {
+        steps.last = _joinSteps(previous, step);
+      } else {
+        steps.add({
+          ...step,
+          'maneuver': {
+            ...step['maneuver']! as _Json,
+            'type': 'new name',
+            'modifier': 'straight',
+          },
+        });
+      }
+    }
+    if (leg['annotation'] case {'duration': final List<Object?> values}) {
+      durations.addAll(values);
+    }
+  }
+  return {
+    'legs': [
+      <String, Object?>{
+        'steps': steps,
+        'annotation': <String, Object?>{'duration': durations},
+      },
+    ],
+  };
+}
+
+_Json _joinSteps(_Json first, _Json second) {
+  num sumOf(String key) => (first[key]! as num) + (second[key]! as num);
+  List<GeoPoint> lineOf(_Json step) =>
+      decodePolyline(step['geometry']! as String, 6);
+  final line = lineOf(first);
+  final next = lineOf(second);
+  return {
+    ...first,
+    'distance': sumOf('distance'),
+    'duration': sumOf('duration'),
+    'geometry': encodePolyline([
+      ...line,
+      ...line.lastOrNull == next.firstOrNull ? next.skip(1) : next,
+    ]),
+    'intersections': [
+      ...first.objects('intersections'),
+      // The first one is the place of the location.
+      ...second.objects('intersections').skip(1),
+    ],
+  };
+}
+
+T _readResponse<T>(String response, T Function(_Json json) read) {
   final json = jsonDecode(response);
   if (json is! _Json) throw const FormatException('Not an OSRM response');
   switch (json['code']) {
@@ -32,10 +210,7 @@ List<NavigationRoute> readOsrmResponse(
       throw const FormatException('Not an OSRM response');
   }
   try {
-    return [
-      for (final route in json.objects('routes'))
-        _readRoute(route, json.objects('waypoints'), points, precision),
-    ];
+    return read(json);
     // Wrong types and missing values.
     // ignore: avoid_catching_errors
   } on Error catch (error) {

@@ -407,3 +407,21 @@ enum DrivingSide {
   /// Right-hand traffic. Roundabouts go counterclockwise.
   right,
 }
+
+/// For services that only take a part of a long route at once.
+@internal
+extension RouteParts on NavigationRoute {
+  /// The first and the last index of parts that have at most [maxDistance]
+  /// meters, or only one segment. Each starts where the one before ends.
+  Iterable<(int, int)> partsOf(double maxDistance) sync* {
+    final last = geometry.length - 1;
+    for (var start = 0, end = 0; start < last; start = end) {
+      end = start + 1;
+      while (end < last &&
+          distanceAt(end + 1) - distanceAt(start) <= maxDistance) {
+        end++;
+      }
+      yield (start, end);
+    }
+  }
+}

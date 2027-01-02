@@ -10,6 +10,8 @@
 `RoutePreview` is the screen before the trip. It shows all routes, each with how much longer
 or shorter it takes than the selected one. A tap on a route selects it:
 
+<img src="images/preview.webp" width="280" alt="Three routes to choose from, with the elevations">
+
 ```dart
 RoutePreview(
   routes: routes,

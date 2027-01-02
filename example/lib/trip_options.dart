@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart' show Locale, WidgetsApp;
 import 'package:maplibre/maplibre.dart' show MapStyle;
 import 'package:maplibre_navigation/maplibre_navigation.dart';
+import 'package:navigation_example/routing.dart';
 import 'package:navigation_example/simulated_traffic.dart';
 
 /// What to ask a routing server for, besides the points.
@@ -248,11 +249,14 @@ enum TripPoint { start, destination }
 enum TrafficSource {
   none(null),
   simulation(SimulatedTrafficService.new),
-  autobahn(AutobahnTrafficService.new);
+  autobahn(_createAutobahn);
 
   const TrafficSource(this._create);
 
   final TrafficService Function()? _create;
+  static TrafficService _createAutobahn() =>
+      AutobahnTrafficService(requestRoadNumbers: requestRoadNumbers);
+
   static final _services = <TrafficSource, TrafficService?>{};
 
   /// The service, always the same one, as it keeps its answers for a while.

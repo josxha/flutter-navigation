@@ -63,6 +63,66 @@ The free plan of GraphHopper can't start a route in the direction of travel. Pas
 OSRM sends no texts. The engine writes the instructions for it from the maneuvers
 and the names of the roads, but there is no voice.
 
+## Best order of stops
+
+`OsrmStopOrderService` and `ValhallaStopOrderService` find the shortest order of many stops.
+The first and the last point stay where they are. Use the same place for both for a round
+trip.
+
+```dart
+final service = OsrmStopOrderService(
+  url: Uri.parse('https://example.com/trip/v1/driving'),
+);
+
+final OrderedRoute(:route, :order) = await service.requestBestOrder(points);
+final sorted = [for (final index in order) points[index]];
+```
+
+`route` is ready to start. During a trip, pass the sorted points without the first one to
+[`changeWaypoints`](widgets.md#stops). For Valhalla, the address ends with
+`/optimized_route`.
+
+## Nearest road
+
+`OsrmNearestRoadService` and `ValhallaNearestRoadService` find the road next to a place, for
+example to put a point on it that the user tapped:
+
+```dart
+final service = ValhallaNearestRoadService(
+  url: Uri.parse('https://example.com/locate'),
+  costing: 'auto',
+);
+
+final road = await service.findNearestRoad(position);
+if (road != null && road.distance < 50) {
+  print('${road.name} at ${road.position}');
+}
+```
+
+For OSRM, the address ends with `/nearest/v1/driving`. OSRM returns a road at any distance, so
+check it.
+
+## Roads of a recorded trip
+
+`OsrmTrackMatchingService` and `ValhallaTrackMatchingService` find the roads that a track of
+the GPS followed, such as a [recording](engine.md#record-a-trip):
+
+```dart
+final service = ValhallaTrackMatchingService(
+  url: Uri.parse('https://example.com/trace_route'),
+  costing: 'auto',
+);
+
+final routes = await service.matchTrack(recording.locations);
+```
+
+There are several routes if the track has gaps, and none if it follows no roads. A route can
+be started like any other, to drive the same way again.
+
+A server limits the number of locations. The service leaves out some of a longer track, so
+that `maxLocations` are left. The public server of OSRM takes only about 10. For OSRM, the
+address ends with `/match/v1/driving`.
+
 ## Elevations
 
 `ValhallaElevationService` requests the elevations of any route, also of one from
@@ -125,7 +185,19 @@ found no terms of use for its API, so ask them before you rely on it in an app.
 If a request fails, the route still gets what the other ones returned.
 
 Valhalla sends only the first number if the road goes straight on as another autobahn,
-such as from the A 2 to the A 3 near Oberhausen. The second one has no traffic then.
+such as from the A 2 to the A 3 near Oberhausen. The second one has no traffic then. The same
+server can send all roads along the route, with one more request for each route:
+
+```dart
+final roads = ValhallaRoadNumberService(
+  url: Uri.parse('https://example.com/trace_attributes'),
+  costing: 'auto',
+);
+
+final traffic = AutobahnTrafficService(
+  requestRoadNumbers: roads.requestRoadNumbers,
+);
+```
 
 For another source, extend `TrafficService` or pass any function. `addTrafficReports` finds
 where the reports are on the route, and adds their delays, traffic and incidents. Check

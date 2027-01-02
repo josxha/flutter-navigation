@@ -15,6 +15,9 @@
 - Alerts for traffic jams, incidents and places of your own ahead.
 - The time of arrival follows new traffic during a trip.
 - Traffic jams, road works, closures and warnings on the autobahns in Germany, without a key. `addTrafficReports` puts reports from another source on a route.
+- `ValhallaRoadNumberService` finds the autobahns that the steps of Valhalla miss.
+- The best order of stops, the nearest road, and the roads of a recorded trip, from OSRM and
+  Valhalla.
 - Simulated drives that miss a turn.
 - Drives without a route, and stops to add or remove during a trip.
 - Widgets for the instructions, lanes, speed, speed limit and progress of a trip. Each

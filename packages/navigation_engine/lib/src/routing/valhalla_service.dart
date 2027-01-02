@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:meta/meta.dart';
 import 'package:navigation_engine/src/distance_units.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/http_routing_service.dart';
@@ -59,17 +60,27 @@ class ValhallaService extends HttpRoutingService {
           },
       ],
       'costing': costing,
-      'language': language,
-      'units': units.isImperial ? 'miles' : 'kilometers',
       if (alternatives > 0) 'alternates': alternatives,
-      'format': 'osrm',
-      'shape_format': 'polyline6',
-      'banner_instructions': true,
-      'voice_instructions': true,
-      'filters': {
-        'action': 'include',
-        'attributes': ['shape_attributes.speed_limit', 'shape_attributes.time'],
-      },
+      ...valhallaRouteOptions(language, units),
       ...options,
     });
 }
+
+/// What a request for a route has in common, also with other services of
+/// Valhalla.
+@internal
+Map<String, Object?> valhallaRouteOptions(
+  String language,
+  DistanceUnits units,
+) => {
+  'language': language,
+  'units': units.isImperial ? 'miles' : 'kilometers',
+  'format': 'osrm',
+  'shape_format': 'polyline6',
+  'banner_instructions': true,
+  'voice_instructions': true,
+  'filters': {
+    'action': 'include',
+    'attributes': ['shape_attributes.speed_limit', 'shape_attributes.time'],
+  },
+};

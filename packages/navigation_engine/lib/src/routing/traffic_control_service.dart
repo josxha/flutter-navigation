@@ -70,14 +70,8 @@ abstract class TrafficControlService {
     NavigationRoute route,
   ) async {
     final found = <TrafficControl>[];
-    final last = route.geometry.length - 1;
-    for (var start = 0; start < last;) {
+    for (final (start, end) in route.partsOf(maxRequestDistance)) {
       final startDistance = route.distanceAt(start);
-      var end = start + 1;
-      while (end < last &&
-          route.distanceAt(end + 1) - startDistance <= maxRequestDistance) {
-        end++;
-      }
       found.addAll(
         await sendRequest(
           createRequest(route.geometry.sublist(start, end + 1))
@@ -88,7 +82,6 @@ abstract class TrafficControlService {
               readTrafficControls(body, route, startDistance: startDistance),
         ),
       );
-      start = end;
     }
     found.sort((a, b) => a.distance.compareTo(b.distance));
     final previous = <TrafficControlType, double>{};

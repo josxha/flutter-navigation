@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:maplibre_navigation/maplibre_navigation.dart';
@@ -67,6 +69,26 @@ ValhallaTrafficControlService createTrafficControlService(TravelMode mode) =>
       costing: mode.valhalla,
       headers: _headers,
     );
+
+final _roadNumberService = ValhallaRoadNumberService(
+  url: Uri.https('valhalla1.openstreetmap.de', '/trace_attributes'),
+  costing: 'auto',
+  headers: _headers,
+);
+
+Future<void> _lastRoadNumbers = .value();
+
+/// Asks for all roads along a route, one route after the other, as the server
+/// takes one request per second.
+Future<Set<String>> requestRoadNumbers(NavigationRoute route) {
+  final before = _lastRoadNumbers;
+  final next = Completer<void>();
+  _lastRoadNumbers = next.future;
+  return before
+      .then((_) => Future<void>.delayed(const .new(seconds: 1)))
+      .then((_) => _roadNumberService.requestRoadNumbers(route))
+      .whenComplete(next.complete);
+}
 
 /// The routes of [ExampleRoute.sanFrancisco] by car, an answer of Valhalla from
 /// 2027-01-02, so that the app starts without a request.

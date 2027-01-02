@@ -52,7 +52,9 @@ void main() {
     List<Object?> closure = const [],
     List<Object?> warning = const [],
     int status = 200,
+    Future<Iterable<String>> Function(NavigationRoute)? requestRoadNumbers,
   }) => AutobahnTrafficService(
+    requestRoadNumbers: requestRoadNumbers,
     client: MockClient((request) async {
       requests.add(request.url);
       final kind = request.url.pathSegments.last;
@@ -103,6 +105,41 @@ void main() {
       ),
     );
     expect(requests, hasLength(6));
+  });
+
+  test('asks for further roads, once for each route', () async {
+    var calls = 0;
+    final service = create(
+      requestRoadNumbers: (_) async {
+        calls++;
+        return ['A 2', 'A 3', 'B 8', 'Ruhrstraße'];
+      },
+    );
+    await service.addTraffic(route);
+    await service.addTraffic(route);
+    expect(calls, 1);
+    expect(
+      {for (final url in requests) url.pathSegments[2]},
+      {'A3', 'A2'},
+    );
+  });
+
+  test('still has the roads of the steps without the further ones', () async {
+    await create(
+      requestRoadNumbers: (_) async => throw const RoutingException('No'),
+    ).addTraffic(route);
+    expect({for (final url in requests) url.pathSegments[2]}, {'A3'});
+    await expectLater(
+      create(
+        requestRoadNumbers: (_) async => throw const RoutingException('No'),
+      ).addTraffic(
+        NavigationRoute(
+          geometry: route.geometry,
+          steps: const [RouteStep(startIndex: 0, endIndex: 40, duration: 1)],
+        ),
+      ),
+      throwsA(isA<RoutingException>()),
+    );
   });
 
   test('adds a traffic jam with its delay', () async {
