@@ -23,7 +23,7 @@
    the section in both `CHANGELOG.md` files after it. A version without a `-` gets one section
    with everything since the last such version, without those of the pre-releases between them.
 2. Check both packages with `dart pub publish --dry-run`, and merge.
-3. Push the tag from `main`.
+3. Push the tag from `main`, once `ci.yml` has passed there.
 
 pub.dev only accepts that if the automated publishing from GitHub Actions is enabled for both
 packages, with this repository and the tag pattern `v{{version}}`.

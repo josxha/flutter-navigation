@@ -16,7 +16,7 @@ Read the file of an area before you change it.
 | Requests to routing services, the cache               | `.agents/decisions/routing.md`         |
 | The controller, the widgets, the map, the example app | `.agents/decisions/widgets-and-map.md` |
 | Docs site, demo, CI                                   | `.agents/decisions/docs-and-ci.md`     |
-| Releases to pub.dev and GitHub                        | `.agents/decisions/releases.md`        |
+| Releases to pub.dev                                   | `.agents/decisions/releases.md`        |
 
 ## Layout
 
