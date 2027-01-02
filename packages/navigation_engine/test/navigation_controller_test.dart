@@ -803,6 +803,31 @@ void main() {
       controller.dispose();
     });
 
+    testWidgets('are left out if the voice ends the trip', (tester) async {
+      for (final last in ['Turn right.', 'You have arrived.']) {
+        unawaited(locations.close());
+        locations = StreamController(sync: true);
+        events.clear();
+        late final NavigationController controller;
+        controller = NavigationController(
+          onEvent: events.add,
+          onSpokenInstruction: (instruction) {
+            if (instruction.text == last) controller.stop();
+          },
+        );
+        start(controller);
+        for (var north = 0.0; north < 1000; north += 100) {
+          send(0, north);
+        }
+        for (var east = 0.0; east <= 1000; east += 100) {
+          send(east, 1000);
+        }
+        expect(controller.route, isNull);
+        expect(events.single, isA<GpsSignalChanged>());
+        controller.dispose();
+      }
+    });
+
     testWidgets('come after the state, and can end the trip', (tester) async {
       late final NavigationController controller;
       final statuses = <TripStatus?>[];
@@ -915,6 +940,55 @@ void main() {
         ),
       );
       send(0, 110);
+      expect(events.whereType<AlertAhead>(), hasLength(2));
+      controller.dispose();
+    });
+
+    testWidgets('tell a new one before a known one', (tester) async {
+      NavigationRoute busy(NavigationRoute route, Set<int> jams) =>
+          route.copyWith(
+            annotations: [
+              for (var i = 0; i + 1 < route.geometry.length; i++)
+                SegmentAnnotation(
+                  congestion: jams.contains(i) ? .severe : .low,
+                ),
+            ],
+          );
+      final controller = create()
+        ..start(
+          NavigationSession(
+            busy(
+              routeOf([
+                [at(0, 0), at(0, 600), at(0, 1400), at(0, 3000)],
+              ]),
+              {1},
+            ),
+          ),
+          locations.stream,
+        );
+      send(0, 100);
+      // Joins the road in the middle of the known traffic jam.
+      controller.replaceRoute(
+        busy(
+          routeOf([
+            [
+              at(100, 100),
+              at(600, 100),
+              at(600, 500),
+              at(600, 1000),
+              at(0, 1000),
+              at(0, 1400),
+              at(0, 3000),
+            ],
+          ]),
+          {1, 4},
+        ),
+      );
+      send(150, 100);
+      expect(events.whereType<AlertAhead>(), hasLength(2));
+      // The known one is no news.
+      send(600, 1000);
+      expect(controller.currentAlert!.distance, closeTo(2000, 5));
       expect(events.whereType<AlertAhead>(), hasLength(2));
       controller.dispose();
     });

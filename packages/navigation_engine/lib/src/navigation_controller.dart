@@ -679,6 +679,9 @@ class NavigationController extends ChangeNotifier {
       case null:
         break;
     }
+    // The voice can end the trip, or an alternative replaced the route. Both
+    // have told the app already.
+    if (!identical(state, _state)) return;
     if (state != null) _checkWaypoints(state);
     _notify();
   }

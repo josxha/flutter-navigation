@@ -179,9 +179,10 @@ class RouteAlerts {
     if (alert is IncidentAlert) return alert;
     final start = to.distanceOf(from.positionAt(alert.distance));
     final end = to.distanceOf(from.positionAt(alert.endDistance));
-    if (start == null && end == null) return null;
-    // The new route can start or leave the road within it.
-    final distance = start ?? 0;
+    // The new route can join or leave the road within it. One place is enough
+    // to find it again.
+    final distance = start ?? end;
+    if (distance == null) return null;
     final endDistance = max(distance, end ?? distance);
     return switch (alert) {
       TrafficAlert(:final congestion) => TrafficAlert(
