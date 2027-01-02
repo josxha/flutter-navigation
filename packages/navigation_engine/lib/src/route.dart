@@ -74,6 +74,24 @@ final class NavigationRoute {
     int polylinePrecision = 6,
   }) => readOsrmResponse(response, points, polylinePrecision);
 
+  /// The same route with other data along it, for example with speed limits of
+  /// another service.
+  ///
+  /// Throws an [ArgumentError] if the number of [annotations] is not the one of
+  /// the segments.
+  NavigationRoute copyWith({
+    List<SegmentAnnotation>? annotations,
+    List<Incident>? incidents,
+    List<TrafficControl>? trafficControls,
+  }) => NavigationRoute(
+    geometry: geometry,
+    steps: steps,
+    waypoints: waypoints,
+    annotations: annotations ?? this.annotations,
+    incidents: incidents ?? this.incidents,
+    trafficControls: trafficControls ?? this.trafficControls,
+  );
+
   /// The line of the route.
   final List<GeoPoint> geometry;
 

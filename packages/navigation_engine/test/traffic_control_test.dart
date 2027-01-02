@@ -205,6 +205,14 @@ void main() {
     });
   });
 
+  test('another service can be used', () async {
+    final controls = await _SignService().requestTrafficControls(northAndEast);
+    expect(valuesOf(controls), [
+      (TrafficControlType.stop, 200),
+      (TrafficControlType.giveWay, 210),
+    ]);
+  });
+
   testWidgets('the controller has those ahead of the user', (tester) async {
     const lights = [
       TrafficControl(type: .trafficLight, distance: 100),
@@ -245,4 +253,31 @@ void main() {
     answers[3].complete(lights);
     await tester.pump();
   });
+}
+
+/// Two stop signs of one junction, a sign to give way, and one that is not on
+/// the route.
+class _SignService extends TrafficControlService {
+  _SignService()
+    : super(client: MockClient((_) async => http.Response('', 200)));
+
+  @override
+  http.Request createRequest(List<GeoPoint> line) =>
+      http.Request('GET', Uri.parse('https://example.com'));
+
+  @override
+  List<TrafficControl> readTrafficControls(
+    String body,
+    NavigationRoute route, {
+    required double startDistance,
+  }) => [
+    for (final (type, place) in [
+      (TrafficControlType.stop, at(3, 220)),
+      (TrafficControlType.stop, at(-3, 200)),
+      (TrafficControlType.giveWay, at(0, 210)),
+      (TrafficControlType.stop, at(200, 300)),
+    ])
+      if (route.distanceOf(place) case final distance?)
+        .new(type: type, distance: distance),
+  ];
 }

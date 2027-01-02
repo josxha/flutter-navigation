@@ -333,4 +333,34 @@ void main() {
     ]);
     expect(drive(followsSpeedLimits: false).first, (0, 10));
   });
+
+  test('takes data from other sources', () {
+    final limits = <SpeedLimit>[
+      const NoSpeedLimit(),
+      const MaximumSpeed(50, .kilometersPerHour),
+      const MaximumSpeed(30, .milesPerHour),
+      const MaximumSpeed(5, .knots),
+      const MaximumSpeed(10, .metersPerSecond),
+    ];
+    final route =
+        routeOf([
+          [for (var i = 0; i <= limits.length; i++) at(0, 100.0 * i)],
+        ]).copyWith(
+          annotations: [
+            for (final limit in limits)
+              const SegmentAnnotation({
+                'duration': 20,
+              }).copyWith(speedLimit: limit, congestion: .heavy),
+          ],
+          trafficControls: const [.new(type: .stop, distance: 10)],
+        );
+    expect(route.annotations.map((a) => a.speedLimit), [
+      ...limits.take(4),
+      const MaximumSpeed(36, .kilometersPerHour),
+    ]);
+    expect(route.annotations.first.congestion, Congestion.heavy);
+    expect(route.annotations.first.duration, 20);
+    expect(route.trafficControls, hasLength(1));
+    expect(route.copyWith().annotations, route.annotations);
+  });
 }

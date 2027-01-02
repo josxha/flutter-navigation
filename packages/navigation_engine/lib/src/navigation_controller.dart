@@ -1,5 +1,5 @@
 /// @docImport 'package:navigation_engine/src/routing/routing_service.dart';
-/// @docImport 'package:navigation_engine/src/routing/valhalla_traffic_control_service.dart';
+/// @docImport 'package:navigation_engine/src/routing/traffic_control_service.dart';
 library;
 
 import 'dart:async';
@@ -83,8 +83,8 @@ class NavigationController extends ChangeNotifier {
   final bool followsAlternatives;
 
   /// Requests the traffic lights and signs of each route that the user gets,
-  /// such as [ValhallaTrafficControlService.requestTrafficControls]. Without
-  /// it, the [trafficControls] are those that came with the route.
+  /// from any source, such as [TrafficControlService.requestTrafficControls].
+  /// Without it, the [trafficControls] are those that came with the route.
   final TrafficControlRequest? requestTrafficControls;
 
   /// How long to wait for a location before the controller estimates.

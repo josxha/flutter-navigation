@@ -126,11 +126,29 @@ NavigationController(
 
 The controller calls the function for each new route, which is one more request, or
 several for a route over 190 km. Valhalla allows no more at once. You
-can also pass your own, for example with signs from OpenStreetMap:
+can also pass your own, see [other sources](#data-from-other-sources).
+
+`controller.trafficControls` has those ahead, with the next one first.
+
+## Data from other sources
+
+Nothing has to come from the service that finds the route:
+
+| Data                     | Where to pass your own                                            |
+|--------------------------|-------------------------------------------------------------------|
+| Routes                   | `requestRoute`, or extend [`RoutingService`](#other-services)     |
+| Traffic lights and signs | `requestTrafficControls`, or extend `TrafficControlService`       |
+| Speed limits and traffic | `route.copyWith(annotations: …)`, one for each segment            |
+| Incidents                | `route.copyWith(incidents: …)`                                    |
+| Elevations               | `ElevationProfile`, or extend `ElevationService`                  |
+| Locations                | The stream for `controller.start`                                 |
+
+For example, with signs of your own in addition to the traffic lights of Valhalla:
 
 ```dart
 NavigationController(
   requestTrafficControls: (route) async => [
+    ...await trafficControls.requestTrafficControls(route),
     for (final sign in await loadStopSigns(route))
       if (route.distanceOf(sign) case final distance?)
         TrafficControl(type: .stop, distance: distance),
@@ -138,7 +156,23 @@ NavigationController(
 )
 ```
 
-`controller.trafficControls` has those ahead, with the next one first.
+Or with your own speed limits, also for the new routes during a trip:
+
+```dart
+NavigationController(
+  requestRoute: (from, waypoints) async => [
+    for (final route in await routing.reroute(from, waypoints))
+      route.copyWith(
+        annotations: [
+          for (final limit in await loadSpeedLimits(route))
+            const SegmentAnnotation({}).copyWith(
+              speedLimit: MaximumSpeed(limit, .kilometersPerHour),
+            ),
+        ],
+      ),
+  ],
+)
+```
 
 ## During a trip
 

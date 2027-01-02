@@ -9,6 +9,36 @@ final class const SegmentAnnotation(
   /// All values, also those that only your service has.
   final Map<String, Object?> json,
 ) {
+  /// The same data with another [speedLimit] or [congestion], for example from
+  /// another service. Start with `SegmentAnnotation({})` if there is none.
+  SegmentAnnotation copyWith({
+    SpeedLimit? speedLimit,
+    Congestion? congestion,
+  }) => SegmentAnnotation({
+    ...json,
+    'maxspeed': ?switch (speedLimit) {
+      null => null,
+      NoSpeedLimit() => const {'none': true},
+      MaximumSpeed(:final value, unit: .kilometersPerHour) => {
+        'speed': value,
+        'unit': 'km/h',
+      },
+      MaximumSpeed(:final value, unit: .milesPerHour) => {
+        'speed': value,
+        'unit': 'mph',
+      },
+      MaximumSpeed(:final value, unit: .knots) => {
+        'speed': value,
+        'unit': 'knots',
+      },
+      MaximumSpeed(:final metersPerSecond) => {
+        'speed': metersPerSecond * 3.6,
+        'unit': 'km/h',
+      },
+    },
+    'congestion': ?congestion?.name,
+  });
+
   /// The speed limit, or null if it is unknown.
   SpeedLimit? get speedLimit => switch (json['maxspeed']) {
     {'none': true} => const NoSpeedLimit(),

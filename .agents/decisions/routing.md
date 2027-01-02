@@ -3,8 +3,8 @@
 - **The engine requests the routes itself**, with a class for each service. Ferrostar
   only builds the request in its core, and each of its SDKs sends it, because every
   platform has another HTTP client. `package:http` works on all of ours.
-- **The controller takes a function, not a service.** `RoutingService.reroute` has
-  the right signature, and a function also allows to ask the user.
+- **A new route comes from a function.** `RoutingService.reroute` has the right
+  signature, and a function also allows to ask the user.
 - **No default server.** The public ones are for light use, and an app would rely on
   one without knowing it.
 - **The options of a service are plain maps.** They differ between the services and
