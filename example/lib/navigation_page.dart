@@ -44,7 +44,7 @@ class const NavigationPage({
 
 class _NavigationPageState extends State<NavigationPage> {
   /// Remembers which server failed.
-  late final RoutingService _routing = createRouting(widget.options);
+  late final RoutingService _routing = routingFor(widget.options);
 
   late final _voice = Voice(widget.options.language.tag);
   late final NavigationController _controller = NavigationController(
@@ -77,6 +77,7 @@ class _NavigationPageState extends State<NavigationPage> {
   void initState() {
     super.initState();
     _controller.addListener(_onTrip);
+    _editor.addListener(_onEdit);
     final locations = widget.locations ?? _simulation.locations;
     if (widget.route case final route?) {
       _controller.start(
@@ -128,6 +129,14 @@ class _NavigationPageState extends State<NavigationPage> {
     final isMuted = _controller.isMuted;
     if (isMuted && !_wasMuted) unawaited(_voice.stop());
     _wasMuted = isMuted;
+  }
+
+  /// Shows an error that comes after the user closed the editor.
+  void _onEdit() {
+    final error = _editor.error;
+    if (_isEditing || error == null) return;
+    _setMessage(error.describe(AppTexts.of(context)));
+    _editor.discardFailed();
   }
 
   void _setMessage(String? message) {

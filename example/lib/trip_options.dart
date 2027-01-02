@@ -241,8 +241,8 @@ const _imagery = '''
 }
 ''';
 
-/// What a tap on the map sets.
-enum TripPoint { start, stop, destination }
+/// One end of the route.
+enum TripPoint { start, destination }
 
 /// Where the traffic on the route comes from.
 enum TrafficSource {
@@ -275,6 +275,9 @@ class const TripSettings({
 
   /// The point that the next tap on the map sets.
   final TripPoint nextPoint = .start,
+
+  /// Whether the next tap on the map adds a stop instead.
+  final bool isAddingStop = false,
   final RoutingServer service = .valhalla,
   final TravelMode mode = .car,
   final AppLanguage language = .english,
@@ -330,18 +333,21 @@ class const TripSettings({
       mode == .car &&
       language == .english;
 
-  /// The route with [point] at [coordinate], or with one more stop there. A
-  /// new start or destination makes an [example] a route between own points.
-  TripSettings withPoint(TripPoint point, GeoPoint coordinate) => point == .stop
+  /// The route after a tap on the map at [coordinate].
+  TripSettings withTap(GeoPoint coordinate) => isAddingStop
       ? withStops([...stops, coordinate])
-      : _copyWith(
-          example: null,
-          start: point == .start ? coordinate : _start,
-          destination: point == .destination ? coordinate : _destination,
-          // Those of an example are elsewhere.
-          stops: example == null ? stops : const [],
-          nextPoint: point == .start ? .destination : .start,
-        );
+      : withPoint(nextPoint, coordinate);
+
+  /// A route between own points, with [point] at [coordinate].
+  TripSettings withPoint(TripPoint point, GeoPoint coordinate) => _copyWith(
+    example: null,
+    start: point == .start ? coordinate : _start,
+    destination: point == .destination ? coordinate : _destination,
+    // Those of an example are elsewhere.
+    stops: example == null ? stops : const [],
+    nextPoint: point == .start ? .destination : .start,
+    isAddingStop: false,
+  );
 
   /// The same route with other stops.
   TripSettings withStops(List<GeoPoint> stops) => _copyWith(
@@ -349,7 +355,7 @@ class const TripSettings({
     start: _start,
     destination: _destination,
     stops: stops,
-    nextPoint: nextPoint == .stop ? .start : nextPoint,
+    isAddingStop: false,
   );
 
   /// The route [example], or one between own points if it is null.
@@ -363,6 +369,7 @@ class const TripSettings({
 
   TripSettings copyWith({
     TripPoint? nextPoint,
+    bool? isAddingStop,
     RoutingServer? service,
     TravelMode? mode,
     AppLanguage? language,
@@ -376,6 +383,7 @@ class const TripSettings({
     destination: _destination,
     stops: stops,
     nextPoint: nextPoint,
+    isAddingStop: isAddingStop,
     service: service,
     mode: mode,
     language: language,
@@ -392,6 +400,7 @@ class const TripSettings({
     required List<GeoPoint> stops,
     DistanceUnits? units,
     TripPoint? nextPoint,
+    bool? isAddingStop,
     RoutingServer? service,
     TravelMode? mode,
     AppLanguage? language,
@@ -406,6 +415,7 @@ class const TripSettings({
     stops: stops,
     units: units ?? this.units,
     nextPoint: nextPoint ?? this.nextPoint,
+    isAddingStop: isAddingStop ?? this.isAddingStop,
     service: service ?? this.service,
     mode: mode ?? this.mode,
     language: language ?? this.language,

@@ -81,7 +81,6 @@ class const AppTexts({
 
   String point(TripPoint point) => switch (point) {
     .start => startPoint,
-    .stop => stop,
     .destination => destination,
   };
 

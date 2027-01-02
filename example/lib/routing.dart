@@ -16,9 +16,15 @@ const Map<String, String> _headers = {
         'navigation_example (https://github.com/josxha/flutter-navigation)',
 };
 
-/// Creates the service for [options], with the other ones as a backup. See the
-/// notice of [RoutingServer].
-RoutingService createRouting(RouteOptions options) => BackupRoutingService([
+final _routing = <RouteOptions, RoutingService>{};
+
+/// The service for [options], with the other ones as a backup. See the notice
+/// of [RoutingServer]. It is always the same one, as it remembers which server
+/// failed.
+RoutingService routingFor(RouteOptions options) =>
+    _routing[options] ??= _createRouting(options);
+
+RoutingService _createRouting(RouteOptions options) => BackupRoutingService([
   _createService(options.service, options),
   for (final server in RoutingServer.values)
     if (server != options.service) _createService(server, options),

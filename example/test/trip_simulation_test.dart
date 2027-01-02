@@ -124,6 +124,14 @@ void main() {
     simulation.isGpsOff = false;
     await wait(tester, 2);
     expect(controller.location, isNot(before));
+
+    // The driver arrives without the GPS.
+    simulation.isGpsOff = true;
+    await wait(tester, 60);
+    expect(controller.state!.status, TripStatus.onRoute);
+    simulation.isGpsOff = false;
+    await wait(tester, 2);
+    expect(controller.state!.status, TripStatus.arrived);
     controller.stop();
   });
 }

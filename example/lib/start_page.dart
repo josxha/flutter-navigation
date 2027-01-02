@@ -124,7 +124,7 @@ class _StartPageState extends State<StartPage> {
       _isLoading = points != null;
     });
     if (points != null) {
-      final routing = createRouting(settings.options);
+      final routing = routingFor(settings.options);
       // The servers take one request per second.
       if (!settings.isBundled && !routing.isCached(points, alternatives: 2)) {
         await Future<void>.delayed(const .new(seconds: 1));
@@ -307,12 +307,7 @@ class _StartPageState extends State<StartPage> {
         _map = controller;
         unawaited(_showRoute());
       },
-      onClick: (event) => _change(
-        _settings.withPoint(
-          _settings.nextPoint,
-          event.point.toGeoPoint(),
-        ),
-      ),
+      onClick: (event) => _change(_settings.withTap(event.point.toGeoPoint())),
       layers: [
         for (final (point, color) in [
           (_settings.start, colors.primary),

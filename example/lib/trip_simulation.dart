@@ -116,11 +116,14 @@ class TripSimulation(
   }
 
   void _onDriveEnd() {
-    if (_leavesAt == null) return;
     // The road beyond the turn was the route.
-    if (_controller.state?.status == .onRoute) return _startDrive();
-    // Stands there until there is a new route, as a GPS goes on too.
-    _waiting = Timer.periodic(const Duration(seconds: 1), (_) {
+    if (_leavesAt != null && _controller.state?.status == .onRoute) {
+      return _startDrive();
+    }
+    // Stands there until there is a new route, or until the arrival if the GPS
+    // was off. A GPS goes on too.
+    _waiting = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_controller.state?.status == .arrived) return timer.cancel();
       final DeviceLocation(:position, :accuracy, :course, :time) = _last;
       send(
         DeviceLocation(

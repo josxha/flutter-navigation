@@ -209,20 +209,20 @@ class const StartPanel({
         child: TextButton.icon(
           onPressed: () => onChanged(
             settings.copyWith(
-              nextPoint: settings.nextPoint == .stop ? .start : .stop,
+              isAddingStop: !settings.isAddingStop,
             ),
           ),
           icon: Icon(
-            settings.nextPoint == .stop
+            settings.isAddingStop
                 ? Icons.close
                 : Icons.add_location_alt_outlined,
           ),
           label: Text(
-            settings.nextPoint == .stop ? texts.addStopHint : texts.addStop,
+            settings.isAddingStop ? texts.addStopHint : texts.addStop,
           ),
         ),
       ),
-      if (settings.example != null && settings.nextPoint != .stop)
+      if (settings.example != null && !settings.isAddingStop)
         Text(texts.tapMap),
     ],
   );
@@ -232,7 +232,7 @@ class const StartPanel({
 
   Widget _buildPoint(AppTexts texts, TripPoint point) {
     final coordinate = point == .start ? settings.start : settings.destination;
-    final isNext = point == settings.nextPoint;
+    final isNext = !settings.isAddingStop && point == settings.nextPoint;
     return ListTile(
       contentPadding: const .only(left: 8),
       leading: Icon(point == .start ? Icons.trip_origin : Icons.place),
@@ -245,7 +245,8 @@ class const StartPanel({
         },
       ),
       selected: isNext,
-      onTap: () => onChanged(settings.copyWith(nextPoint: point)),
+      onTap: () =>
+          onChanged(settings.copyWith(nextPoint: point, isAddingStop: false)),
       trailing: IconButton(
         onPressed: () => onUseDeviceLocation(point),
         icon: const Icon(Icons.my_location),

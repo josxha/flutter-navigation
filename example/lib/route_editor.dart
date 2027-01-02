@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:maplibre_navigation/maplibre_navigation.dart';
+import 'package:navigation_example/app_texts.dart';
 
 /// Changes the stops of a trip, with a new route after each change.
 class RouteEditor(final NavigationController _controller)
@@ -116,4 +117,8 @@ class RouteEditor(final NavigationController _controller)
 class const RouteEditorError(
   /// What went wrong, or null if there is no such route.
   final Exception? cause,
-);
+) {
+  /// What to tell the user.
+  String describe(AppTexts texts) =>
+      cause == null ? texts.noRouteBetween : '${texts.routeFailed} $cause';
+}

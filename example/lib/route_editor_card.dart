@@ -52,10 +52,7 @@ class const RouteEditorCard({
       // Scrolls with the stops, as there is little space in landscape.
       header: switch (editor.error) {
         null => null,
-        RouteEditorError(cause: null) => MessageText(texts.noRouteBetween),
-        RouteEditorError(:final cause) => MessageText(
-          '${texts.routeFailed} $cause',
-        ),
+        final error => MessageText(error.describe(texts)),
       },
       buildDefaultDragHandles: false,
       itemCount: stops.length,
