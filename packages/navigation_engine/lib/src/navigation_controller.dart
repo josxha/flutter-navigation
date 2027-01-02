@@ -81,6 +81,7 @@ class NavigationController extends ChangeNotifier {
     this.onEvent,
     this.onError,
     this.rerouteInterval = const Duration(seconds: 10),
+    this.maxRerouteInterval = const Duration(minutes: 1),
     this.rerouteDistance = 50,
     this.rerouteTimeout = const Duration(seconds: 30),
     this.alternativesInterval,
@@ -115,9 +116,14 @@ class NavigationController extends ChangeNotifier {
   /// How long to wait between two calls of [requestRoute].
   final Duration rerouteInterval;
 
+  /// The longest wait after errors of [requestRoute]. The second error in a
+  /// row doubles the [rerouteInterval], and so does each further one, to spare
+  /// a server with problems. With [Duration.zero], it never gets longer.
+  final Duration maxRerouteInterval;
+
   /// How many meters the user has to move between two calls of [requestRoute],
   /// as the answer would be the same. After an error, the next call only waits
-  /// for the [rerouteInterval].
+  /// for the time.
   final double rerouteDistance;
 
   /// How long to wait for [requestRoute], which may never complete without a
@@ -218,6 +224,9 @@ class NavigationController extends ChangeNotifier {
 
   /// The time since the last call of [requestRoute].
   Stopwatch? _sinceReroute;
+
+  /// How often [requestRoute] failed since its last answer.
+  int _rerouteErrors = 0;
 
   /// Where the last call of [requestRoute] started, unless it failed.
   GeoPoint? _reroutedAt;
@@ -560,6 +569,7 @@ class NavigationController extends ChangeNotifier {
     _stopListening();
     _cancelRequests();
     _sinceReroute = null;
+    _rerouteErrors = 0;
     _reroutedAt = null;
     _spoken.clear();
     _alternatives = const [];
@@ -923,10 +933,20 @@ class NavigationController extends ChangeNotifier {
       _trafficControls = [...controls]
         ..sort((a, b) => a.distance.compareTo(b.distance));
 
+  /// How long to wait after the last call of [requestRoute].
+  Duration get _rerouteWait {
+    var wait = rerouteInterval;
+    for (var i = 1; i < _rerouteErrors && wait < maxRerouteInterval; i++) {
+      wait = wait == .zero ? const .new(seconds: 1) : wait * 2;
+      if (wait > maxRerouteInterval) return maxRerouteInterval;
+    }
+    return wait;
+  }
+
   Future<void> _reroute(TripState state) async {
     final requestRoute = this.requestRoute;
     if (requestRoute == null || isRerouting) return;
-    if (_sinceReroute case final last? when last.elapsed < rerouteInterval) {
+    if (_sinceReroute case final last? when last.elapsed < _rerouteWait) {
       return;
     }
     final position = state.location.position;
@@ -944,10 +964,12 @@ class NavigationController extends ChangeNotifier {
       );
     } on Object catch (error, stackTrace) {
       _reroutedAt = null;
+      _rerouteErrors++;
       notifyListeners();
       return _reportError(error, stackTrace);
     }
     if (routes == null) return;
+    _rerouteErrors = 0;
     if (routes.$1 case [final route, ...final alternatives]) {
       _changeRoute(route, alternatives, .offRoute);
     } else {

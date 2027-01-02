@@ -88,6 +88,15 @@ SimulatedDrive(route, speedFactor: 3).play().listen(session.update);
 The drive keeps to the speed limits of the route. With `followsSpeedLimits: false`, it has
 the speeds that the routing service expects, which can be higher.
 
+To test a new route, let the driver miss a turn:
+
+```dart
+SimulatedDrive(route, leavesRouteAt: state.distanceOnRoute + state.distanceToManeuver)
+```
+
+The drive goes straight on there, and ends after 300 meters, which `missedDistance`
+changes.
+
 ## Record a trip
 
 A recording has the locations of a trip, for example to look for an error later:

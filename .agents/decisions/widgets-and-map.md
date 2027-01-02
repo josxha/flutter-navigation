@@ -15,6 +15,8 @@
 - **Other stops need a new request instead of a change of the route.** The services decide
   about the way to a stop. Until the answer arrives, the trip goes on, and there is no
   other request if the user leaves the route.
+- **The wait for a new route doubles from the second error in a row on.** The first error is
+  often only a bad connection. Later ones can mean that the server has too much to do.
 - **Errors of `changeWaypoints` go to its caller**, not to `onError`. The user waits for the
   answer, and the app knows where to show it.
 - **A drive without a route has no `TripState`**, as nearly all of it is about the route.

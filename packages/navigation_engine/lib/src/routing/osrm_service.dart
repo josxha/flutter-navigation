@@ -1,6 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:navigation_engine/src/route.dart';
-import 'package:navigation_engine/src/routing/routing_service.dart';
+import 'package:navigation_engine/src/routing/http_routing_service.dart';
 
 /// Requests routes from an [OSRM](https://project-osrm.org/) server.
 ///
@@ -8,7 +8,7 @@ import 'package:navigation_engine/src/routing/routing_service.dart';
 /// other instructions from the maneuvers.
 ///
 /// {@category Routing services}
-class OsrmService extends RoutingService {
+class OsrmService extends HttpRoutingService {
   /// Creates the service for a server.
   const new({
     required this.url,

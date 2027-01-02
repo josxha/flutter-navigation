@@ -48,6 +48,7 @@ class const AppTexts({
   required final String brake,
   required final String withoutRoute,
   required final String addStopHint,
+  required final String missTurn,
 }) {
   /// The texts in the language of the app.
   static AppTexts of(BuildContext context) =>
@@ -144,6 +145,7 @@ const _english = AppTexts(
   brake: 'Brake',
   withoutRoute: 'Drive without a route',
   addStopHint: 'Press and hold the map to add a stop.',
+  missTurn: 'Miss the next turn',
 );
 
 const _german = AppTexts(
@@ -197,6 +199,7 @@ const _german = AppTexts(
   brake: 'Bremse',
   withoutRoute: 'Ohne Route fahren',
   addStopHint: 'Halte die Karte gedrückt, um einen Stopp hinzuzufügen.',
+  missTurn: 'Nächste Abzweigung verpassen',
 );
 
 const _spanish = AppTexts(
@@ -250,6 +253,7 @@ const _spanish = AppTexts(
   brake: 'Freno',
   withoutRoute: 'Conducir sin ruta',
   addStopHint: 'Mantén pulsado el mapa para añadir una parada.',
+  missTurn: 'Saltarse el próximo giro',
 );
 
 const _french = AppTexts(
@@ -303,6 +307,7 @@ const _french = AppTexts(
   brake: 'Frein',
   withoutRoute: 'Rouler sans itinéraire',
   addStopHint: 'Appuie longuement sur la carte pour ajouter une étape.',
+  missTurn: 'Rater le prochain virage',
 );
 
 const _italian = AppTexts(
@@ -356,6 +361,7 @@ const _italian = AppTexts(
   brake: 'Freno',
   withoutRoute: 'Guida senza percorso',
   addStopHint: 'Tieni premuto sulla mappa per aggiungere una tappa.',
+  missTurn: 'Salta la prossima svolta',
 );
 
 const _dutch = AppTexts(
@@ -409,6 +415,7 @@ const _dutch = AppTexts(
   brake: 'Rem',
   withoutRoute: 'Rijden zonder route',
   addStopHint: 'Houd de kaart ingedrukt om een stop toe te voegen.',
+  missTurn: 'Volgende afslag missen',
 );
 
 const _polish = AppTexts(
@@ -462,6 +469,7 @@ const _polish = AppTexts(
   brake: 'Hamulec',
   withoutRoute: 'Jedź bez trasy',
   addStopHint: 'Przytrzymaj mapę, aby dodać przystanek.',
+  missTurn: 'Przegap następny skręt',
 );
 
 const _portuguese = AppTexts(
@@ -515,6 +523,7 @@ const _portuguese = AppTexts(
   brake: 'Travar',
   withoutRoute: 'Conduzir sem rota',
   addStopHint: 'Mantenha o mapa premido para adicionar uma paragem.',
+  missTurn: 'Falhar a próxima viragem',
 );
 
 const _brazilian = AppTexts(
@@ -568,4 +577,5 @@ const _brazilian = AppTexts(
   brake: 'Frear',
   withoutRoute: 'Dirigir sem rota',
   addStopHint: 'Mantenha o mapa pressionado para adicionar uma parada.',
+  missTurn: 'Perder a próxima curva',
 );

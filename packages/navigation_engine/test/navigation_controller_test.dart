@@ -188,6 +188,35 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('waits longer after each error in a row', (tester) async {
+    var isOffline = true;
+    final controller = create(
+      requestRoute: () async =>
+          isOffline ? throw StateError('offline') : const [],
+    );
+    start(controller);
+    send(0, 0);
+    var east = 100.0;
+    Future<List<int>> requestsAt(int seconds) async {
+      final times = <int>[];
+      for (var second = 0; second < seconds; second++) {
+        final before = requests.length;
+        send(east += 60, 0);
+        await tester.pump(const Duration(seconds: 1));
+        if (requests.length > before) times.add(second);
+      }
+      return times;
+    }
+
+    expect(await requestsAt(200), [0, 10, 30, 70, 130, 190]);
+    isOffline = false;
+    await requestsAt(60);
+    isOffline = true;
+    final after = await requestsAt(40);
+    expect([for (final time in after) time - after.first], [0, 10, 30]);
+    controller.dispose();
+  });
+
   testWidgets('requests no second route from the same place', (tester) async {
     final controller = create(
       rerouteInterval: .zero,

@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:navigation_engine/src/distance_units.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/routing/http_routing_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/routing_service.dart';
 
 /// Requests routes from the navigation API of
 /// [GraphHopper](https://www.graphhopper.com/).
@@ -13,7 +13,7 @@ import 'package:navigation_engine/src/routing/routing_service.dart';
 /// [RoutePoint.isStop] is false.
 ///
 /// {@category Routing services}
-class GraphHopperService extends RoutingService {
+class GraphHopperService extends HttpRoutingService {
   /// Creates the service for a server.
   const new({
     required this.url,

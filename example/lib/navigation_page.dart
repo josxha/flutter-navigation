@@ -37,6 +37,9 @@ class const NavigationPage({
 }
 
 class _NavigationPageState extends State<NavigationPage> {
+  /// Remembers which server failed.
+  late final RoutingService _routing = createRouting(widget.options);
+
   late final _voice = Voice(widget.options.language.tag);
   late final NavigationController _controller = NavigationController(
     requestRoute: _requestRoute,
@@ -57,6 +60,9 @@ class _NavigationPageState extends State<NavigationPage> {
   final _simulatedLocations = StreamController<DeviceLocation>();
   StreamSubscription<DeviceLocation>? _simulation;
   NavigationRoute? _simulatedRoute;
+
+  /// Where the simulated driver misses a turn of [_simulatedRoute].
+  double? _missedTurn;
 
   @override
   void initState() {
@@ -92,9 +98,7 @@ class _NavigationPageState extends State<NavigationPage> {
   Future<List<NavigationRoute>> _requestRoute(
     DeviceLocation from,
     List<RoutePoint> waypoints,
-  ) => createRouting(
-    widget.options,
-  ).reroute(from, waypoints, alternatives: 2);
+  ) => _routing.reroute(from, waypoints, alternatives: 2);
 
   Future<List<TrafficControl>> _requestTrafficControls(
     NavigationRoute route,
@@ -125,13 +129,46 @@ class _NavigationPageState extends State<NavigationPage> {
             route.duration == _simulatedRoute?.duration)) {
       return;
     }
+    if (!route.hasLineOf(_simulatedRoute)) _missedTurn = null;
     _simulatedRoute = route;
     unawaited(_simulation?.cancel());
     _simulation = SimulatedDrive(
       route,
       speedFactor: widget.speedFactor,
       startDistance: _controller.state?.distanceOnRoute ?? 0,
-    ).play().listen(_simulatedLocations.add);
+      leavesRouteAt: _missedTurn,
+    ).play().listen(_simulatedLocations.add, onDone: _onSimulationEnd);
+  }
+
+  /// Goes on along the route if that is straight on at the missed turn.
+  void _onSimulationEnd() {
+    if (_missedTurn == null || _controller.state?.status != .onRoute) return;
+    _missedTurn = null;
+    _simulatedRoute = null;
+    _simulate();
+  }
+
+  /// Where the next turn is, or null if the simulation can't miss it.
+  double? get _nextTurn {
+    final state = _controller.state;
+    if (widget.locations != null ||
+        widget.isDriving ||
+        _missedTurn != null ||
+        state == null ||
+        state.status != .onRoute ||
+        // The last one is the destination.
+        state.route.steps.length <= state.stepIndex + 2) {
+      return null;
+    }
+    return state.distanceOnRoute + state.distanceToManeuver;
+  }
+
+  void _missTurn() {
+    final turn = _nextTurn;
+    if (turn == null) return;
+    setState(() => _missedTurn = turn);
+    _simulatedRoute = null;
+    _simulate();
   }
 
   void _onTrip() {
@@ -207,17 +244,52 @@ class _NavigationPageState extends State<NavigationPage> {
               onEnd: end,
               mapChildren: mapChildren,
             )
-          : NavigationView(
-              controller: _controller,
-              mapStyle: map.style,
-              zoom: map.zoom,
-              pitch: map.pitch,
-              labels: labels,
-              style: style,
-              hidden: hidden,
-              onEnd: end,
-              mapChildren: mapChildren,
+          : Stack(
+              children: [
+                NavigationView(
+                  controller: _controller,
+                  mapStyle: map.style,
+                  zoom: map.zoom,
+                  pitch: map.pitch,
+                  labels: labels,
+                  style: style,
+                  hidden: hidden,
+                  onEnd: end,
+                  mapChildren: mapChildren,
+                ),
+                _buildMissButton(style, hidden),
+              ],
             ),
     );
   }
+
+  /// Lets the simulated driver miss the next turn, to see a new route.
+  Widget _buildMissButton(NavigationStyle style, Set<NavigationPart> hidden) =>
+      LayoutBuilder(
+        builder: (context, constraints) => Padding(
+          padding:
+              NavigationOverlay.coveredBy(
+                constraints.biggest,
+                safeArea: MediaQuery.paddingOf(context),
+                hidden: hidden,
+              ) +
+              // Above the name of the road.
+              const .only(left: 12, bottom: 56),
+          child: Align(
+            alignment: .bottomLeft,
+            child: ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) => _nextTurn == null
+                  ? const SizedBox.shrink()
+                  : FloatingActionButton.small(
+                      tooltip: AppTexts.of(context).missTurn,
+                      backgroundColor: style.surfaceColor,
+                      foregroundColor: style.onSurfaceColor,
+                      onPressed: _missTurn,
+                      child: const Icon(Icons.wrong_location_outlined),
+                    ),
+            ),
+          ),
+        ),
+      );
 }

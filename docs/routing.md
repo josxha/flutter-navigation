@@ -251,6 +251,28 @@ not on web.
 | `TimeoutException`    | No answer within `timeout`, 20 seconds by default        |
 | `ClientException`     | No connection. It is from `package:http`                 |
 
+## Backup servers
+
+`BackupRoutingService` asks the next service if one fails:
+
+```dart
+final routing = BackupRoutingService([
+  ValhallaService(url: url, costing: 'auto', timeout: const Duration(seconds: 10)),
+  MapTilerService(key: 'YOUR_KEY'),
+]);
+
+NavigationController(requestRoute: routing.reroute)
+```
+
+The services can be different ones. A service that failed comes last for a minute, which
+`pause` changes. Keep the object during a trip, as it remembers that.
+
+Use short timeouts. The controller gives up a request after 30 seconds in total, and a
+service waits 20 seconds by default.
+
+If a service finds no route, that is the answer, and the others are not asked. If all fail,
+you get the first error.
+
 ## Cache
 
 A `RouteCache` keeps routes in memory, for example while the user compares options:
@@ -267,9 +289,9 @@ during a trip are never in it.
 ## Other services
 
 For another service with a response in the OSRM format, extend
-`RoutingService`, and create the request in `createRequest`. For another format,
+`HttpRoutingService`, and create the request in `createRequest`. For another format,
 also override `readRoutes`, and create each `NavigationRoute` yourself. Override
-`readError` if the service has other error codes.
+`readError` if the service has other error codes. Without HTTP, extend `RoutingService`.
 
 You can also read a response that you have already:
 
