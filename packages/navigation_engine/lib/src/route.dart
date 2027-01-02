@@ -109,8 +109,8 @@ final class NavigationRoute {
   /// The traffic incidents.
   final List<Incident> incidents;
 
-  /// The traffic lights and signs in order, if the service sends them with the
-  /// route. For others, the controller has `requestTrafficControls`.
+  /// The traffic lights and signs in any order, if they come with the route.
+  /// For others, the controller has `requestTrafficControls`.
   final List<TrafficControl> trafficControls;
 
   /// The distance from the start to each point of [geometry].

@@ -1,70 +1,47 @@
 import 'package:meta/meta.dart';
 
-/// What the routing service says about a segment of the route, which is the
-/// part between two points of its geometry.
+/// What is known about a segment of the route, which is the part between two
+/// points of its geometry.
 ///
-/// The values are null if the service doesn't send them. Valhalla only does
-/// with `filters` in the request.
-final class const SegmentAnnotation(
-  /// All values, also those that only your service has.
-  final Map<String, Object?> json,
-) {
-  /// The same data with another [speedLimit] or [congestion], for example from
-  /// another service. Start with `SegmentAnnotation({})` if there is none.
+/// The values can come from the routing service or from any other source, and
+/// are null if they are unknown. Valhalla only sends them with `filters` in the
+/// request.
+final class const SegmentAnnotation({
+  /// The speed limit.
+  final SpeedLimit? speedLimit,
+
+  /// How much traffic there is.
+  final Congestion? congestion,
+
+  /// The expected speed in meters per second.
+  final double? speed,
+
+  /// The length in meters.
+  final double? distance,
+
+  /// The expected time in seconds.
+  final double? duration,
+
+  /// Further values that only your source has, by their names there.
+  final Map<String, Object?> extras = const {},
+}) {
+  /// The same data with other values, for example from another source. Those
+  /// that are null stay as they are.
   SegmentAnnotation copyWith({
     SpeedLimit? speedLimit,
     Congestion? congestion,
-  }) => SegmentAnnotation({
-    ...json,
-    'maxspeed': ?switch (speedLimit) {
-      null => null,
-      NoSpeedLimit() => const {'none': true},
-      MaximumSpeed(:final value, unit: .kilometersPerHour) => {
-        'speed': value,
-        'unit': 'km/h',
-      },
-      MaximumSpeed(:final value, unit: .milesPerHour) => {
-        'speed': value,
-        'unit': 'mph',
-      },
-      MaximumSpeed(:final value, unit: .knots) => {
-        'speed': value,
-        'unit': 'knots',
-      },
-      MaximumSpeed(:final metersPerSecond) => {
-        'speed': metersPerSecond * 3.6,
-        'unit': 'km/h',
-      },
-    },
-    'congestion': ?congestion?.name,
-  });
-
-  /// The speed limit, or null if it is unknown.
-  SpeedLimit? get speedLimit => switch (json['maxspeed']) {
-    {'none': true} => const NoSpeedLimit(),
-    {'speed': final num speed, 'unit': final String unit} => switch (unit) {
-      'km/h' => MaximumSpeed(speed.toDouble(), .kilometersPerHour),
-      'mph' => MaximumSpeed(speed.toDouble(), .milesPerHour),
-      'knots' => MaximumSpeed(speed.toDouble(), .knots),
-      _ => null,
-    },
-    _ => null,
-  };
-
-  /// How much traffic there is, or null if it is unknown.
-  Congestion? get congestion => _congestions[json['congestion']];
-
-  static final Map<String, Congestion> _congestions = Congestion.values
-      .asNameMap();
-
-  /// The expected speed in meters per second.
-  double? get speed => (json['speed'] as num?)?.toDouble();
-
-  /// The length in meters.
-  double? get distance => (json['distance'] as num?)?.toDouble();
-
-  /// The expected time in seconds.
-  double? get duration => (json['duration'] as num?)?.toDouble();
+    double? speed,
+    double? distance,
+    double? duration,
+    Map<String, Object?>? extras,
+  }) => SegmentAnnotation(
+    speedLimit: speedLimit ?? this.speedLimit,
+    congestion: congestion ?? this.congestion,
+    speed: speed ?? this.speed,
+    distance: distance ?? this.distance,
+    duration: duration ?? this.duration,
+    extras: extras ?? this.extras,
+  );
 }
 
 /// How much traffic there is on a road.

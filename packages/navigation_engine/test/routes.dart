@@ -111,10 +111,8 @@ Iterable<(double, DeviceLocation)> drive(
 final NavigationRoute northAndEast = NavigationRoute(
   geometry: [at(0, 0), at(0, 1000), at(1000, 1000)],
   annotations: const [
-    SegmentAnnotation({
-      'maxspeed': {'speed': 50, 'unit': 'km/h'},
-    }),
-    SegmentAnnotation({}),
+    SegmentAnnotation(speedLimit: MaximumSpeed(50, .kilometersPerHour)),
+    SegmentAnnotation(),
   ],
   waypoints: [
     Waypoint(position: at(0, 0), index: 0),

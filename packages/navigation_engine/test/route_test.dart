@@ -297,17 +297,15 @@ void main() {
   });
 
   test('simulates a drive within the speed limits', () {
-    SegmentAnnotation limit(Object? maxspeed) =>
-        SegmentAnnotation({'maxspeed': maxspeed});
     // The service expects 10 m/s everywhere, and the first 50 m allow 5.
     final route = routeOf(
       [
         [at(0, 0), at(0, 50), at(0, 100), at(0, 150)],
       ],
-      annotations: [
-        limit({'speed': 18, 'unit': 'km/h'}),
-        limit({'speed': 72, 'unit': 'km/h'}),
-        limit({'none': true}),
+      annotations: const [
+        SegmentAnnotation(speedLimit: MaximumSpeed(18, .kilometersPerHour)),
+        SegmentAnnotation(speedLimit: MaximumSpeed(72, .kilometersPerHour)),
+        SegmentAnnotation(speedLimit: NoSpeedLimit()),
       ],
     );
     List<(int, int)> drive({required bool followsSpeedLimits}) => [
@@ -335,32 +333,27 @@ void main() {
   });
 
   test('takes data from other sources', () {
-    final limits = <SpeedLimit>[
-      const NoSpeedLimit(),
-      const MaximumSpeed(50, .kilometersPerHour),
-      const MaximumSpeed(30, .milesPerHour),
-      const MaximumSpeed(5, .knots),
-      const MaximumSpeed(10, .metersPerSecond),
-    ];
-    final route =
-        routeOf([
-          [for (var i = 0; i <= limits.length; i++) at(0, 100.0 * i)],
-        ]).copyWith(
-          annotations: [
-            for (final limit in limits)
-              const SegmentAnnotation({
-                'duration': 20,
-              }).copyWith(speedLimit: limit, congestion: .heavy),
-          ],
-          trafficControls: const [.new(type: .stop, distance: 10)],
-        );
-    expect(route.annotations.map((a) => a.speedLimit), [
-      ...limits.take(4),
-      const MaximumSpeed(36, .kilometersPerHour),
-    ]);
-    expect(route.annotations.first.congestion, Congestion.heavy);
-    expect(route.annotations.first.duration, 20);
-    expect(route.trafficControls, hasLength(1));
-    expect(route.copyWith().annotations, route.annotations);
+    const limit = MaximumSpeed(30, .milesPerHour);
+    final route = routeOf(
+      [
+        [at(0, 0), at(0, 100)],
+      ],
+      annotations: const [
+        SegmentAnnotation(duration: 20, congestion: .low, extras: {'a': 1}),
+      ],
+    );
+    final changed = route.copyWith(
+      annotations: [
+        for (final annotation in route.annotations)
+          annotation.copyWith(speedLimit: limit, congestion: .heavy),
+      ],
+      trafficControls: const [.new(type: .stop, distance: 10)],
+    );
+    expect(changed.trafficControls, hasLength(1));
+    final annotation = changed.copyWith().annotations.single;
+    expect(annotation.speedLimit, limit);
+    expect(annotation.congestion, Congestion.heavy);
+    expect(annotation.duration, 20);
+    expect(annotation.extras, {'a': 1});
   });
 }

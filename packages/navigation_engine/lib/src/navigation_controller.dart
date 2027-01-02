@@ -422,20 +422,23 @@ class NavigationController extends ChangeNotifier {
   }
 
   Future<void> _loadTrafficControls(NavigationRoute route) async {
-    _trafficControls = route.trafficControls;
+    _sortTrafficControls(route.trafficControls);
     final request = ++_trafficControlsRequest;
     final requestTrafficControls = this.requestTrafficControls;
     if (requestTrafficControls == null) return;
     try {
       final controls = await requestTrafficControls(route);
       if (request != _trafficControlsRequest) return;
-      _trafficControls = [...controls]
-        ..sort((a, b) => a.distance.compareTo(b.distance));
+      _sortTrafficControls(controls);
       notifyListeners();
     } on Object catch (error, stackTrace) {
       if (request == _trafficControlsRequest) _reportError(error, stackTrace);
     }
   }
+
+  void _sortTrafficControls(List<TrafficControl> controls) =>
+      _trafficControls = [...controls]
+        ..sort((a, b) => a.distance.compareTo(b.distance));
 
   Future<void> _reroute(TripState state) async {
     final requestRoute = this.requestRoute;

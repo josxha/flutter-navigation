@@ -4,7 +4,7 @@ import 'package:maplibre_navigation/maplibre_navigation.dart';
 void main() {
   /// A road of 10 km to the north, where the user starts.
   TripState stateOf({
-    Map<String, Object?> annotation = const {},
+    SegmentAnnotation annotation = const SegmentAnnotation(),
     double? speed,
     double distanceToManeuver = 10000,
   }) {
@@ -15,7 +15,7 @@ void main() {
         GeoPoint(lat: end, lon: 0),
       ],
       steps: const [RouteStep(startIndex: 0, endIndex: 1, duration: 300)],
-      annotations: [SegmentAnnotation(annotation)],
+      annotations: [annotation],
     );
     return NavigationSession(route).update(
       DeviceLocation(
@@ -27,12 +27,12 @@ void main() {
     );
   }
 
-  const city = {
-    'maxspeed': {'speed': 45, 'unit': 'km/h'},
-  };
-  const highway = {
-    'maxspeed': {'speed': 90, 'unit': 'km/h'},
-  };
+  const city = SegmentAnnotation(
+    speedLimit: MaximumSpeed(45, .kilometersPerHour),
+  );
+  const highway = SegmentAnnotation(
+    speedLimit: MaximumSpeed(90, .kilometersPerHour),
+  );
 
   test('zooms by the speed of the road', () {
     const zoom = CameraZoom.dynamic();
@@ -42,17 +42,17 @@ void main() {
     // The expected speed of the step without a speed limit, 33 m/s.
     expect(zoom.zoomFor(stateOf()), closeTo(15.58, 0.01));
     // A pedestrian on the same road.
-    expect(zoom.zoomFor(stateOf(annotation: {...highway, 'speed': 1.4})), 17);
+    expect(zoom.zoomFor(stateOf(annotation: highway.copyWith(speed: 1.4))), 17);
     // 1.5 seconds are 150 m with 100 m/s.
     expect(
       const CameraZoom.dynamic(
         lookAhead: Duration(milliseconds: 1500),
         showsManeuver: false,
-      ).zoomFor(stateOf(annotation: const {'speed': 100})),
+      ).zoomFor(stateOf(annotation: const SegmentAnnotation(speed: 100))),
       closeTo(17, 0.01),
     );
     expect(
-      zoom.zoomFor(stateOf(annotation: const {'speed': 100})),
+      zoom.zoomFor(stateOf(annotation: const SegmentAnnotation(speed: 100))),
       15,
     );
     expect(zoom.zoomFor(null), 17);
@@ -73,9 +73,9 @@ void main() {
   });
 
   test('zooms in to the next maneuver', () {
-    final far = stateOf(annotation: const {'speed': 100});
+    final far = stateOf(annotation: const SegmentAnnotation(speed: 100));
     final near = stateOf(
-      annotation: const {'speed': 100},
+      annotation: const SegmentAnnotation(speed: 100),
       distanceToManeuver: 300,
     );
     expect(const CameraZoom.dynamic().zoomFor(far), 15);

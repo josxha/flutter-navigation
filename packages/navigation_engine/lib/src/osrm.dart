@@ -52,6 +52,7 @@ NavigationRoute _readRoute(
   final geometry = <GeoPoint>[];
   final steps = <RouteStep>[];
   final annotations = <SegmentAnnotation>[];
+  var isAnnotated = false;
   final incidents = <Incident>[];
   final controls = <(TrafficControlType, int)>[];
   // The places of the waypoints. Those without a leg of their own are in
@@ -65,6 +66,7 @@ NavigationRoute _readRoute(
       final _Json json => _readAnnotations(json),
       _ => const <SegmentAnnotation>[],
     };
+    if (legAnnotations.isNotEmpty) isAnnotated = true;
     var legSegment = 0;
     final legSteps = leg.objects('steps');
     for (final (i, step) in legSteps.indexed) {
@@ -77,7 +79,7 @@ NavigationRoute _readRoute(
         annotations.add(
           // The first point only adds a segment if the service left a gap.
           (i == 0 ? null : legAnnotations.elementAtOrNull(legSegment++)) ??
-              const SegmentAnnotation({}),
+              const SegmentAnnotation(),
         );
       }
       steps.add(
@@ -125,7 +127,6 @@ NavigationRoute _readRoute(
     stops.add(last);
   }
 
-  final isAnnotated = annotations.any((value) => value.json.isNotEmpty);
   return NavigationRoute(
     geometry: geometry,
     steps: steps,
@@ -394,12 +395,32 @@ List<SegmentAnnotation> _readAnnotations(_Json json) {
   final length = lists.values.fold(0, (length, e) => max(length, e.length));
   return [
     for (var i = 0; i < length; i++)
-      SegmentAnnotation({
+      _readAnnotation({
         for (final MapEntry(:key, :value) in lists.entries)
           key: ?value.elementAtOrNull(i),
       }),
   ];
 }
+
+SegmentAnnotation _readAnnotation(_Json json) => SegmentAnnotation(
+  speedLimit: _readSpeedLimit(json.remove('maxspeed')),
+  congestion: Congestion.values.asNameMap()[json.remove('congestion')],
+  speed: (json.remove('speed') as num?)?.toDouble(),
+  distance: (json.remove('distance') as num?)?.toDouble(),
+  duration: (json.remove('duration') as num?)?.toDouble(),
+  extras: json,
+);
+
+SpeedLimit? _readSpeedLimit(Object? json) => switch (json) {
+  {'none': true} => const NoSpeedLimit(),
+  {'speed': final num speed, 'unit': final String unit} => switch (unit) {
+    'km/h' => MaximumSpeed(speed.toDouble(), .kilometersPerHour),
+    'mph' => MaximumSpeed(speed.toDouble(), .milesPerHour),
+    'knots' => MaximumSpeed(speed.toDouble(), .knots),
+    _ => null,
+  },
+  _ => null,
+};
 
 ManeuverType? _readType(Object? name) =>
     ManeuverType.values.where((type) => type.osrmName == name).firstOrNull;

@@ -252,11 +252,11 @@ void main() {
         ],
         annotations: const [
           // Scaled to the 20 seconds of the step.
-          SegmentAnnotation({'duration': 9}),
-          SegmentAnnotation({
-            'duration': 1,
-            'maxspeed': {'speed': 50, 'unit': 'km/h'},
-          }),
+          SegmentAnnotation(duration: 9),
+          SegmentAnnotation(
+            duration: 1,
+            speedLimit: MaximumSpeed(50, .kilometersPerHour),
+          ),
         ],
       );
       final session = NavigationSession(route);

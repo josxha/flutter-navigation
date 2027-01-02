@@ -213,6 +213,26 @@ void main() {
     ]);
   });
 
+  testWidgets('the controller sorts those of the route', (tester) async {
+    final controller = NavigationController()
+      ..start(
+        NavigationSession(
+          northAndEast.copyWith(
+            trafficControls: const [
+              .new(type: .stop, distance: 300),
+              .new(type: .giveWay, distance: 100),
+            ],
+          ),
+        ),
+        const Stream.empty(),
+      );
+    expect(valuesOf(controller.trafficControls), [
+      (TrafficControlType.giveWay, 100),
+      (TrafficControlType.stop, 300),
+    ]);
+    controller.dispose();
+  });
+
   testWidgets('the controller has those ahead of the user', (tester) async {
     const lights = [
       TrafficControl(type: .trafficLight, distance: 100),

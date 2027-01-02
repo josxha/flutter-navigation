@@ -156,20 +156,25 @@ NavigationController(
 )
 ```
 
-Or with your own speed limits, also for the new routes during a trip:
+Or with your own speed limits, also for the new routes during a trip. `copyWith` keeps
+the other data of the service, such as the traffic:
 
 ```dart
+Future<NavigationRoute> addSpeedLimits(NavigationRoute route) async {
+  final limits = await loadSpeedLimits(route);
+  return route.copyWith(
+    annotations: [
+      for (final (i, limit) in limits.indexed)
+        (route.annotations.elementAtOrNull(i) ?? const SegmentAnnotation())
+            .copyWith(speedLimit: MaximumSpeed(limit, .kilometersPerHour)),
+    ],
+  );
+}
+
 NavigationController(
   requestRoute: (from, waypoints) async => [
     for (final route in await routing.reroute(from, waypoints))
-      route.copyWith(
-        annotations: [
-          for (final limit in await loadSpeedLimits(route))
-            const SegmentAnnotation({}).copyWith(
-              speedLimit: MaximumSpeed(limit, .kilometersPerHour),
-            ),
-        ],
-      ),
+      await addSpeedLimits(route),
   ],
 )
 ```
