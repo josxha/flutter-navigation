@@ -8,6 +8,7 @@ import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/src/alternative_labels.dart';
 import 'package:maplibre_navigation/src/camera_zoom.dart';
 import 'package:maplibre_navigation/src/conversions.dart';
+import 'package:maplibre_navigation/src/traffic_control_icon.dart';
 import 'package:maplibre_navigation/src/traffic_lines.dart';
 import 'package:maplibre_navigation/src/turn_arrow.dart';
 import 'package:maplibre_navigation/src/user_arrow.dart';
@@ -103,6 +104,14 @@ class _NavigationLayerState extends State<NavigationLayer>
   List<RouteAlternative> _alternatives = const [];
   List<Feature<LineString>> _alternativeLines = const [];
 
+  /// The traffic lights and signs ahead, those that the map shows, and the
+  /// places and icons for them.
+  List<TrafficControl> _trafficControls = const [];
+  List<TrafficControl> _shownTrafficControls = const [];
+  Map<TrafficControlType, List<Feature<Point>>> _trafficControlPoints =
+      const {};
+  Map<TrafficControlType, Uint8List> _trafficControlIcons = const {};
+
   TripState? _current;
 
   /// Whether the camera arrived at the user and moves along.
@@ -138,6 +147,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     widget.controller.addListener(_onTrip);
     _readTrip();
     unawaited(_loadArrow());
+    unawaited(_loadTrafficControlIcons());
   }
 
   @override
@@ -189,7 +199,8 @@ class _NavigationLayerState extends State<NavigationLayer>
   void _readTrip() {
     final controller = widget.controller;
     final route = controller.route;
-    if (route != _route) {
+    final isNewRoute = route != _route;
+    if (isNewRoute) {
       _route = route;
       _current = null;
       _traveled = _traveledEnd = const [];
@@ -216,6 +227,32 @@ class _NavigationLayerState extends State<NavigationLayer>
         for (final alternative in alternatives)
           _feature(alternative.lineFromFork),
       ];
+    }
+    final controls = controller.trafficControls;
+    // The user is still gliding to a control that the location has passed.
+    final passed = _trafficControls.length - controls.length;
+    final shown =
+        !isNewRoute &&
+            passed > 0 &&
+            listEquals(_trafficControls.sublist(passed), controls)
+        ? _trafficControls
+        : controls;
+    _trafficControls = controls;
+    if (isNewRoute || !listEquals(shown, _shownTrafficControls)) {
+      _shownTrafficControls = shown;
+      _trafficControlPoints = {
+        for (final type in TrafficControlType.values)
+          type: [
+            if (route != null)
+              for (final control in shown)
+                if (control.type == type)
+                  Feature(
+                    geometry: Point(
+                      route.positionAt(control.distance).toGeographic(),
+                    ),
+                  ),
+          ],
+      };
     }
     final state = controller.state;
     if (state == null) return _reset();
@@ -407,6 +444,14 @@ class _NavigationLayerState extends State<NavigationLayer>
     if (mounted && color == _arrowColor) setState(() => _arrow = arrow);
   }
 
+  Future<void> _loadTrafficControlIcons() async {
+    final icons = <TrafficControlType, Uint8List>{};
+    for (final type in TrafficControlType.values) {
+      icons[type] = await drawTrafficControl(type);
+    }
+    if (mounted) setState(() => _trafficControlIcons = icons);
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
@@ -474,10 +519,31 @@ class _NavigationLayerState extends State<NavigationLayer>
           strokeWidth: const .literal(4),
           strokeColor: .literal(style.routeBorderColor),
         ),
+        for (final MapEntry(key: type, value: icon)
+            in _trafficControlIcons.entries)
+          MarkerLayer(
+            anchor: const .belowWhere(UserArrow.isLayer),
+            minZoom: 13.5,
+            points: widget.hidden.contains(NavigationPart.trafficControls)
+                ? const []
+                : _trafficControlPoints[type] ?? const [],
+            icon: .bytes(icon, pixelRatio: trafficControlPixelRatio),
+            iconSize: Expression.interpolate(
+              const .linear(),
+              Expression.zoom(),
+              const {14: .literal(0.6), 17: .literal(1)},
+            ),
+            // Above the road, to see the route below it.
+            iconAnchor: const .literal(.bottom),
+            iconAllowOverlap: const .literal(true),
+            iconIgnorePlacement: const .literal(true),
+          ),
       ],
       child: Stack(
         children: [
-          if (_arrow case final arrow?) UserArrow(user: _shown, image: arrow),
+          if (_arrow case final arrow?
+              when !widget.hidden.contains(NavigationPart.user))
+            UserArrow(user: _shown, image: arrow),
           if (showsAlternatives && _alternatives.isNotEmpty)
             AlternativeLabels(
               alternatives: _alternatives,

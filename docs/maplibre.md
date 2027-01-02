@@ -36,6 +36,11 @@ the user first.
 
 With [Mapbox](routing.md), the route also shows the traffic in other colors.
 
+### Traffic lights and signs
+
+The map shows the [traffic lights and signs](routing.md#traffic-lights-and-signs) ahead
+of the user from the zoom 13.5 on.
+
 ## Your own map
 
 `NavigationLayer` adds the navigation to a `MapLibreMap` of yours:

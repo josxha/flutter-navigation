@@ -62,6 +62,8 @@
   expected one of the road, as the zoom would change at each traffic light with the one
   of the user. The speed limit only lowers it. It is for cars, and Valhalla also sends it
   to pedestrians.
+- **The icons of traffic lights and signs are drawn in code**, so the package has no
+  image assets. They stand above their place, to not cover the route.
 - **The arrow of the user is half transparent while the position is estimated.**
 
 ## Example app
@@ -71,5 +73,17 @@
   allow 10 requests per minute on average over all users. So the app keeps routes in
   memory, and the first route is an asset. The app shows no email
   address of the operator.
+- **The app and the voice have one language**, the one of the device until the user
+  chooses another. `MaterialApp.locale` is the only place that has it. A missing
+  translation is a compile error, as each language is an `AppTexts` with all texts.
+- **The first example is in an English speaking country**, as the app starts in English.
+  Each example uses the units of its country, also for the voice.
+- **The car to drive is made of `fill-extrusion` blocks.** The map draws them with the
+  right perspective and at the height of the terrain, which a widget or an icon can't
+  do. They grow with the distance of the camera, as a car of the real size is too small.
+- **With the car, the camera follows the car and not the place on the route.** The
+  navigation keeps the user on the route until they are clearly away from it, and gets
+  one location per second. Nobody could steer with that. So `DriveView` builds its
+  screen from `NavigationLayer` and `NavigationOverlay`.
 - **The instructions of the example have no voice with OSRM**, which sends no texts
   for it.

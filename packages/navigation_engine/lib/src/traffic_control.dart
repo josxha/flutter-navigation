@@ -1,0 +1,36 @@
+import 'package:meta/meta.dart';
+
+/// A traffic light or a sign that the user has to watch, at a place of the
+/// route.
+@immutable
+final class const TrafficControl({
+  /// What it is.
+  required final TrafficControlType type,
+
+  /// How many meters it is from the start of the route.
+  required final double distance,
+}) {
+  @override
+  bool operator ==(Object other) =>
+      other is TrafficControl &&
+      other.type == type &&
+      other.distance == distance;
+
+  @override
+  int get hashCode => Object.hash(type, distance);
+}
+
+/// What kind of [TrafficControl] it is.
+enum TrafficControlType {
+  /// A traffic light.
+  trafficLight,
+
+  /// A stop sign.
+  stop,
+
+  /// A sign to give way.
+  giveWay,
+
+  /// A railway crossing.
+  railwayCrossing,
+}

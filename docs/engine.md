@@ -75,6 +75,9 @@ final session = NavigationSession(route, savedTrip: savedTrip);
 SimulatedDrive(route, speedFactor: 3).play().listen(session.update);
 ```
 
+The drive keeps to the speed limits of the route. With `followsSpeedLimits: false`, it has
+the speeds that the routing service expects, which can be higher.
+
 ## Record a trip
 
 A recording has the locations of a trip, for example to look for an error later:

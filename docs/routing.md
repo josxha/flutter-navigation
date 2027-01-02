@@ -106,6 +106,79 @@ ValhallaElevationService(
 )
 ```
 
+## Traffic lights and signs
+
+The map shows the traffic lights, stop signs, signs to give way and railway crossings
+ahead of the user. Mapbox sends them with the route. For a route of any other service,
+a Valhalla server has the traffic lights:
+
+```dart
+final trafficControls = ValhallaTrafficControlService(
+  url: Uri.parse('https://example.com/trace_attributes'),
+  costing: 'auto',
+);
+
+NavigationController(
+  requestRoute: routing.reroute,
+  requestTrafficControls: trafficControls.requestTrafficControls,
+)
+```
+
+The controller calls the function for each new route, which is one more request, or
+several for a route over 190 km. Valhalla allows no more at once. You
+can also pass your own, see [other sources](#data-from-other-sources).
+
+`controller.trafficControls` has those ahead, with the next one first.
+
+## Data from other sources
+
+Nothing has to come from the service that finds the route:
+
+| Data                     | Where to pass your own                                            |
+|--------------------------|-------------------------------------------------------------------|
+| Routes                   | `requestRoute`, or extend [`RoutingService`](#other-services)     |
+| Traffic lights and signs | `requestTrafficControls`, or extend `TrafficControlService`       |
+| Speed limits and traffic | `route.copyWith(annotations: …)`, one for each segment            |
+| Incidents                | `route.copyWith(incidents: …)`                                    |
+| Elevations               | `ElevationProfile`, or extend `ElevationService`                  |
+| Locations                | The stream for `controller.start`                                 |
+
+For example, with signs of your own in addition to the traffic lights of Valhalla:
+
+```dart
+NavigationController(
+  requestTrafficControls: (route) async => [
+    ...await trafficControls.requestTrafficControls(route),
+    for (final sign in await loadStopSigns(route))
+      if (route.distanceOf(sign) case final distance?)
+        TrafficControl(type: .stop, distance: distance),
+  ],
+)
+```
+
+Or with your own speed limits, also for the new routes during a trip. `copyWith` keeps
+the other data of the service, such as the traffic:
+
+```dart
+Future<NavigationRoute> addSpeedLimits(NavigationRoute route) async {
+  final limits = await loadSpeedLimits(route);
+  return route.copyWith(
+    annotations: [
+      for (final (i, limit) in limits.indexed)
+        (route.annotations.elementAtOrNull(i) ?? const SegmentAnnotation())
+            .copyWith(speedLimit: MaximumSpeed(limit, .kilometersPerHour)),
+    ],
+  );
+}
+
+NavigationController(
+  requestRoute: (from, waypoints) async => [
+    for (final route in await routing.reroute(from, waypoints))
+      await addSpeedLimits(route),
+  ],
+)
+```
+
 ## During a trip
 
 Pass `reroute` to the [controller](widgets.md#a-new-route). It requests a new route

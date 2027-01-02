@@ -295,4 +295,65 @@ void main() {
       6,
     );
   });
+
+  test('simulates a drive within the speed limits', () {
+    // The service expects 10 m/s everywhere, and the first 50 m allow 5.
+    final route = routeOf(
+      [
+        [at(0, 0), at(0, 50), at(0, 100), at(0, 150)],
+      ],
+      annotations: const [
+        SegmentAnnotation(speedLimit: MaximumSpeed(18, .kilometersPerHour)),
+        SegmentAnnotation(speedLimit: MaximumSpeed(72, .kilometersPerHour)),
+        SegmentAnnotation(speedLimit: NoSpeedLimit()),
+      ],
+    );
+    List<(int, int)> drive({required bool followsSpeedLimits}) => [
+      for (final location in SimulatedDrive(
+        route,
+        interval: const Duration(seconds: 3),
+        followsSpeedLimits: followsSpeedLimits,
+      ).locations(start: start))
+        (
+          location.position.distanceTo(at(0, 0)).round(),
+          location.speed!.round(),
+        ),
+    ];
+    expect(drive(followsSpeedLimits: true), [
+      (0, 5),
+      (15, 5),
+      (30, 5),
+      (45, 5),
+      (70, 10),
+      (100, 10),
+      (130, 7),
+      (150, 0),
+    ]);
+    expect(drive(followsSpeedLimits: false).first, (0, 10));
+  });
+
+  test('takes data from other sources', () {
+    const limit = MaximumSpeed(30, .milesPerHour);
+    final route = routeOf(
+      [
+        [at(0, 0), at(0, 100)],
+      ],
+      annotations: const [
+        SegmentAnnotation(duration: 20, congestion: .low, extras: {'a': 1}),
+      ],
+    );
+    final changed = route.copyWith(
+      annotations: [
+        for (final annotation in route.annotations)
+          annotation.copyWith(speedLimit: limit, congestion: .heavy),
+      ],
+      trafficControls: const [.new(type: .stop, distance: 10)],
+    );
+    expect(changed.trafficControls, hasLength(1));
+    final annotation = changed.copyWith().annotations.single;
+    expect(annotation.speedLimit, limit);
+    expect(annotation.congestion, Congestion.heavy);
+    expect(annotation.duration, 20);
+    expect(annotation.extras, {'a': 1});
+  });
 }

@@ -1,4 +1,5 @@
 /// @docImport 'package:navigation_engine/src/routing/routing_service.dart';
+/// @docImport 'package:navigation_engine/src/routing/traffic_control_service.dart';
 library;
 
 import 'dart:async';
@@ -11,6 +12,7 @@ import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/navigation_session.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/route_alternative.dart';
+import 'package:navigation_engine/src/traffic_control.dart';
 import 'package:navigation_engine/src/trip_state.dart';
 
 /// Requests routes from the location [from] over the [waypoints] that are left,
@@ -19,6 +21,11 @@ import 'package:navigation_engine/src/trip_state.dart';
 typedef RouteRequest = Future<List<NavigationRoute>> Function(
   DeviceLocation from,
   List<Waypoint> waypoints,
+);
+
+/// Requests the traffic lights and signs along [route], in any order.
+typedef TrafficControlRequest = Future<List<TrafficControl>> Function(
+  NavigationRoute route,
 );
 
 /// Navigates with the locations of the device.
@@ -37,6 +44,7 @@ class NavigationController extends ChangeNotifier {
     this.rerouteTimeout = const Duration(seconds: 30),
     this.alternativesInterval,
     this.followsAlternatives = true,
+    this.requestTrafficControls,
   });
 
   /// Requests a new route while the user is off the current one, such as
@@ -73,6 +81,11 @@ class NavigationController extends ChangeNotifier {
   /// it. Otherwise, the user is off the route there, and the controller
   /// requests a new one.
   final bool followsAlternatives;
+
+  /// Requests the traffic lights and signs of each route that the user gets,
+  /// from any source, such as [TrafficControlService.requestTrafficControls].
+  /// Without it, the [trafficControls] are those that came with the route.
+  final TrafficControlRequest? requestTrafficControls;
 
   /// How long to wait for a location before the controller estimates.
   static const _patience = Duration(seconds: 3);
@@ -121,6 +134,11 @@ class NavigationController extends ChangeNotifier {
   /// Counts the requests for alternatives that are no longer needed.
   int _alternativesRequest = 0;
 
+  List<TrafficControl> _trafficControls = const [];
+
+  /// Counts the requests for traffic lights that are no longer needed.
+  int _trafficControlsRequest = 0;
+
   /// Whether the last change was to an alternative that the user took. If the
   /// user is off that one too, a new route is better than changing back.
   bool _tookAlternative = false;
@@ -152,6 +170,16 @@ class NavigationController extends ChangeNotifier {
     ];
   }
 
+  /// The traffic lights and signs that are ahead of the user, with the next one
+  /// first. See [requestTrafficControls].
+  List<TrafficControl> get trafficControls {
+    final distance = _state?.distanceOnRoute ?? 0;
+    return [
+      for (final control in _trafficControls)
+        if (control.distance > distance) control,
+    ];
+  }
+
   /// Whether a new route is on its way, because the user left the current one.
   bool get isRerouting => _isRerouting;
 
@@ -178,6 +206,7 @@ class NavigationController extends ChangeNotifier {
     _session = session;
     _state = session.state;
     _compare(alternatives);
+    unawaited(_loadTrafficControls(session.route));
     _sinceAlternatives
       ..reset()
       ..start();
@@ -226,6 +255,7 @@ class NavigationController extends ChangeNotifier {
     // Compare from the place of the user on the new route.
     _state = state;
     _compare(alternatives);
+    unawaited(_loadTrafficControls(route));
     _setState(state);
   }
 
@@ -251,6 +281,8 @@ class NavigationController extends ChangeNotifier {
     _alternatives = const [];
     _latestRoute = null;
     _cancelAlternatives();
+    _trafficControls = const [];
+    _trafficControlsRequest++;
     _tookAlternative = false;
     _sinceAlternatives.stop();
     if (_session == null) return;
@@ -264,6 +296,7 @@ class NavigationController extends ChangeNotifier {
     _stopListening();
     _cancelRequest();
     _cancelAlternatives();
+    _trafficControlsRequest++;
     super.dispose();
   }
 
@@ -387,6 +420,25 @@ class NavigationController extends ChangeNotifier {
       if (request == _alternativesRequest) _isRequestingAlternatives = false;
     }
   }
+
+  Future<void> _loadTrafficControls(NavigationRoute route) async {
+    _sortTrafficControls(route.trafficControls);
+    final request = ++_trafficControlsRequest;
+    final requestTrafficControls = this.requestTrafficControls;
+    if (requestTrafficControls == null) return;
+    try {
+      final controls = await requestTrafficControls(route);
+      if (request != _trafficControlsRequest) return;
+      _sortTrafficControls(controls);
+      notifyListeners();
+    } on Object catch (error, stackTrace) {
+      if (request == _trafficControlsRequest) _reportError(error, stackTrace);
+    }
+  }
+
+  void _sortTrafficControls(List<TrafficControl> controls) =>
+      _trafficControls = [...controls]
+        ..sort((a, b) => a.distance.compareTo(b.distance));
 
   Future<void> _reroute(TripState state) async {
     final requestRoute = this.requestRoute;

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:navigation_example/app_texts.dart';
 import 'package:navigation_example/device_locations.dart';
 import 'package:navigation_example/navigation_page.dart';
 import 'package:navigation_example/routing.dart';
@@ -10,14 +11,16 @@ import 'package:navigation_example/start_panel.dart';
 import 'package:navigation_example/trip_options.dart';
 
 /// Chooses the route and how to navigate along it.
-class const StartPage({super.key}) extends StatefulWidget {
+class const StartPage({
+  /// Called when the user chooses a language for the app.
+  required final ValueChanged<AppLanguage> onLanguageChanged,
+  super.key,
+}) extends StatefulWidget {
   @override
   State<StartPage> createState() => _StartPageState();
 }
 
 class _StartPageState extends State<StartPage> {
-  static const _noPermission = 'The app may not use your location.';
-
   MapController? _map;
   var _settings = const TripSettings();
 
@@ -33,26 +36,30 @@ class _StartPageState extends State<StartPage> {
   int _requests = 0;
 
   @override
-  void initState() {
-    super.initState();
-    unawaited(_loadRoute());
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final isFirst = _settings.map == null;
     // The dark map in dark mode, until the user chooses another one.
     if (_settings.map == null) {
       _settings = _settings.copyWith(
         map: Theme.of(context).brightness == .dark ? .dark : .colorful,
       );
     }
+    final routeKey = _settings.routeKey;
+    _settings = _settings.copyWith(
+      language: .of(Localizations.localeOf(context)),
+    );
+    if (isFirst || _settings.routeKey != routeKey) unawaited(_loadRoute());
   }
+
+  AppTexts get _texts => AppTexts.of(context);
 
   void _change(TripSettings settings) {
     final old = _settings;
     setState(() => _settings = settings);
-    if (!settings.isSimulated && old.isSimulated && settings.example != null) {
+    if (settings.locationSource == .gps &&
+        old.locationSource != .gps &&
+        settings.example != null) {
       // A real trip starts where the user is.
       unawaited(_useDeviceLocation(.start));
     }
@@ -63,6 +70,7 @@ class _StartPageState extends State<StartPage> {
     final request = ++_requests;
     final settings = _settings;
     final points = settings.points;
+    final texts = _texts;
     setState(() {
       _route = null;
       _elevations = null;
@@ -83,10 +91,10 @@ class _StartPageState extends State<StartPage> {
             : await routing.requestRoutes(points, alternatives: 2);
       } on RoutingException catch (e) {
         error = e.isNoRoute
-            ? 'There is no route between these points.'
-            : 'The routing server says: ${e.message}';
+            ? texts.noRouteBetween
+            : '${texts.serverSays} ${e.message}';
       } on Object catch (e) {
-        error = 'The route could not be loaded: $e';
+        error = '${texts.routeFailed} $e';
       }
       if (!mounted || request != _requests) return;
       final route = routes.firstOrNull;
@@ -130,7 +138,7 @@ class _StartPageState extends State<StartPage> {
     try {
       final location = await requestDeviceLocation();
       if (!mounted) return;
-      if (location == null) return _showMessage(_noPermission);
+      if (location == null) return _showMessage(_texts.noPermission);
       _change(_settings.withPoint(point, location));
       if (_settings.points == null) {
         await _map?.animateCamera(
@@ -138,7 +146,7 @@ class _StartPageState extends State<StartPage> {
         );
       }
     } on Object catch (error) {
-      _showMessage('Your location is not available: $error');
+      _showUnavailable(error);
     }
   }
 
@@ -158,13 +166,15 @@ class _StartPageState extends State<StartPage> {
     final alternatives = _alternatives;
     final Stream<DeviceLocation>? locations;
     try {
-      locations = settings.isSimulated ? null : await requestDeviceLocations();
+      locations = settings.locationSource == .gps
+          ? await requestDeviceLocations()
+          : null;
     } on Object catch (error) {
-      return _showMessage('Your location is not available: $error');
+      return _showUnavailable(error);
     }
     if (!mounted) return;
-    if (locations == null && !settings.isSimulated) {
-      return _showMessage(_noPermission);
+    if (locations == null && settings.locationSource == .gps) {
+      return _showMessage(_texts.noPermission);
     }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -172,12 +182,17 @@ class _StartPageState extends State<StartPage> {
           route: route,
           alternatives: alternatives,
           locations: locations,
+          isDriving: settings.locationSource == .drive,
           speedFactor: settings.speed.toDouble(),
           options: settings.options,
           map: settings.map!,
         ),
       ),
     );
+  }
+
+  void _showUnavailable(Object error) {
+    if (mounted) _showMessage('${_texts.locationUnavailable} $error');
   }
 
   void _showMessage(String message) {
@@ -193,6 +208,7 @@ class _StartPageState extends State<StartPage> {
     final panel = StartPanel(
       settings: _settings,
       onChanged: _change,
+      onLanguageChanged: widget.onLanguageChanged,
       onUseDeviceLocation: _useDeviceLocation,
       route: _route,
       elevations: _elevations,
@@ -224,8 +240,8 @@ class _StartPageState extends State<StartPage> {
       options: MapOptions(
         style: _settings.map!.style,
         initCamera: const .position(
-          center: Geographic(lon: 13.05, lat: 47.804),
-          zoom: 12.5,
+          center: Geographic(lon: -122.434, lat: 37.805),
+          zoom: 11.5,
         ),
       ),
       onMapCreated: (controller) {

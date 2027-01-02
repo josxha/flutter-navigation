@@ -13,6 +13,10 @@
 - **What runs on every platform in pure Dart belongs in the packages.** Each app
   would have to write it again otherwise. That includes requests to routing
   services, with `package:http`.
+- **No data is tied to one source.** Routes, elevations, traffic lights and the like can
+  come from any service, from different ones at once, or from the app. So each kind has
+  a plain class without a trace of its source, and a base class if it comes from a
+  server. The controller takes functions and streams, never a service.
 - **What needs a plugin with native code is up to the app**, such as GPS, speech and
   running in the background. Not every app wants the same plugin. The packages take
   streams and callbacks, and the example shows an implementation.

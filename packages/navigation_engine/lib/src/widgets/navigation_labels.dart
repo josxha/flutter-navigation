@@ -23,6 +23,13 @@ class const NavigationLabels({
 
   /// What separates the decimals of a number.
   final String decimalSeparator = '.',
+
+  /// Whether the language usually writes times as `14:05` instead of `2:05 PM`.
+  ///
+  /// On Android and iOS, the widgets use the setting of the device instead,
+  /// which is `MediaQueryData.alwaysUse24HourFormat`. The other platforms don't
+  /// tell it.
+  final bool uses24HourFormat = false,
 }) {
   /// The texts in the language of [locale], with its format of numbers and the
   /// units that are usual in its country. In English if there is no
@@ -64,6 +71,12 @@ class const NavigationLabels({
         ('de' || 'es' || 'fr' || 'it' || 'nl' || 'pl' || 'pt', _) => ',',
         _ => '.',
       },
+      uses24HourFormat: switch (languageCode) {
+        'en' => !_englishCountriesWith12Hours.contains(countryCode),
+        'es' => const {'', 'ES'}.contains(countryCode),
+        'de' || 'fr' || 'it' || 'nl' || 'pl' || 'pt' => true,
+        _ => false,
+      },
     );
   }
 
@@ -93,6 +106,12 @@ class const NavigationLabels({
     ...{'AT', 'BE', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GE', 'HU'},
     ...{'ID', 'IT', 'LT', 'LV', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI'},
     ...{'SK', 'UA', 'ZA'},
+  };
+
+  /// The countries where English has times with 12 hours, out of those in the
+  /// CLDR with many speakers.
+  static const _englishCountriesWith12Hours = {
+    ...{'', 'AE', 'AU', 'CA', 'HK', 'IN', 'MY', 'NZ', 'PH', 'PK', 'SG', 'US'},
   };
 
   /// Shown in place of the instruction after the arrival.

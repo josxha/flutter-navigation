@@ -7,11 +7,12 @@ Plans a route and navigates along it. Before the start, choose:
 - an example route, or your own start and destination. The start can be your
   location.
 - car, bicycle or walking
-- a simulation with its speed, or GPS
+- a simulation with its speed, a car that you drive yourself with a joystick and
+  pedals or the arrow keys, or GPS
 - the map: VersaTiles Colorful or Dark, OpenFreeMap Liberty, or the imagery of
   Mapterhorn on 3D terrain
 - the routing service: Valhalla or OSRM
-- the language of the instructions and the voice, with Valhalla
+- the language of the app and the voice. By default, it is the one of your device.
 
 [Try it in your browser](https://josxha.github.io/flutter-navigation/demo/), or run
 `flutter run` in this folder.

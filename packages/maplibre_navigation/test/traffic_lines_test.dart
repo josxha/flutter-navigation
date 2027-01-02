@@ -11,8 +11,8 @@ void main() {
       geometry: geometry,
       steps: const [RouteStep(startIndex: 0, endIndex: 5, duration: 1)],
       annotations: [
-        for (final value in ['heavy', 'low', 'unknown', 'heavy', 'heavy'])
-          SegmentAnnotation({'congestion': value}),
+        for (final value in <Congestion?>[.heavy, .low, null, .heavy, .heavy])
+          SegmentAnnotation(congestion: value),
       ],
     );
     expect(createTrafficLines(route), {

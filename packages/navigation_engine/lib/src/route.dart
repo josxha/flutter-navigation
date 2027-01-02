@@ -7,6 +7,7 @@ import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/osrm.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
+import 'package:navigation_engine/src/traffic_control.dart';
 
 /// A route from the start to the destination.
 ///
@@ -22,6 +23,7 @@ final class NavigationRoute {
     this.waypoints = const [],
     this.annotations = const [],
     this.incidents = const [],
+    this.trafficControls = const [],
   }) {
     if (geometry.length < 2) {
       throw ArgumentError.value(geometry, 'geometry', 'needs two points');
@@ -72,6 +74,24 @@ final class NavigationRoute {
     int polylinePrecision = 6,
   }) => readOsrmResponse(response, points, polylinePrecision);
 
+  /// The same route with other data along it, for example with speed limits of
+  /// another service.
+  ///
+  /// Throws an [ArgumentError] if the number of [annotations] is not the one of
+  /// the segments.
+  NavigationRoute copyWith({
+    List<SegmentAnnotation>? annotations,
+    List<Incident>? incidents,
+    List<TrafficControl>? trafficControls,
+  }) => NavigationRoute(
+    geometry: geometry,
+    steps: steps,
+    waypoints: waypoints,
+    annotations: annotations ?? this.annotations,
+    incidents: incidents ?? this.incidents,
+    trafficControls: trafficControls ?? this.trafficControls,
+  );
+
   /// The line of the route.
   final List<GeoPoint> geometry;
 
@@ -88,6 +108,10 @@ final class NavigationRoute {
 
   /// The traffic incidents.
   final List<Incident> incidents;
+
+  /// The traffic lights and signs in any order, if they come with the route.
+  /// For others, the controller has `requestTrafficControls`.
+  final List<TrafficControl> trafficControls;
 
   /// The distance from the start to each point of [geometry].
   late final List<double> _distances = _sum(
@@ -137,13 +161,16 @@ final class NavigationRoute {
 
   /// The time in seconds that the first [distance] meters take.
   double durationTo(double distance) =>
-      _convert(distance, _distances, _durations);
+      convert(distance, _distances, _durations);
 
   /// How far the user gets in [seconds], in meters.
   double distanceAfter(double seconds) =>
-      _convert(seconds, _durations, _distances);
+      convert(seconds, _durations, _distances);
 
-  static double _convert(double value, List<double> from, List<double> to) {
+  /// The value of [to] at the place where [from] has [value]. Both grow from
+  /// point to point.
+  @internal
+  static double convert(double value, List<double> from, List<double> to) {
     final i = _segment(from, value);
     final length = from[i + 1] - from[i];
     final t = length == 0 ? 0.0 : ((value - from[i]) / length).clamp(0.0, 1.0);
@@ -190,6 +217,20 @@ final class NavigationRoute {
     // Both are at the same place in the middle of a U-turn.
     if (from.distanceTo(to) > 1) return from.courseTo(to);
     return positionAt(at).courseTo(to);
+  }
+
+  /// How many meters [position] is from the start of the route, such as for a
+  /// [TrafficControl] of your own. Null if it is more than [maxDistance] meters
+  /// beside the route.
+  double? distanceOf(GeoPoint position, {double maxDistance = 20}) {
+    final place = match(
+      position,
+      from: 0,
+      to: distance,
+      expected: 0,
+      costPerMeter: 0,
+    );
+    return place.distanceToRoute > maxDistance ? null : place.distance;
   }
 
   /// Finds the place on the route that fits best to [position], out of the part

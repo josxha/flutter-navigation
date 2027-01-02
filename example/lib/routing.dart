@@ -19,6 +19,7 @@ RoutingService createRouting(RouteOptions options) => switch (options.service) {
     url: Uri.https('valhalla1.openstreetmap.de', '/route'),
     costing: options.mode.valhalla,
     language: options.language.tag,
+    units: options.units,
     headers: _headers,
     cache: _cache,
   ),
@@ -38,8 +39,16 @@ final elevationService = ValhallaElevationService(
   headers: _headers,
 );
 
-/// The route of [ExampleRoute.salzburg] by car, an answer of Valhalla from
-/// 2027-01-01, so that the app starts without a request.
+/// Asks for the traffic lights along routes from any service.
+ValhallaTrafficControlService createTrafficControlService(TravelMode mode) =>
+    ValhallaTrafficControlService(
+      url: Uri.https('valhalla1.openstreetmap.de', '/trace_attributes'),
+      costing: mode.valhalla,
+      headers: _headers,
+    );
+
+/// The route of [ExampleRoute.sanFrancisco] by car, an answer of Valhalla from
+/// 2027-01-02, so that the app starts without a request.
 Future<NavigationRoute> loadExampleRoute() async => NavigationRoute.parseOsrm(
-  await rootBundle.loadString('assets/salzburg.json'),
+  await rootBundle.loadString('assets/san_francisco.json'),
 ).first;

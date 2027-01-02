@@ -30,6 +30,9 @@ enum NavigationPart {
   /// The buttons that zoom.
   zoomButtons,
 
+  /// The arrow of the user on the map.
+  user,
+
   /// The arrow on the route at the next maneuver.
   turnArrow,
 
@@ -38,6 +41,9 @@ enum NavigationPart {
 
   /// The traffic on the route, if the routing service sends it.
   traffic,
+
+  /// The traffic lights and signs on the map.
+  trafficControls,
 
   /// The other routes on the map.
   alternatives,

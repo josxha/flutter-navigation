@@ -3,8 +3,8 @@
 - **The engine requests the routes itself**, with a class for each service. Ferrostar
   only builds the request in its core, and each of its SDKs sends it, because every
   platform has another HTTP client. `package:http` works on all of ours.
-- **The controller takes a function, not a service.** `RoutingService.reroute` has
-  the right signature, and a function also allows to ask the user.
+- **A new route comes from a function.** `RoutingService.reroute` has the right
+  signature, and a function also allows to ask the user.
 - **No default server.** The public ones are for light use, and an app would rely on
   one without knowing it.
 - **The options of a service are plain maps.** They differ between the services and
@@ -30,6 +30,13 @@
   Valhalla (checked with `elevation_interval`). We send points along the route with
   the same distance between them, so the profile fits to any route and service, and a
   long route stays a small request.
+- **Traffic lights are a request of their own too.** Valhalla only has them in
+  `trace_attributes`, and OSRM has none. Valhalla knows no stop signs or signs to give
+  way. The request sends the line of the route, so it works with any service.
+- **The lights of one junction count as one.** Valhalla reports each of them, and the
+  icons would lie on top of each other.
+- **Traffic lights and signs are places along the route**, not coordinates. So the
+  ones behind the user are easy to leave out, and they always lie on the line.
 - **Climbs below 10 m don't count**, as the noise of the data would add up. With 3 m,
   the road up to the Maloja Pass got 123 m of descent instead of 63 m.
 - **Stadia Maps has no class**, as `ValhallaService` only needs its address and the

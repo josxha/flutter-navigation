@@ -10,6 +10,7 @@ import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
+import 'package:navigation_engine/src/traffic_control.dart';
 
 typedef _Json = Map<String, Object?>;
 
@@ -51,7 +52,9 @@ NavigationRoute _readRoute(
   final geometry = <GeoPoint>[];
   final steps = <RouteStep>[];
   final annotations = <SegmentAnnotation>[];
+  var isAnnotated = false;
   final incidents = <Incident>[];
+  final controls = <(TrafficControlType, int)>[];
   // The places of the waypoints. Those without a leg of their own are in
   // `via_waypoints`.
   final stops = <int>[0];
@@ -63,6 +66,7 @@ NavigationRoute _readRoute(
       final _Json json => _readAnnotations(json),
       _ => const <SegmentAnnotation>[],
     };
+    if (legAnnotations.isNotEmpty) isAnnotated = true;
     var legSegment = 0;
     final legSteps = leg.objects('steps');
     for (final (i, step) in legSteps.indexed) {
@@ -75,7 +79,7 @@ NavigationRoute _readRoute(
         annotations.add(
           // The first point only adds a segment if the service left a gap.
           (i == 0 ? null : legAnnotations.elementAtOrNull(legSegment++)) ??
-              const SegmentAnnotation({}),
+              const SegmentAnnotation(),
         );
       }
       steps.add(
@@ -87,6 +91,28 @@ NavigationRoute _readRoute(
           afterNext: legSteps.elementAtOrNull(i + 2),
         ),
       );
+    }
+    for (final (i, step) in legSteps.indexed) {
+      final RouteStep(:startIndex, :endIndex) =
+          steps[steps.length - legSteps.length + i];
+      for (final intersection in step.objects('intersections')) {
+        final types = [
+          for (final MapEntry(:key, :value) in _trafficControls.entries)
+            if (intersection[key] == true) value,
+        ];
+        if (types.isEmpty) continue;
+        final position = _readPosition(intersection['location']! as List);
+        var nearest = startIndex;
+        for (var point = startIndex; point <= endIndex; point++) {
+          if (geometry[point].distanceTo(position) <
+              geometry[nearest].distanceTo(position)) {
+            nearest = point;
+          }
+        }
+        for (final type in types) {
+          controls.add((type, nearest));
+        }
+      }
     }
     final last = geometry.length - 1;
     for (final via in leg.objects('via_waypoints')) {
@@ -101,12 +127,12 @@ NavigationRoute _readRoute(
     stops.add(last);
   }
 
-  final isAnnotated = annotations.any((value) => value.json.isNotEmpty);
   return NavigationRoute(
     geometry: geometry,
     steps: steps,
     annotations: isAnnotated ? annotations : const [],
     incidents: incidents,
+    trafficControls: _placeControls(controls, geometry),
     waypoints: placeWaypoints(
       [
         for (final waypoint in waypoints)
@@ -121,6 +147,31 @@ NavigationRoute _readRoute(
       vias: vias,
     ),
   );
+}
+
+/// What Mapbox calls the traffic controls at an intersection.
+const Map<String, TrafficControlType> _trafficControls = {
+  'traffic_signal': .trafficLight,
+  'stop_sign': .stop,
+  'yield_sign': .giveWay,
+  'railway_crossing': .railwayCrossing,
+};
+
+/// Changes the points of [controls] to distances from the start.
+List<TrafficControl> _placeControls(
+  List<(TrafficControlType, int)> controls,
+  List<GeoPoint> geometry,
+) {
+  final placed = <TrafficControl>[];
+  var distance = 0.0;
+  var index = 0;
+  for (final (type, end) in controls) {
+    for (; index < end; index++) {
+      distance += geometry[index].distanceTo(geometry[index + 1]);
+    }
+    placed.add(.new(type: type, distance: distance));
+  }
+  return placed;
 }
 
 /// Finds the place of each of the [waypoints] on the line. [legEnds] are the
@@ -344,12 +395,32 @@ List<SegmentAnnotation> _readAnnotations(_Json json) {
   final length = lists.values.fold(0, (length, e) => max(length, e.length));
   return [
     for (var i = 0; i < length; i++)
-      SegmentAnnotation({
+      _readAnnotation({
         for (final MapEntry(:key, :value) in lists.entries)
           key: ?value.elementAtOrNull(i),
       }),
   ];
 }
+
+SegmentAnnotation _readAnnotation(_Json json) => SegmentAnnotation(
+  speedLimit: _readSpeedLimit(json.remove('maxspeed')),
+  congestion: Congestion.values.asNameMap()[json.remove('congestion')],
+  speed: (json.remove('speed') as num?)?.toDouble(),
+  distance: (json.remove('distance') as num?)?.toDouble(),
+  duration: (json.remove('duration') as num?)?.toDouble(),
+  extras: json,
+);
+
+SpeedLimit? _readSpeedLimit(Object? json) => switch (json) {
+  {'none': true} => const NoSpeedLimit(),
+  {'speed': final num speed, 'unit': final String unit} => switch (unit) {
+    'km/h' => MaximumSpeed(speed.toDouble(), .kilometersPerHour),
+    'mph' => MaximumSpeed(speed.toDouble(), .milesPerHour),
+    'knots' => MaximumSpeed(speed.toDouble(), .knots),
+    _ => null,
+  },
+  _ => null,
+};
 
 ManeuverType? _readType(Object? name) =>
     ManeuverType.values.where((type) => type.osrmName == name).firstOrNull;
@@ -395,6 +466,30 @@ List<GeoPoint> decodePolyline(String text, int precision) {
     points.add(GeoPoint(lat: lat / factor, lon: lon / factor));
   }
   return points;
+}
+
+/// Encodes [points] in the polyline format of Google, with 6 decimals.
+@internal
+String encodePolyline(List<GeoPoint> points) {
+  final text = StringBuffer();
+  void add(int value) {
+    var rest = value < 0 ? -2 * value - 1 : 2 * value;
+    while (rest >= 32) {
+      text.writeCharCode((rest & 31) + 95);
+      rest >>= 5;
+    }
+    text.writeCharCode(rest + 63);
+  }
+
+  var (lastLat, lastLon) = (0, 0);
+  for (final point in points) {
+    final lat = (point.lat * 1e6).round();
+    final lon = (point.lon * 1e6).round();
+    add(lat - lastLat);
+    add(lon - lastLon);
+    (lastLat, lastLon) = (lat, lon);
+  }
+  return text.toString();
 }
 
 extension on _Json {
