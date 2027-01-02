@@ -110,8 +110,9 @@ class _NavigationPageState extends State<NavigationPage> {
     // The servers are for light use.
     if (route.distance > 100000) return const [];
     try {
-      return await createTrafficControlService(widget.options.mode)
-          .requestTrafficControls(route);
+      return await createTrafficControlService(
+        widget.options.mode,
+      ).requestTrafficControls(route);
     } on Exception catch (error) {
       // The navigation works without them.
       debugPrint('The traffic lights could not be loaded: $error');

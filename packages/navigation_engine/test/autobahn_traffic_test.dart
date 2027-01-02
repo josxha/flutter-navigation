@@ -118,7 +118,10 @@ void main() {
     await Future.wait([service.addTraffic(route), service.addTraffic(route)]);
     await service.addTraffic(route);
     expect(calls, 1);
-    expect({for (final url in requests) url.pathSegments[2]}, {'A3', 'A2'});
+    expect(
+      {for (final url in requests) url.pathSegments[2]},
+      {'A3', 'A2'},
+    );
   });
 
   test('still has the roads of the steps without the further ones', () async {
@@ -227,9 +230,15 @@ void main() {
       [for (final Incident(:id, :startsAt) in busy.incidents) (id, startsAt)],
       [
         ('nights#2027-07-04T19:00:00.000Z', DateTime.utc(2027, 7, 4, 19)),
-        ('nights#2027-12-06T06:30:00.000Z', DateTime.utc(2027, 12, 6, 6, 30)),
+        (
+          'nights#2027-12-06T06:30:00.000Z',
+          DateTime.utc(2027, 12, 6, 6, 30),
+        ),
         // One site, with summer time until this day.
-        ('part 0#2027-10-30T22:00:00.000Z', DateTime.utc(2027, 10, 30, 22)),
+        (
+          'part 0#2027-10-30T22:00:00.000Z',
+          DateTime.utc(2027, 10, 30, 22),
+        ),
       ],
     );
     expect(busy.incidents.first.endsAt, DateTime.utc(2027, 7, 5, 3));

@@ -17,7 +17,11 @@ import 'package:navigation_engine/src/routing/routing_exception.dart';
 /// {@category Elevations}
 abstract class ElevationService extends HttpService {
   /// Sets what all services have in common.
-  const new({super.headers, super.timeout, super.client});
+  const new({
+    super.headers,
+    super.timeout,
+    super.client,
+  });
 
   /// Creates the request for the elevations of [points].
   @protected
@@ -46,16 +50,19 @@ abstract class ElevationService extends HttpService {
       for (var i = 0; i <= parts; i++)
         route.positionAt(route.distance * i / parts),
     ];
-    return send(createRequest(points), (body) {
-      final elevations = readElevations(body);
-      if (elevations.length != points.length) {
-        throw const FormatException('Not one elevation for each point');
-      }
-      final filled = _fillGaps(elevations);
-      return filled == null
-          ? null
-          : ElevationProfile(distance: route.distance, elevations: filled);
-    });
+    return send(
+      createRequest(points),
+      (body) {
+        final elevations = readElevations(body);
+        if (elevations.length != points.length) {
+          throw const FormatException('Not one elevation for each point');
+        }
+        final filled = _fillGaps(elevations);
+        return filled == null
+            ? null
+            : ElevationProfile(distance: route.distance, elevations: filled);
+      },
+    );
   }
 
   /// Draws a straight line over the gaps.
@@ -89,7 +96,12 @@ abstract class ElevationService extends HttpService {
 /// {@category Elevations}
 class ValhallaElevationService extends ElevationService {
   /// Creates the service for a server.
-  const new({required this.url, super.headers, super.timeout, super.client});
+  const new({
+    required this.url,
+    super.headers,
+    super.timeout,
+    super.client,
+  });
 
   /// The address for elevations, such as `https://example.com/height`.
   final Uri url;

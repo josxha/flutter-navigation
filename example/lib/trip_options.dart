@@ -130,7 +130,12 @@ enum ExampleRoute {
     GeoPoint(lat: 45.7967, lon: 6.9690),
   );
 
-  const new(this.label, this.start, this.destination, {this.units = .metric});
+  const new(
+    this.label,
+    this.start,
+    this.destination, {
+    this.units = .metric,
+  });
 
   final String label;
   final GeoPoint start;

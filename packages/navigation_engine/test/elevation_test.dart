@@ -85,13 +85,10 @@ void main() {
     });
 
     test('fills gaps', () async {
-      expect((await send((_) => [null, 10, null, 20, null]))!.elevations, [
-        10,
-        10,
-        15,
-        20,
-        20,
-      ]);
+      expect(
+        (await send((_) => [null, 10, null, 20, null]))!.elevations,
+        [10, 10, 15, 20, 20],
+      );
       expect(await send((count) => List.filled(count, null)), isNull);
     });
 

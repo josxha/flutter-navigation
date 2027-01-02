@@ -301,7 +301,10 @@ class _StartPageState extends State<StartPage> {
     return MapLibreMap(
       options: MapOptions(
         style: _settings.map!.style,
-        initCamera: .position(center: _center.toGeographic(), zoom: 11.5),
+        initCamera: .position(
+          center: _center.toGeographic(),
+          zoom: 11.5,
+        ),
       ),
       onMapCreated: (controller) {
         _map = controller;

@@ -97,7 +97,10 @@ class _DriveViewState extends State<DriveView>
   void initState() {
     super.initState();
     final route = widget.controller.route;
-    _car = Car(position: widget.start, heading: route?.courseAt(0) ?? 0);
+    _car = Car(
+      position: widget.start,
+      heading: route?.courseAt(0) ?? 0,
+    );
     _bearing = _car.heading;
     widget.onLocation(_car.locate(DateTime.now()));
     _ticker.start();

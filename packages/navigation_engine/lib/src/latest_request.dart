@@ -11,7 +11,10 @@ class LatestRequest {
   /// Returns the answer of [request] in a record, or null if it was replaced or
   /// canceled meanwhile. Throws its error, and a [TimeoutException] after
   /// [timeout].
-  Future<(T,)?> run<T>(Future<T> Function() request, {Duration? timeout}) {
+  Future<(T,)?> run<T>(
+    Future<T> Function() request, {
+    Duration? timeout,
+  }) {
     cancel();
     final answer = Completer<(T,)?>();
     Timer? timer;

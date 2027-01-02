@@ -128,7 +128,11 @@ class const InstructionBanner({
     ),
   );
 
-  Widget _instruction(TripState state, {VoidCallback? onTap, String? tapHint}) {
+  Widget _instruction(
+    TripState state, {
+    VoidCallback? onTap,
+    String? tapHint,
+  }) {
     final step = state.step;
     final next = state.nextStep;
     final instruction = state.visualInstruction;

@@ -105,7 +105,11 @@ class _RouteSelectionLayerState extends State<RouteSelectionLayer> {
             _select(alternative);
           },
         ),
-        RouteLineLayer(list: _line, color: style.routeBorderColor, scale: 1.4),
+        RouteLineLayer(
+          list: _line,
+          color: style.routeBorderColor,
+          scale: 1.4,
+        ),
         RouteLineLayer(list: _line, color: style.routeColor),
         for (final (congestion, color) in [
           (Congestion.moderate, style.moderateTrafficColor),

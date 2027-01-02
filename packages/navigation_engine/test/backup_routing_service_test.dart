@@ -24,9 +24,10 @@ void main() {
     expect(asked, [first]);
     first.error = const RoutingException('down', null, 503);
     expect(await routing.requestRoutes(points), [second.route]);
-    expect(await routing.reroute(location(at(0, 0)), [points.last]), [
-      second.route,
-    ]);
+    expect(
+      await routing.reroute(location(at(0, 0)), [points.last]),
+      [second.route],
+    );
     // The first one has a pause.
     expect(asked, [first, first, second, second]);
   });

@@ -703,8 +703,9 @@ void main() {
 
   testWidgets('keeps the direction while the user stands', (tester) async {
     final controller = create()..startFreeDrive(locations.stream);
-    void sendAt(double east, {double? course, double? speed}) =>
-        locations.add(location(at(east, 0), course: course, speed: speed));
+    void sendAt(double east, {double? course, double? speed}) => locations.add(
+      location(at(east, 0), course: course, speed: speed),
+    );
     sendAt(0);
     expect(controller.course, isNull);
     sendAt(10);
@@ -785,7 +786,10 @@ void main() {
       final controller = create(requestRoute: () => result);
       start(controller);
       send(0, 0);
-      expect(await controller.changeWaypoints([stop]), WaypointsChange.noRoute);
+      expect(
+        await controller.changeWaypoints([stop]),
+        WaypointsChange.noRoute,
+      );
       result = Future.error('no connection');
       await expectLater(
         controller.changeWaypoints([stop]),
@@ -1305,7 +1309,10 @@ void main() {
         await tester.pump();
         expect(before, closeTo(150, 1));
         final state = controller.state!;
-        expect(state.durationRemaining, closeTo(updatesTraffic ? 450 : 150, 2));
+        expect(
+          state.durationRemaining,
+          closeTo(updatesTraffic ? 450 : 150, 2),
+        );
         expect(state.distanceOnRoute, closeTo(500, 1));
         expect(state.step.instruction, step);
         expect(controller.alerts, hasLength(updatesTraffic ? 1 : 0));

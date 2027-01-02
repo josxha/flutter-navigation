@@ -364,16 +364,9 @@ void main() {
   test('NavigationLabels formats distances, durations and times', () {
     const metric = NavigationLabels();
     expect(
-      [
-        4,
-        47,
-        120,
-        960,
-        990,
-        1049,
-        9940,
-        12600,
-      ].map((m) => metric.distance(m.toDouble())),
+      [4, 47, 120, 960, 990, 1049, 9940, 12600].map(
+        (m) => metric.distance(m.toDouble()),
+      ),
       ['0 m', '50 m', '120 m', '950 m', '1.0 km', '1.0 km', '9.9 km', '13 km'],
     );
     const imperial = NavigationLabels(units: .imperial);

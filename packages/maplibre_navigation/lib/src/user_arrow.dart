@@ -146,7 +146,9 @@ class _UserArrowState extends State<UserArrow> {
 
   void _update() {
     if (!_hasSource) return;
-    unawaited(_style?.sources.updateGeoJsonData(_id, _data(widget.user.value)));
+    unawaited(
+      _style?.sources.updateGeoJsonData(_id, _data(widget.user.value)),
+    );
   }
 
   GeoJsonData _data(UserPose? user) => .featureCollection(

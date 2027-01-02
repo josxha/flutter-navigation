@@ -51,29 +51,31 @@ RoutingService _createRouting(RouteOptions options) => BackupRoutingService([
     if (server != options.service) _createService(server, options),
 ]);
 
-RoutingService _createService(RoutingServer server, RouteOptions options) =>
-    switch (server) {
-      .valhalla => ValhallaService(
-        url: Uri.https('valhalla1.openstreetmap.de', '/route'),
-        costing: options.mode.valhalla,
-        language: options.language.tag,
-        units: options.units,
-        headers: _headers,
-        timeout: _timeout,
-        cache: _cache,
-        client: _valhallaClient,
-      ),
-      .osrm => OsrmService(
-        url: Uri.https(
-          'routing.openstreetmap.de',
-          '/routed-${options.mode.osrm}/route/v1/driving',
-        ),
-        headers: _headers,
-        timeout: _timeout,
-        cache: _cache,
-        client: _osrmClient,
-      ),
-    };
+RoutingService _createService(
+  RoutingServer server,
+  RouteOptions options,
+) => switch (server) {
+  .valhalla => ValhallaService(
+    url: Uri.https('valhalla1.openstreetmap.de', '/route'),
+    costing: options.mode.valhalla,
+    language: options.language.tag,
+    units: options.units,
+    headers: _headers,
+    timeout: _timeout,
+    cache: _cache,
+    client: _valhallaClient,
+  ),
+  .osrm => OsrmService(
+    url: Uri.https(
+      'routing.openstreetmap.de',
+      '/routed-${options.mode.osrm}/route/v1/driving',
+    ),
+    headers: _headers,
+    timeout: _timeout,
+    cache: _cache,
+    client: _osrmClient,
+  ),
+};
 
 /// Asks for the elevations of routes from any service.
 final elevationService = ValhallaElevationService(

@@ -45,8 +45,9 @@ void main() {
       expect(find.text('North Road'), findsOne);
 
       // The panels are in the area that the overlay says it covers.
-      final free = NavigationOverlay.coveredBy(size)
-          .deflateRect(Offset.zero & size);
+      final free = NavigationOverlay.coveredBy(
+        size,
+      ).deflateRect(Offset.zero & size);
       expect(
         tester.getRect(find.byType(TripProgressBar)).overlaps(free),
         isFalse,
@@ -99,7 +100,10 @@ void main() {
           Directionality(
             textDirection: direction,
             child: MediaQuery(
-              data: MediaQueryData(size: size, textScaler: const .linear(2)),
+              data: MediaQueryData(
+                size: size,
+                textScaler: const .linear(2),
+              ),
               child: NavigationOverlay(
                 controller: controller,
                 onFollowingChanged: (_) {},
@@ -222,7 +226,10 @@ void main() {
         ),
       );
       await show();
-      expect(find.text(const NavigationLabels().waitingForLocation), findsOne);
+      expect(
+        find.text(const NavigationLabels().waitingForLocation),
+        findsOne,
+      );
       expect(
         NavigationOverlay.coveredBy(size, isFreeDrive: true),
         EdgeInsets.zero,

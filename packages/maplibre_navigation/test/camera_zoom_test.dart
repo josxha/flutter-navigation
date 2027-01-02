@@ -64,7 +64,10 @@ void main() {
     );
     expect(zoom.zoomFor(stateOf(annotation: highway), speed: 0), 17);
     // The one of the road, if the device doesn't know it.
-    expect(zoom.zoomFor(stateOf(annotation: highway)), closeTo(16, 0.01));
+    expect(
+      zoom.zoomFor(stateOf(annotation: highway)),
+      closeTo(16, 0.01),
+    );
   });
 
   test('zooms by the speed of the user without a route', () {

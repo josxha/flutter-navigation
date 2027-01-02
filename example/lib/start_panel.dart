@@ -91,7 +91,9 @@ class const StartPanel({
                 if (settings.locationSource == .drive)
                   _Section(
                     title: texts.driveAnywhere,
-                    child: Text(texts.driveHint),
+                    child: Text(
+                      texts.driveHint,
+                    ),
                   ),
                 if (settings.locationSource != .simulation)
                   Padding(
@@ -148,7 +150,9 @@ class const StartPanel({
                         onChanged: onLanguageChanged,
                       ),
                       if (!settings.service.hasVoice)
-                        Text('${settings.service.label} ${texts.noVoice}'),
+                        Text(
+                          '${settings.service.label} ${texts.noVoice}',
+                        ),
                     ],
                   ),
                 ),
@@ -204,7 +208,9 @@ class const StartPanel({
         alignment: .centerLeft,
         child: TextButton.icon(
           onPressed: () => onChanged(
-            settings.copyWith(isAddingStop: !settings.isAddingStop),
+            settings.copyWith(
+              isAddingStop: !settings.isAddingStop,
+            ),
           ),
           icon: Icon(
             settings.isAddingStop
@@ -231,11 +237,13 @@ class const StartPanel({
       contentPadding: const .only(left: 8),
       leading: Icon(point == .start ? Icons.trip_origin : Icons.place),
       title: Text(texts.point(point)),
-      subtitle: Text(switch (coordinate) {
-        _ when isNext => texts.tapHere,
-        final coordinate? => _format(coordinate),
-        null => texts.notChosen,
-      }),
+      subtitle: Text(
+        switch (coordinate) {
+          _ when isNext => texts.tapHere,
+          final coordinate? => _format(coordinate),
+          null => texts.notChosen,
+        },
+      ),
       selected: isNext,
       onTap: () =>
           onChanged(settings.copyWith(nextPoint: point, isAddingStop: false)),
@@ -257,7 +265,10 @@ class const StartPanel({
         label: (service) => service.label,
         onChanged: (service) => onChanged(settings.copyWith(service: service)),
       ),
-      Text(texts.serviceNotice, style: Theme.of(context).textTheme.bodySmall),
+      Text(
+        texts.serviceNotice,
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
       Wrap(
         children: [
           _Link(
@@ -282,14 +293,17 @@ class const StartPanel({
       spacing: 16,
       children: [
         Expanded(
-          child: Text(switch (route) {
-            _ when isLoading => texts.loadingRoute,
-            final route? =>
-              '${labels.duration(.new(seconds: route.duration.round()))} · '
-                  '${labels.distance(route.distance)}',
-            null when settings.points == null => texts.choosePoints,
-            null => texts.noRoute,
-          }, style: Theme.of(context).textTheme.titleMedium),
+          child: Text(
+            switch (route) {
+              _ when isLoading => texts.loadingRoute,
+              final route? =>
+                '${labels.duration(.new(seconds: route.duration.round()))} · '
+                    '${labels.distance(route.distance)}',
+              null when settings.points == null => texts.choosePoints,
+              null => texts.noRoute,
+            },
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
         ),
         FilledButton.icon(
           onPressed: route == null ? null : onStart,
@@ -301,8 +315,10 @@ class const StartPanel({
   }
 }
 
-class const _Section({required final String title, required final Widget child})
-    extends StatelessWidget {
+class const _Section({
+  required final String title,
+  required final Widget child,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const .only(bottom: 20),

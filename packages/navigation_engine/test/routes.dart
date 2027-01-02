@@ -54,7 +54,10 @@ NavigationRoute routeOf(
     waypoints: [
       Waypoint(position: geometry.first, index: 0),
       for (final stop in stops)
-        Waypoint(position: lines[stop].last, index: steps[stop].endIndex),
+        Waypoint(
+          position: lines[stop].last,
+          index: steps[stop].endIndex,
+        ),
       Waypoint(position: geometry.last, index: geometry.length - 1),
     ],
   );

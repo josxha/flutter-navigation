@@ -82,7 +82,9 @@ abstract class HttpRoutingService extends RoutingService {
     double? course,
     int alternatives = 0,
   }) =>
-      cache?.contains(_keyOf(_request(points, course, alternatives), points)) ??
+      cache?.contains(
+        _keyOf(_request(points, course, alternatives), points),
+      ) ??
       false;
 
   @override
