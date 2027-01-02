@@ -45,8 +45,8 @@
   use the class. Checked in January 2027:
     - Mapbox: mobile apps have to use its SDKs (Product Terms, 2.9.1).
     - TomTom: no guidance through each turn without a separate contract (2.1).
-    - Stadia Maps: no navigation with voice on routes that use traffic (30.2.1). The
-      other routes are fine.
+    - Stadia Maps: no navigation with voice or lanes on routes that use traffic, and
+      none on the screen of Android Auto or CarPlay (30.2.1). The other routes are fine.
     - GraphHopper allows navigation software, and MapTiler doesn't exclude it.
 - **MapTiler gets one spoken instruction for each maneuver**, 7 to 15 seconds
   before it, depending on the speed. It

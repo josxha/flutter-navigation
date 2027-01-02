@@ -97,6 +97,11 @@ void main() {
       'waypoints': '0;2',
       'exclude': 'toll',
     });
+    await routing.requestRoutes(const [start, destination], alternatives: 2);
+    expect(
+      requests.last.url.queryParameters,
+      containsPair('alternatives', '2'),
+    );
   });
 
   test('GraphHopperService asks the navigation API', () async {

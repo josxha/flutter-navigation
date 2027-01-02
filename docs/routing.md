@@ -53,8 +53,9 @@ ValhallaService(
 )
 ```
 
-Its [terms](https://stadiamaps.com/terms-of-service) don't allow navigation with voice
-on routes that use traffic. So don't use its profile with traffic.
+Its [terms](https://stadiamaps.com/terms-of-service) (30.2.1) don't allow navigation with
+voice or lanes, or on Android Auto and CarPlay, on routes that use traffic. So don't use a
+`costing` that ends with `_traffic` or `_traffic_premium`.
 
 The free plan of GraphHopper can't start a route in the direction of travel. Pass
 `sendsCourse: false` there, or each new route during a trip fails.
