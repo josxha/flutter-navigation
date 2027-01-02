@@ -1,7 +1,7 @@
 import 'package:meta/meta.dart';
 
-/// A traffic light or a sign that the user has to watch, at a place of the
-/// route.
+/// A traffic light, a sign or a toll booth that the user has to watch, at a
+/// place of the route.
 ///
 /// {@category Traffic and speed limits}
 @immutable
@@ -37,4 +37,7 @@ enum TrafficControlType {
 
   /// A railway crossing.
   railwayCrossing,
+
+  /// A booth where the user stops to pay a toll.
+  tollBooth,
 }

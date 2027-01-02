@@ -18,13 +18,14 @@ sealed class const PositionEstimation() {
 
   /// How many meters from the start of [route] the user is [elapsed] after the
   /// last location, which was at [distance] with [speed] in meters per second.
-  /// Null to stay there.
+  /// Null to stay there. An [isEndless] estimate goes on after the limit.
   @internal
   double? distanceAfter(
     Duration elapsed, {
     required NavigationRoute route,
     required double distance,
     required double speed,
+    bool isEndless = false,
   });
 }
 
@@ -32,7 +33,8 @@ sealed class const PositionEstimation() {
 ///
 /// {@category Navigation}
 final class const LastSpeedEstimation({
-  /// How long to go on. The position stays where it is after that.
+  /// How long to go on. The position stays where it is after that, or at the
+  /// end of the tunnel if the route is in one.
   final Duration maxDuration = const Duration(minutes: 2),
 }) extends PositionEstimation {
   @override
@@ -41,7 +43,8 @@ final class const LastSpeedEstimation({
     required NavigationRoute route,
     required double distance,
     required double speed,
-  }) => distance + speed * _seconds(elapsed, maxDuration);
+    bool isEndless = false,
+  }) => distance + speed * _seconds(elapsed, isEndless ? elapsed : maxDuration);
 }
 
 /// Goes on with the speed that the routing service expects on each road.
@@ -51,7 +54,8 @@ final class const LastSpeedEstimation({
 ///
 /// {@category Navigation}
 final class const RouteSpeedEstimation({
-  /// How long to go on. The position stays where it is after that.
+  /// How long to go on. The position stays where it is after that, or at the
+  /// end of the tunnel if the route is in one.
   final Duration maxDuration = const Duration(minutes: 2),
 }) extends PositionEstimation {
   @override
@@ -60,10 +64,12 @@ final class const RouteSpeedEstimation({
     required NavigationRoute route,
     required double distance,
     required double speed,
+    bool isEndless = false,
   }) => speed < 1 || route.duration <= 0
       ? null
       : route.distanceAfter(
-          route.durationTo(distance) + _seconds(elapsed, maxDuration),
+          route.durationTo(distance) +
+              _seconds(elapsed, isEndless ? elapsed : maxDuration),
         );
 }
 
@@ -77,6 +83,7 @@ final class const NoEstimation() extends PositionEstimation {
     required NavigationRoute route,
     required double distance,
     required double speed,
+    bool isEndless = false,
   }) => null;
 }
 

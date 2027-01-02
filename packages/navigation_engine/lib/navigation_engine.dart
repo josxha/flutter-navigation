@@ -16,6 +16,7 @@ export 'src/position_estimation.dart';
 export 'src/route.dart' hide RouteMatch, RouteParts;
 export 'src/route_alert.dart' hide RouteAlerts;
 export 'src/route_alternative.dart';
+export 'src/route_section.dart';
 export 'src/routing/autobahn_traffic_service.dart';
 export 'src/routing/backup_routing_service.dart';
 export 'src/routing/elevation_service.dart';

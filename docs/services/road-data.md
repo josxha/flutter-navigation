@@ -1,4 +1,4 @@
-# Traffic lights and elevations
+# Road data
 
 What is along the road, for a route of any service.
 
@@ -25,6 +25,30 @@ several for a route over 190 km. Valhalla allows no more at once. You
 can also pass your own, see [other sources](own-data.md).
 
 `controller.trafficControls` has those ahead, with the next one first.
+
+## Tunnels, tolls and borders
+
+Some [services](index.md#routing-services) send more about the roads with the route:
+
+| `NavigationRoute`  | Content                                                                       |
+|--------------------|-------------------------------------------------------------------------------|
+| `sections`         | Where the route is on a motorway, a toll road, a restricted road, a ferry or in a tunnel |
+| `countries`        | Where it enters a country                                                     |
+| `trafficControls`  | The toll booths, next to the traffic lights                                   |
+
+`route.sectionAt(distance, .tunnel)` has the section at a place, and
+`route.countryAt(distance)` the code of the country.
+
+Toll roads include those that need a vignette, such as the motorways in Switzerland.
+
+The widgets use them:
+
+- The list of routes tells about [tolls, ferries and motorways](../navigation/choose-route.md).
+- Toll booths and borders are [alerts](../navigation/alerts-and-voice.md#alerts), and toll booths
+  are on the map too.
+- In a tunnel, there is [no warning](../navigation/alerts-and-voice.md#gps-signal) about the GPS,
+  and the navigation can have [other colors](../navigation/map.md#tunnels).
+- The speed limit has the [sign of the country](../design/widgets.md#speed).
 
 ## Elevations
 

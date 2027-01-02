@@ -35,8 +35,9 @@ covers. Its parts also work on their own, for a layout of yours.
 ## Speed
 
 `Speedometer` shows the speed of the user, and `SpeedLimitSign` the speed limit, if the
-[routing service](../services/index.md#routing-services) sends it. `NavigationStyle` has the sign
-of Europe and the one of the United States as `speedLimitDesign`:
+[routing service](../services/index.md#routing-services) sends it. The overlay uses the sign of the
+United States there, and the one of Europe in all other countries. `NavigationStyle.speedLimitDesign`
+sets one for all:
 
 ![The speed and the speed limit, with both signs](../images/speeds.webp){ width="420" }
 

@@ -5,6 +5,7 @@ import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/off_route_rule.dart';
 import 'package:navigation_engine/src/position_estimation.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/route_section.dart';
 import 'package:navigation_engine/src/trip_state.dart';
 
 /// Follows the user along a route.
@@ -124,7 +125,7 @@ final class NavigationSession {
 
   TripState _estimateAfter(Duration elapsed, _Trip trip) {
     final speed = trip.location.knownSpeed ?? trip.speed;
-    final estimated =
+    double? estimate({bool isEndless = false}) =>
         trip.isOffRoute || speed == null || elapsed <= Duration.zero
         ? null
         : estimation.distanceAfter(
@@ -132,8 +133,14 @@ final class NavigationSession {
             route: _route,
             distance: trip.distance,
             speed: speed,
+            isEndless: isEndless,
           );
+    var estimated = estimate();
     if (estimated == null) return _stateOf(trip, isEstimated: true);
+    // A missing signal is normal there, so the limit doesn't count.
+    if (_route.stretchAt(estimated, .tunnel) case (start: _, :final end)) {
+      estimated = min(end, estimate(isEndless: true)!);
+    }
     final distance = min(_route.distance, estimated);
     return _stateOf(
       trip.copyWith(distance: distance, step: _stepAt(distance, trip.step)),

@@ -15,17 +15,18 @@ NavigationController(
 
 ## Alerts
 
-`controller.alerts` has the traffic jams and incidents ahead. The overlay shows the next
+`controller.alerts` has the traffic jams, incidents, toll booths and borders ahead. The overlay shows the next
 one in place of the name of the road, from 1000 m before it until the user has passed it.
 `alertDistance` changes that, and `NavigationPart.alerts` hides it.
 
 `findAlerts` decides what there is to say about a route. For example, only about
-traffic that stands still, and about places of your own:
+traffic that stands still, toll booths, and places of your own:
 
 ```dart
 NavigationController(
   findAlerts: (route) => [
     ...RouteAlert.trafficOf(route, minCongestion: .severe),
+    ...RouteAlert.tollBoothsOf(route),
     for (final school in schools)
       if (route.distanceOf(school) case final distance?)
         CustomAlert(distance: distance, text: 'School'),
@@ -38,6 +39,10 @@ NavigationController(
 `controller.gpsSignal` is `weak` with inaccurate locations, and `lost` after 10 seconds
 without one while the user was moving. The overlay shows both in place of the name of the
 road. `gpsTimeout` changes the time.
+
+Inside and shortly after a tunnel, the signal is `tunnel` instead, and there is no warning. This
+needs a service that [knows the tunnels](../services/road-data.md#tunnels-tolls-and-borders).
+`expectsTunnels: false` turns it off.
 
 ## Events
 

@@ -8,6 +8,7 @@ Nothing has to come from the service that finds the route:
 | Traffic lights and signs | `requestTrafficControls`, or extend `TrafficControlService`       |
 | Traffic                  | `requestTraffic`, or extend [`TrafficService`](traffic.md)          |
 | Speed limits             | `route.copyWith(annotations: …)`, one for each segment            |
+| Tunnels, toll roads, countries | `route.copyWith(sections: …, countries: …)`                 |
 | Incidents                | `route.copyWith(incidents: …)`                                    |
 | Alerts                   | [`findAlerts`](../navigation/alerts-and-voice.md#alerts)                                 |
 | Elevations               | `ElevationProfile`, or extend `ElevationService`                  |

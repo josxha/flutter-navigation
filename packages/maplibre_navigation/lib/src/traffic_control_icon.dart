@@ -25,6 +25,8 @@ Future<Uint8List> drawTrafficControl(TrafficControlType type) async {
       _drawGiveWay(canvas);
     case .railwayCrossing:
       _drawRailwayCrossing(canvas);
+    case .tollBooth:
+      _drawTollBooth(canvas);
   }
   final picture = recorder.endRecording();
   final pixels = (_size * trafficControlPixelRatio).round();
@@ -98,5 +100,19 @@ void _drawRailwayCrossing(Canvas canvas) {
     canvas
       ..drawLine(const Offset(7, 9), const Offset(25, 23), line)
       ..drawLine(const Offset(25, 9), const Offset(7, 23), line);
+  }
+}
+
+/// A barrier, as the symbol for the currency differs.
+void _drawTollBooth(Canvas canvas) {
+  final sign = RRect.fromLTRBR(3, 3, 29, 29, const .circular(6));
+  final bar = RRect.fromLTRBR(7, 11, 26, 16, const .circular(1.5));
+  canvas
+    ..drawRRect(sign, Paint()..color = _white)
+    ..drawRRect(sign.deflate(1.5), Paint()..color = const Color(0xFF1F5FBF))
+    ..drawRect(const .fromLTRB(8, 10, 12, 25), Paint()..color = _white)
+    ..drawRRect(bar, Paint()..color = _white);
+  for (final left in const [13.0, 19.0]) {
+    canvas.drawRect(.fromLTWH(left, 11, 3, 5), Paint()..color = _red);
   }
 }

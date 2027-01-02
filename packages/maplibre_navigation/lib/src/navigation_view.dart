@@ -5,6 +5,7 @@ import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/src/camera_zoom.dart';
 import 'package:maplibre_navigation/src/conversions.dart';
 import 'package:maplibre_navigation/src/navigation_layer.dart';
+import 'package:maplibre_navigation/src/tunnel_design.dart';
 import 'package:navigation_engine/navigation_engine.dart';
 
 /// The whole screen of a navigation: a map with the route and the user, below
@@ -30,6 +31,10 @@ class const NavigationView({
 
   /// The colors and text styles.
   final NavigationStyle style = const NavigationStyle(),
+
+  /// Another look while the user is in a tunnel. Null to keep the [style] and
+  /// the [mapStyle].
+  final TunnelDesign? tunnelDesign,
 
   /// The texts.
   final NavigationLabels labels = const NavigationLabels(),
@@ -76,6 +81,26 @@ class _NavigationViewState extends State<NavigationView> {
   double _zoomed = 0;
 
   late bool _isFreeDrive = widget.controller.isFreeDrive;
+  late bool _isInTunnel = _checkTunnel();
+
+  bool _checkTunnel() {
+    final NavigationView(:tunnelDesign, :controller) = widget;
+    final state = controller.state;
+    if (tunnelDesign == null || state == null || controller.tunnel == null) {
+      return false;
+    }
+    final (:start, :end) = state.route.stretchAt(
+      state.distanceOnRoute,
+      .tunnel,
+    )!;
+    return end - start >= tunnelDesign.minLength;
+  }
+
+  NavigationStyle get _style =>
+      (_isInTunnel ? widget.tunnelDesign?.style : null) ?? widget.style;
+
+  MapStyle get _mapStyle =>
+      (_isInTunnel ? widget.tunnelDesign?.mapStyle : null) ?? widget.mapStyle;
 
   @override
   void initState() {
@@ -86,6 +111,7 @@ class _NavigationViewState extends State<NavigationView> {
   @override
   void didUpdateWidget(NavigationView old) {
     super.didUpdateWidget(old);
+    _isInTunnel = _checkTunnel();
     if (widget.controller == old.controller) return;
     old.controller.removeListener(_onTrip);
     widget.controller.addListener(_onTrip);
@@ -98,10 +124,15 @@ class _NavigationViewState extends State<NavigationView> {
     super.dispose();
   }
 
-  /// The overlay covers less of the map without a route.
   void _onTrip() {
-    if (widget.controller.isFreeDrive == _isFreeDrive) return;
-    setState(() => _isFreeDrive = !_isFreeDrive);
+    // The overlay covers less of the map without a route.
+    final isFreeDrive = widget.controller.isFreeDrive;
+    final isInTunnel = _checkTunnel();
+    if (isFreeDrive == _isFreeDrive && isInTunnel == _isInTunnel) return;
+    setState(() {
+      _isFreeDrive = isFreeDrive;
+      _isInTunnel = isInTunnel;
+    });
   }
 
   void _setCamera(NavigationCamera camera) => setState(() => _camera = camera);
@@ -144,7 +175,7 @@ class _NavigationViewState extends State<NavigationView> {
         children: [
           MapLibreMap(
             options: MapOptions(
-              style: widget.mapStyle,
+              style: _mapStyle,
               padding: covered,
               initCamera: switch (widget.controller.state?.position ??
                   widget.controller.location?.position ??
@@ -162,7 +193,7 @@ class _NavigationViewState extends State<NavigationView> {
                 controller: widget.controller,
                 camera: _camera,
                 onCameraChanged: _setCamera,
-                style: widget.style,
+                style: _style,
                 labels: widget.labels,
                 zoom: widget.zoom.closerBy(
                   _zoomed,
@@ -178,12 +209,9 @@ class _NavigationViewState extends State<NavigationView> {
               ...widget.mapChildren,
               // The attribution adds the safe area itself.
               SourceAttribution(
-                backgroundColor: widget.style.surfaceColor,
-                iconColor: widget.style.onSurfaceColor,
-                textStyle: widget.style.text(
-                  widget.style.onSurfaceColor,
-                  size: 12,
-                ),
+                backgroundColor: _style.surfaceColor,
+                iconColor: _style.onSurfaceColor,
+                textStyle: _style.text(_style.onSurfaceColor, size: 12),
                 padding: .only(
                   right: 10,
                   bottom:
@@ -202,7 +230,7 @@ class _NavigationViewState extends State<NavigationView> {
                   _setCamera(isFollowing ? .following : .overview),
               onZoom: _zoomBy,
               onEnd: widget.onEnd,
-              style: widget.style,
+              style: _style,
               labels: widget.labels,
               hidden: widget.hidden,
               design: widget.design,

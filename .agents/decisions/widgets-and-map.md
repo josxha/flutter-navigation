@@ -35,6 +35,10 @@
   from another source.
 - **The time decides about incidents when the app asks for the alerts**, not when the route
   arrives. A trip can take hours, and road works start and end meanwhile.
+- **`GpsSignal.tunnel` also covers 200 m after a tunnel**, as a device needs some time to find
+  the signal again.
+- **Toll booths stay when another service sends the traffic controls**, as
+  `ValhallaTrafficControlService` only knows traffic lights.
 - **Events come after the listeners are notified**, so that a callback sees the new state
   everywhere. It can also end the trip, which drops the events after it.
 - **An alert is no instruction.** It has no place in the steps, and can come from another
@@ -62,6 +66,10 @@
   stands still.
 - **The speed is red by the rounded numbers that the user sees.** Otherwise, 50 of 50
   could be red.
+- **The sign of the speed limit follows the country, not the units**, as the driver compares it with
+  those at the road. Only the United States have a sign of their own here.
+- **The name of a country is its code**, as names for all languages would need a big table. An app
+  that has one overrides `NavigationLabels.country`.
 - **The translations are classes in Dart.** The widgets have about 30 short texts.
   ARB files and `intl` would add a dependency and generated code, and each app would
   have to add a delegate. The only number with decimals is a distance.
@@ -103,6 +111,9 @@
   image assets. They stand above their place, to not cover the route.
 - **The circle of the accuracy is a polygon in meters in the source of the arrow**, so that
   it is right at each zoom and pitch, and moves in the same frame.
+- **The dark look in tunnels is off by default and keeps the map**, as a new style needs a
+  connection, which a tunnel may not have. Tunnels below 300 m don't count, or the screen flickers
+  in each underpass.
 - **The arrow of the user is half transparent while the position is estimated.**
 
 ## Example app
@@ -121,6 +132,8 @@
   have none, the autobahns are only in Germany, and nobody should take it for real. It depends on the place only, so that a
   new route has the same traffic on the same road.
 - **The first example is long enough for alternatives**, as Valhalla has none for short routes.
+- **One example goes through the Mont Blanc tunnel**, as it has a toll booth, a long tunnel and a
+  border within 20 km.
 - **The example shows errors in a card that stays until the user closes it**, and no toasts,
   which disappear before one can read them.
 - **The stops of the example are changed in a card with its own button.** Nobody finds a

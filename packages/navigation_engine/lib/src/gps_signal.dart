@@ -9,6 +9,10 @@ enum GpsSignal {
   /// buildings.
   weak,
 
-  /// No locations arrive, such as in a tunnel.
+  /// No locations arrive, such as in a building.
   lost,
+
+  /// The same as [lost] or [weak], but the route is in a tunnel there. So it is
+  /// no reason to worry, and the widgets don't show it.
+  tunnel,
 }

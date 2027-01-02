@@ -13,3 +13,4 @@ export 'src/navigation_view.dart';
 export 'src/route_preview.dart';
 export 'src/route_selection_layer.dart' hide farthestPlace;
 export 'src/traffic_lines.dart';
+export 'src/tunnel_design.dart';

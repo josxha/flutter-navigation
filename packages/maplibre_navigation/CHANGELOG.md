@@ -1,3 +1,8 @@
+## Unreleased
+
+- `TunnelDesign` for other colors or another map in tunnels.
+- Toll booths on the map.
+
 ## 0.1.0-dev.1
 
 - First version with `NavigationView` for a whole screen, and `NavigationLayer` for

@@ -1,3 +1,16 @@
+## Unreleased
+
+- Motorways, toll roads, tunnels, ferries, restricted roads and countries along a route, as
+  `NavigationRoute.sections` and `countries`.
+- Alerts for toll booths and borders.
+- No warning about the GPS in tunnels, and the estimated position goes on up to their end.
+- `RouteList` tells about tolls, ferries and motorways.
+- The lanes of OSRM.
+- The speed limit has the sign of the country. `NavigationStyle.speedLimitDesign` is null by
+  default, which means that.
+- Breaking: `GpsSignal`, `RouteAlert` and `TrafficControlType` have new values, which a `switch`
+  over them needs.
+
 ## 0.1.0-dev.1
 
 - First version with routes in the OSRM format, progress, instructions, off-route,

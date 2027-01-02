@@ -17,7 +17,8 @@ sealed class const RouteAlert({
   /// Where it ends, in meters from the start of the route.
   required final double endDistance,
 }) {
-  /// The traffic jams and incidents of [route], with the next one first.
+  /// The traffic jams, incidents, toll booths and borders of [route], with the
+  /// next one first.
   static List<RouteAlert> of(NavigationRoute route) {
     final traffic = trafficOf(route);
     return [
@@ -27,6 +28,8 @@ sealed class const RouteAlert({
         if (alert.incident.type != .congestion ||
             !traffic.any((other) => other._overlaps(alert)))
           alert,
+      ...tollBoothsOf(route),
+      ...bordersOf(route),
     ]..sort((a, b) => a.distance.compareTo(b.distance));
   }
 
@@ -83,6 +86,38 @@ sealed class const RouteAlert({
         ),
   ];
 
+  /// The places of [route] where the user pays a toll. Booths that are less
+  /// than [maxGap] meters apart are one.
+  static List<TollBoothAlert> tollBoothsOf(
+    NavigationRoute route, {
+    double maxGap = 200,
+  }) {
+    final alerts = <TollBoothAlert>[];
+    final distances = [
+      for (final control in route.trafficControls)
+        if (control.type == .tollBooth) control.distance,
+    ]..sort();
+    for (final distance in distances) {
+      final last = alerts.lastOrNull;
+      if (last != null && distance - last.endDistance < maxGap) {
+        alerts.last = TollBoothAlert(
+          distance: last.distance,
+          endDistance: distance,
+        );
+      } else {
+        alerts.add(TollBoothAlert(distance: distance, endDistance: distance));
+      }
+    }
+    return alerts;
+  }
+
+  /// The places where [route] enters another country.
+  static List<BorderAlert> bordersOf(NavigationRoute route) => [
+    // The first one is the country of the start.
+    for (final country in route.countries.skip(1))
+      BorderAlert(distance: country.distance, countryCode: country.code),
+  ];
+
   bool _overlaps(RouteAlert other) =>
       distance <= other.endDistance && other.distance <= endDistance;
 
@@ -117,6 +152,35 @@ final class const IncidentAlert({
   @override
   bool _isSame(RouteAlert other) =>
       other is IncidentAlert && other.incident.id == incident.id;
+}
+
+/// Toll booths ahead.
+///
+/// {@category Traffic and speed limits}
+final class const TollBoothAlert({
+  required super.distance,
+  required super.endDistance,
+}) extends RouteAlert {
+  @override
+  bool _isSame(RouteAlert other) => other is TollBoothAlert && _overlaps(other);
+}
+
+/// The border of another country ahead.
+///
+/// {@category Traffic and speed limits}
+final class const BorderAlert({
+  required super.distance,
+
+  /// The code of the country that the user enters, such as `CH`.
+  required final String countryCode,
+}) extends RouteAlert {
+  this : super(endDistance: distance);
+
+  @override
+  bool _isSame(RouteAlert other) =>
+      other is BorderAlert &&
+      other.countryCode == countryCode &&
+      _overlaps(other);
 }
 
 /// Anything else, from your own data.
@@ -194,6 +258,14 @@ class RouteAlerts {
         distance: distance,
         endDistance: endDistance,
         text: text,
+      ),
+      TollBoothAlert() => TollBoothAlert(
+        distance: distance,
+        endDistance: endDistance,
+      ),
+      BorderAlert(:final countryCode) => BorderAlert(
+        distance: distance,
+        countryCode: countryCode,
       ),
       IncidentAlert() => alert,
     };

@@ -5,6 +5,7 @@ import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/osrm.dart';
+import 'package:navigation_engine/src/route_section.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/traffic_control.dart';
@@ -26,6 +27,8 @@ final class NavigationRoute {
     this.annotations = const [],
     this.incidents = const [],
     this.trafficControls = const [],
+    this.sections = const [],
+    this.countries = const [],
   }) {
     if (geometry.length < 2) {
       throw ArgumentError.value(geometry, 'geometry', 'needs two points');
@@ -89,6 +92,8 @@ final class NavigationRoute {
     List<SegmentAnnotation>? annotations,
     List<Incident>? incidents,
     List<TrafficControl>? trafficControls,
+    List<RouteSection>? sections,
+    List<RouteCountry>? countries,
   }) => NavigationRoute(
     geometry: geometry,
     steps: steps ?? this.steps,
@@ -96,6 +101,8 @@ final class NavigationRoute {
     annotations: annotations ?? this.annotations,
     incidents: incidents ?? this.incidents,
     trafficControls: trafficControls ?? this.trafficControls,
+    sections: sections ?? this.sections,
+    countries: countries ?? this.countries,
   );
 
   /// Whether this is [other] with other data, such as after [copyWith]: the
@@ -123,6 +130,14 @@ final class NavigationRoute {
   /// The traffic lights and signs in any order, if they come with the route.
   /// For others, the controller has `requestTrafficControls`.
   final List<TrafficControl> trafficControls;
+
+  /// The tunnels, toll roads, motorways, ferries and restricted roads in order,
+  /// if the service sends them. Those of different types can overlap.
+  final List<RouteSection> sections;
+
+  /// The countries in order, if the service sends them. The first one is the
+  /// country of the start.
+  final List<RouteCountry> countries;
 
   /// The distance from the start to each point of [geometry].
   late final List<double> _distances = _sum(

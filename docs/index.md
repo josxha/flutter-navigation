@@ -16,7 +16,7 @@ Windows, Linux and web.
   [choice](navigation/choose-route.md) before the trip, and a
   [new route](navigation/controller.md#a-new-route) after a wrong turn.
 - **Knows the road**: speed limits, [traffic](services/traffic.md),
-  [traffic lights and elevations](services/road-data.md).
+  [traffic lights, tunnels, tolls and elevations](services/road-data.md).
 - **Looks like your app**: [colors and own widgets](design/customize.md), and
   [8 languages](design/languages.md).
 

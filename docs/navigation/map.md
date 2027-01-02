@@ -50,6 +50,22 @@ With [traffic](../services/traffic.md), the route shows it in other colors:
 The map shows the [traffic lights and signs](../services/road-data.md#traffic-lights-and-signs) ahead
 of the user from the zoom 13.5 on.
 
+## Tunnels
+
+`tunnelDesign` changes the look while the user is in a tunnel, which is off by default. Without
+options, the widgets and the route get dark colors in tunnels of at least 300 m:
+
+```dart
+NavigationView(
+  controller: controller,
+  mapStyle: myMap,
+  tunnelDesign: const TunnelDesign(mapStyle: myDarkMap),
+)
+```
+
+A map needs a connection to load another style, so leave out the `mapStyle` if the tunnels have
+none. The [routing service](../services/road-data.md#tunnels-tolls-and-borders) has to know the tunnels.
+
 ## Accuracy
 
 A circle around the user shows how accurate the location is. Hide it with

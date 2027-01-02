@@ -6,6 +6,7 @@ import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/route_alert.dart';
+import 'package:navigation_engine/src/route_section.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/widgets/translated_labels.dart';
 
@@ -227,6 +228,8 @@ class const NavigationLabels({
       .otherNews => incident.description ?? this.incident(.miscellaneous),
       final type => this.incident(type),
     },
+    TollBoothAlert() => tollBooth,
+    BorderAlert(:final countryCode) => border(country(countryCode)),
     CustomAlert(:final text) => text,
   };
 
@@ -248,6 +251,25 @@ class const NavigationLabels({
     .roadHazard => 'Hazard on the road',
     .weather => 'Bad weather',
     .massTransit || .miscellaneous || .otherNews => 'Disruption',
+  };
+
+  /// The text of an [alert] for toll booths.
+  String get tollBooth => 'Toll booth';
+
+  /// The text of an [alert] for the border of a [country].
+  String border(String country) => 'Border ($country)';
+
+  /// The name of the country with this [code], such as `CH`. By default, it is
+  /// the code.
+  String country(String code) => code;
+
+  /// The note that a route has a section of this [type].
+  String section(RouteSectionType type) => switch (type) {
+    .motorway => 'Motorway',
+    .toll => 'Tolls',
+    .tunnel => 'Tunnel',
+    .ferry => 'Ferry',
+    .restricted => 'Restricted road',
   };
 
   /// Shown before the first location.

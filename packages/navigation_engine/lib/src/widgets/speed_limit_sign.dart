@@ -11,7 +11,14 @@ enum SpeedLimitDesign {
   vienna,
 
   /// A white rectangle, as in the United States.
-  unitedStates,
+  unitedStates;
+
+  /// The design of the country with this [code] in ISO 3166-1 alpha-2, such as
+  /// `US`. Without a [code], it is [vienna].
+  static SpeedLimitDesign forCountry(String? code) =>
+      const {'US', 'AS', 'GU', 'MP', 'PR', 'VI'}.contains(code)
+      ? unitedStates
+      : vienna;
 }
 
 /// A traffic sign with the speed limit of a road.
@@ -24,7 +31,8 @@ class const SpeedLimitSign({
   super.key,
 
   /// The colors and text styles, with the
-  /// [NavigationStyle.speedLimitDesign].
+  /// [NavigationStyle.speedLimitDesign]. Without one, it is
+  /// [SpeedLimitDesign.vienna].
   final NavigationStyle style = const NavigationStyle(),
 
   /// The texts, and the units of the speed.
@@ -46,7 +54,7 @@ class const SpeedLimitSign({
       excludeSemantics: true,
       // A sign has one size, so its text doesn't scale.
       child: MediaQuery.withNoTextScaling(
-        child: switch (style.speedLimitDesign) {
+        child: switch (style.speedLimitDesign ?? .vienna) {
           .unitedStates => _buildUnitedStates(speed),
           .vienna => _buildVienna(speed),
         },
