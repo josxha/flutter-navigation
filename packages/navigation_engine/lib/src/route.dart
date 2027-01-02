@@ -143,13 +143,16 @@ final class NavigationRoute {
 
   /// The time in seconds that the first [distance] meters take.
   double durationTo(double distance) =>
-      _convert(distance, _distances, _durations);
+      convert(distance, _distances, _durations);
 
   /// How far the user gets in [seconds], in meters.
   double distanceAfter(double seconds) =>
-      _convert(seconds, _durations, _distances);
+      convert(seconds, _durations, _distances);
 
-  static double _convert(double value, List<double> from, List<double> to) {
+  /// The value of [to] at the place where [from] has [value]. Both grow from
+  /// point to point.
+  @internal
+  static double convert(double value, List<double> from, List<double> to) {
     final i = _segment(from, value);
     final length = from[i + 1] - from[i];
     final t = length == 0 ? 0.0 : ((value - from[i]) / length).clamp(0.0, 1.0);

@@ -295,4 +295,42 @@ void main() {
       6,
     );
   });
+
+  test('simulates a drive within the speed limits', () {
+    SegmentAnnotation limit(Object? maxspeed) =>
+        SegmentAnnotation({'maxspeed': maxspeed});
+    // The service expects 10 m/s everywhere, and the first 50 m allow 5.
+    final route = routeOf(
+      [
+        [at(0, 0), at(0, 50), at(0, 100), at(0, 150)],
+      ],
+      annotations: [
+        limit({'speed': 18, 'unit': 'km/h'}),
+        limit({'speed': 72, 'unit': 'km/h'}),
+        limit({'none': true}),
+      ],
+    );
+    List<(int, int)> drive({required bool followsSpeedLimits}) => [
+      for (final location in SimulatedDrive(
+        route,
+        interval: const Duration(seconds: 3),
+        followsSpeedLimits: followsSpeedLimits,
+      ).locations(start: start))
+        (
+          location.position.distanceTo(at(0, 0)).round(),
+          location.speed!.round(),
+        ),
+    ];
+    expect(drive(followsSpeedLimits: true), [
+      (0, 5),
+      (15, 5),
+      (30, 5),
+      (45, 5),
+      (70, 10),
+      (100, 10),
+      (130, 7),
+      (150, 0),
+    ]);
+    expect(drive(followsSpeedLimits: false).first, (0, 10));
+  });
 }
