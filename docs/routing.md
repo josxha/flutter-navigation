@@ -210,7 +210,7 @@ one of the alternatives. Without a connection, `requestRoute` can return an empt
 keep the route.
 
 For the map, download the area around the route with the
-[OfflineManager](https://maplibre.org/flutter-maplibre/offline/) of `maplibre`, which is
+[OfflineManager](https://maplibre.org/flutter-maplibre/docs/offline/) of `maplibre`, which is
 not on web.
 
 ## Errors
