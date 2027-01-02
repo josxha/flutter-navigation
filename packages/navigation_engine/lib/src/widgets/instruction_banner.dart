@@ -144,16 +144,18 @@ class const InstructionBanner({
         : sub != null && sub.lanes.isNotEmpty
         ? sub.lanes
         : content?.lanes ?? const <Lane>[];
-    final details =
-        instruction?.secondary?.text ??
-        switch (next) {
-          RouteStep(
-            maneuverType: .roundabout || .rotary,
-            :final roundaboutExit?,
-          ) =>
-            labels.roundaboutExit(roundaboutExit),
-          _ => null,
-        };
+    final secondary = instruction?.secondary?.text;
+    // Valhalla sends the name of the road in both for some steps.
+    final details = secondary != null && secondary != content?.text
+        ? secondary
+        : switch (next) {
+            RouteStep(
+              maneuverType: .roundabout || .rotary,
+              :final roundaboutExit?,
+            ) =>
+              labels.roundaboutExit(roundaboutExit),
+            _ => null,
+          };
     // Screen readers say it whenever it changes. So the distance is not in it.
     final announcement = [
       labels.announcement(content, next),

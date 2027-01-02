@@ -68,6 +68,21 @@
 - **The times of reports come from their German text.** The fields only have the start, and
   not for works at night, which have several times. A closure without a start
   and with a text that we can't read is left out, as it would close the road all day.
+- **All autobahns of a route come from `trace_attributes`.** Valhalla joins two of them in one
+  step with the number of the first, and a list of where each autobahn is would need updates.
+  It is an optional function, as it costs a request per route and OSRM doesn't need it.
+- **Nearest road, order of stops and track matching are classes of their own**, as not every
+  routing service has them, and an app can use another server for them.
+- **The legs of a matched track are joined by us.** Each location is a stop otherwise. OSRM can
+  do it with `waypoints`, but refuses the request if the track has a gap. Points that the
+  best order of stops only passes through need the same.
+- **A turn where two legs meet comes from the angle of the line**, as no service sends one
+  there.
+- **A track is thinned out by distance and sent without times.** The locations of a user who
+  stands tell nothing, and the times could only split the track.
+- **A long track is sent in parts that share a location**, as servers limit the locations
+  and the distance. The alternative is fewer locations, and OSRM then lost up to a quarter
+  of the track.
 - **Lines are compared every 100 m, and can be elsewhere for 300 m.** Reports are up to
   65 km long and a route can use any part of them, and where lanes split, some points are
   on the other ones.

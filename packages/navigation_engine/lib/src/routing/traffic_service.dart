@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/routing/http_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
 
 /// Adds the current traffic to a route, which can be from another service.
@@ -12,22 +13,13 @@ import 'package:navigation_engine/src/routing/routing_exception.dart';
 /// Use [AutobahnTrafficService], or extend this class for another service.
 ///
 /// {@category Traffic and speed limits}
-abstract class TrafficService {
+abstract class TrafficService extends HttpService {
   /// Sets what all services have in common.
   const new({
-    this.headers = const {},
-    this.timeout = const Duration(seconds: 20),
-    this.client,
+    super.headers,
+    super.timeout,
+    super.client,
   });
-
-  /// Further headers of each request, such as an API key.
-  final Map<String, String> headers;
-
-  /// How long to wait for the server, for each request.
-  final Duration timeout;
-
-  /// Sends the requests. Without it, each request has a client of its own.
-  final http.Client? client;
 
   /// Returns [route] with the traffic, the incidents and the delays, see
   /// [NavigationRoute.copyWith]. The route must have no traffic of this service

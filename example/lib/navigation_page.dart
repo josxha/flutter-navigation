@@ -107,10 +107,8 @@ class _NavigationPageState extends State<NavigationPage> {
   Future<List<TrafficControl>> _requestTrafficControls(
     NavigationRoute route,
   ) async {
-    // The servers are for light use, and take one request per second.
+    // The servers are for light use.
     if (route.distance > 100000) return const [];
-    await Future<void>.delayed(const .new(seconds: 1));
-    if (!mounted || !route.hasLineOf(_controller.route)) return const [];
     try {
       return await createTrafficControlService(
         widget.options.mode,

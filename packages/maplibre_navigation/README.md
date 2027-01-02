@@ -13,8 +13,9 @@ for Flutter.
 **In development.** There is no release yet.
 
 <p>
-  <img src="../../docs/images/terrain.webp" width="176" alt="Navigation on imagery with 3D terrain">
-  <img src="../../docs/images/wide.webp" width="541" alt="Navigation on a wide screen">
+  <img src="../../docs/images/preview.webp" width="140" alt="Three routes to choose from, with the elevations">
+  <img src="../../docs/images/terrain.webp" width="140" alt="Navigation on imagery with 3D terrain">
+  <img src="../../docs/images/wide.webp" width="431" alt="Navigation on a wide screen">
 </p>
 
 - The route, and an arrow that glides along the road

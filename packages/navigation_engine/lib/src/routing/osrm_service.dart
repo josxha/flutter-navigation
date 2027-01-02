@@ -1,4 +1,5 @@
 import 'package:http/http.dart' as http;
+import 'package:navigation_engine/src/osrm.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/http_routing_service.dart';
 
@@ -36,34 +37,21 @@ class OsrmService extends HttpRoutingService {
     required int? course,
     required int alternatives,
   }) {
-    final coordinates = [
-      for (final RoutePoint(:position) in points)
-        '${position.lon},${position.lat}',
-    ].join(';');
     final last = points.length - 1;
     final stops = [
       for (final (i, point) in points.indexed)
         if (i == 0 || i == last || point.isStop) i,
     ];
-    return http.Request(
-      'GET',
-      url.replace(
-        pathSegments: [
-          ...url.pathSegments.where((segment) => segment.isNotEmpty),
-          coordinates,
-        ],
-        queryParameters: {
-          ...url.queryParameters,
-          'steps': 'true',
-          'overview': 'false',
-          'geometries': 'polyline6',
-          'annotations': 'duration',
-          if (alternatives > 0) 'alternatives': '$alternatives',
-          if (course != null) 'bearings': '$course,60${';' * last}',
-          if (stops.length < points.length) 'waypoints': stops.join(';'),
-          ...parameters,
-        },
-      ),
+    return createOsrmRequest(
+      url,
+      [for (final point in points) point.position],
+      {
+        ...osrmRouteParameters,
+        if (alternatives > 0) 'alternatives': '$alternatives',
+        if (course != null) 'bearings': '$course,60${';' * last}',
+        if (stops.length < points.length) 'waypoints': stops.join(';'),
+        ...parameters,
+      },
     );
   }
 }

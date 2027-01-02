@@ -5,8 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/routing/road_number_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/send_request.dart';
 import 'package:navigation_engine/src/routing/traffic_service.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/traffic_report.dart';
@@ -33,8 +33,9 @@ enum AutobahnReport {
 /// Adds the traffic jams, road works, closures and warnings of the autobahns in
 /// Germany, from the API of the Autobahn GmbH.
 ///
-/// It needs no key. The descriptions are in German. The route needs the numbers
-/// of its roads, see [RouteStep.roadNumber], which OSRM and Valhalla send.
+/// It needs no key. The descriptions are in German. The route needs the
+/// numbers of its roads, see [RouteStep.roadNumber], which OSRM and Valhalla
+/// send. Those of Valhalla can miss some, see [requestRoadNumbers].
 ///
 /// {@category Traffic and speed limits}
 class AutobahnTrafficService extends TrafficService {
@@ -43,6 +44,7 @@ class AutobahnTrafficService extends TrafficService {
     Uri? url,
     this.reports = const {.roadworks, .closures, .warnings},
     this.maxAge = const Duration(minutes: 1),
+    this.requestRoadNumbers,
     super.headers,
     super.timeout,
     super.client,
@@ -58,18 +60,38 @@ class AutobahnTrafficService extends TrafficService {
   /// same trip.
   final Duration maxAge;
 
+  /// Requests the numbers of further roads on a route, once for each route,
+  /// such as [ValhallaRoadNumberService.requestRoadNumbers]. Names and other
+  /// roads in the answer don't matter. Without it, only those of the steps
+  /// count.
+  final Future<Iterable<String>> Function(NavigationRoute route)?
+  requestRoadNumbers;
+
+  /// The answers of [requestRoadNumbers] for the line of a route.
+  final _roadNumbers = Expando<Future<Iterable<String>>>();
+
   final _answers = <Uri, (DateTime, Future<List<TrafficReport>>)>{};
 
   static final _number = RegExp(r'^A ?(\d+[a-z]?)$');
 
   @override
   Future<NavigationRoute> addTraffic(NavigationRoute route) async {
+    // Other countries have an A 1 too.
+    if (!route.geometry.any(_isNearGermany)) return route;
+    (Object, StackTrace)? error;
+    var further = const Iterable<String>.empty();
+    try {
+      further = await _requestRoadNumbers(route);
+    } on Exception catch (exception, trace) {
+      // The roads of the steps are still useful.
+      error = (exception, trace);
+    }
     final roads = {
-      // Other countries have an A 1 too.
-      if (route.geometry.any(_isNearGermany))
-        for (final step in route.steps)
-          for (final number in step.roadNumber?.split(';') ?? const <String>[])
-            ?_number.firstMatch(number.trim())?[1],
+      for (final number in [
+        for (final step in route.steps) ...?step.roadNumber?.split(';'),
+        ...further,
+      ])
+        ?_number.firstMatch(number.trim())?[1],
     };
     final answers = await Future.wait([
       for (final road in roads)
@@ -82,7 +104,7 @@ class AutobahnTrafficService extends TrafficService {
     ]);
     final loaded = answers.whereType<List<TrafficReport>>().toList();
     if (loaded.isEmpty) {
-      if (answers.firstOrNull case (
+      if (answers.firstOrNull ?? error case (
         final Object error,
         final StackTrace trace,
       )) {
@@ -90,6 +112,19 @@ class AutobahnTrafficService extends TrafficService {
       }
     }
     return addTrafficReports(route, [for (final list in loaded) ...list]);
+  }
+
+  Future<Iterable<String>> _requestRoadNumbers(NavigationRoute route) async {
+    final request = requestRoadNumbers;
+    if (request == null) return const [];
+    final answer = _roadNumbers[route.geometry] ??= request(route);
+    try {
+      return await answer;
+    } on Exception {
+      // Try again the next time.
+      _roadNumbers[route.geometry] = null;
+      rethrow;
+    }
   }
 
   static bool _isNearGermany(GeoPoint point) =>
@@ -125,11 +160,9 @@ class AutobahnTrafficService extends TrafficService {
     String road,
   ) async {
     try {
-      return await sendRequest(
-        http.Request('GET', address)..headers.addAll(headers),
-        client: client,
-        timeout: timeout,
-        read: (body) => _readReports(body, kind, road),
+      return await send(
+        http.Request('GET', address),
+        (body) => _readReports(body, kind, road),
       );
     } on RoutingException catch (error) {
       // There is no such autobahn.

@@ -81,6 +81,37 @@ void main() {
     expect(find.text('Your destination'), findsOne);
   });
 
+  testWidgets('InstructionBanner shows the same text only once', (
+    tester,
+  ) async {
+    const content = InstructionContent(text: 'Bay Street');
+    final route = NavigationRoute(
+      geometry: [at(0, 0), at(0, 500), at(500, 500)],
+      steps: const [
+        RouteStep(
+          startIndex: 0,
+          endIndex: 1,
+          duration: 9,
+          visualInstructions: [
+            VisualInstruction(
+              distanceBeforeManeuver: 500,
+              primary: content,
+              secondary: content,
+            ),
+          ],
+        ),
+        RouteStep(startIndex: 1, endIndex: 2, duration: 9),
+      ],
+    );
+    await pump(
+      tester,
+      InstructionBanner(
+        state: NavigationSession(route).update(location(at(0, 0))),
+      ),
+    );
+    expect(find.text('Bay Street'), findsOne);
+  });
+
   testWidgets('InstructionBanner announces the maneuver without the distance', (
     tester,
   ) async {

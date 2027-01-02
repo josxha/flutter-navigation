@@ -6,8 +6,8 @@ import 'package:meta/meta.dart';
 import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/osrm.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/routing/http_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/send_request.dart';
 import 'package:navigation_engine/src/traffic_control.dart';
 
 /// Requests the traffic lights and signs along a route, which can be from
@@ -17,27 +17,18 @@ import 'package:navigation_engine/src/traffic_control.dart';
 /// service.
 ///
 /// {@category Traffic and speed limits}
-abstract class TrafficControlService {
+abstract class TrafficControlService extends HttpService {
   /// Sets what all services have in common.
   const new({
-    this.headers = const {},
-    this.timeout = const Duration(seconds: 20),
+    super.headers,
+    super.timeout,
     this.maxRequestDistance = double.infinity,
-    this.client,
+    super.client,
   }) : assert(maxRequestDistance > 0, 'There would be no requests');
-
-  /// Further headers of each request, such as an API key.
-  final Map<String, String> headers;
-
-  /// How long to wait for the server, for each request.
-  final Duration timeout;
 
   /// How many meters of a route to send at once. A longer route needs several
   /// requests, one after the other.
   final double maxRequestDistance;
-
-  /// Sends the requests. Without it, each request has a client of its own.
-  final http.Client? client;
 
   /// How close the parts of one junction are to each other, in meters.
   static const _junctionSize = 30;
@@ -70,25 +61,15 @@ abstract class TrafficControlService {
     NavigationRoute route,
   ) async {
     final found = <TrafficControl>[];
-    final last = route.geometry.length - 1;
-    for (var start = 0; start < last;) {
+    for (final (start, end) in route.partsOf(maxRequestDistance)) {
       final startDistance = route.distanceAt(start);
-      var end = start + 1;
-      while (end < last &&
-          route.distanceAt(end + 1) - startDistance <= maxRequestDistance) {
-        end++;
-      }
       found.addAll(
-        await sendRequest(
-          createRequest(route.geometry.sublist(start, end + 1))
-            ..headers.addAll(headers),
-          client: client,
-          timeout: timeout,
-          read: (body) =>
+        await send(
+          createRequest(route.geometry.sublist(start, end + 1)),
+          (body) =>
               readTrafficControls(body, route, startDistance: startDistance),
         ),
       );
-      start = end;
     }
     found.sort((a, b) => a.distance.compareTo(b.distance));
     final previous = <TrafficControlType, double>{};
