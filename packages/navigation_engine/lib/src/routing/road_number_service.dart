@@ -2,12 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:meta/meta.dart';
 import 'package:navigation_engine/src/osrm.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/autobahn_traffic_service.dart';
+import 'package:navigation_engine/src/routing/http_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/send_request.dart';
 
 /// Requests the names and numbers of all roads along a route, which can be from
 /// another service, from a
@@ -19,27 +18,27 @@ import 'package:navigation_engine/src/routing/send_request.dart';
 /// to an [AutobahnTrafficService] for the traffic on all of them.
 ///
 /// {@category Traffic and speed limits}
-@immutable
-class const ValhallaRoadNumberService({
+class ValhallaRoadNumberService extends HttpService {
+  /// Creates the service for a server.
+  const new({
+    required this.url,
+    required this.costing,
+    this.maxRequestDistance = 190000,
+    super.headers,
+    super.timeout,
+    super.client,
+  }) : assert(maxRequestDistance > 0, 'There would be no requests');
+
   /// The address, such as `https://example.com/trace_attributes`.
-  required final Uri url,
+  final Uri url;
 
   /// How the user travels, as for the route.
-  required final String costing,
-
-  /// Further headers of each request, such as an API key.
-  final Map<String, String> headers = const {},
-
-  /// How long to wait for the server, for each request.
-  final Duration timeout = const Duration(seconds: 20),
+  final String costing;
 
   /// How many meters of a route to send at once. Valhalla allows 200 km by
   /// default.
-  final double maxRequestDistance = 190000,
+  final double maxRequestDistance;
 
-  /// Sends the requests. Without it, each request has a client of its own.
-  final http.Client? client,
-}) {
   /// Requests the roads along [route], such as `{A 2, E 34, Ruhrstraße}`.
   ///
   /// Throws a [RoutingException] if the service sends an error or its response
@@ -47,10 +46,9 @@ class const ValhallaRoadNumberService({
   /// connection.
   Future<Set<String>> requestRoadNumbers(NavigationRoute route) async => {
     for (final (start, end) in route.partsOf(maxRequestDistance))
-      ...await sendRequest(
+      ...await send(
         // Without the content type of JSON, as in the service for routes.
         http.Request('POST', url)
-          ..headers.addAll(headers)
           ..body = jsonEncode({
             'encoded_polyline': encodePolyline(
               route.geometry.sublist(start, end + 1),
@@ -62,9 +60,7 @@ class const ValhallaRoadNumberService({
               'attributes': ['edge.names'],
             },
           }),
-        client: client,
-        timeout: timeout,
-        read: _readNames,
+        _readNames,
       ),
   };
 

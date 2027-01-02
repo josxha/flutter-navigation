@@ -5,8 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
 import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/osrm.dart';
+import 'package:navigation_engine/src/routing/http_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/send_request.dart';
 import 'package:navigation_engine/src/routing/valhalla_service.dart';
 
 /// The place on a road that is closest to another place.
@@ -31,22 +31,13 @@ class const NearestRoad({
 /// class for another service.
 ///
 /// {@category Routing services}
-abstract class NearestRoadService {
+abstract class NearestRoadService extends HttpService {
   /// Sets what all services have in common.
   const new({
-    this.headers = const {},
-    this.timeout = const Duration(seconds: 20),
-    this.client,
+    super.headers,
+    super.timeout,
+    super.client,
   });
-
-  /// Further headers of each request, such as an API key.
-  final Map<String, String> headers;
-
-  /// How long to wait for the server.
-  final Duration timeout;
-
-  /// Sends the requests. Without it, each request has a client of its own.
-  final http.Client? client;
 
   /// Creates the request for the road next to [position].
   @protected
@@ -67,11 +58,9 @@ abstract class NearestRoadService {
   /// connection.
   Future<NearestRoad?> findNearestRoad(GeoPoint position) async {
     try {
-      return await sendRequest(
-        createRequest(position)..headers.addAll(headers),
-        client: client,
-        timeout: timeout,
-        read: (body) => readRoad(body, position),
+      return await send(
+        createRequest(position),
+        (body) => readRoad(body, position),
       );
     } on RoutingException catch (error) {
       if (error.isNoRoute) return null;

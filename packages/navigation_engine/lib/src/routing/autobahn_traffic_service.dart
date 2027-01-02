@@ -7,7 +7,6 @@ import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/road_number_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/send_request.dart';
 import 'package:navigation_engine/src/routing/traffic_service.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/traffic_report.dart';
@@ -69,7 +68,7 @@ class AutobahnTrafficService extends TrafficService {
   requestRoadNumbers;
 
   /// The answers of [requestRoadNumbers] for the line of a route.
-  final _roadNumbers = Expando<Iterable<String>>();
+  final _roadNumbers = Expando<Future<Iterable<String>>>();
 
   final _answers = <Uri, (DateTime, Future<List<TrafficReport>>)>{};
 
@@ -118,7 +117,14 @@ class AutobahnTrafficService extends TrafficService {
   Future<Iterable<String>> _requestRoadNumbers(NavigationRoute route) async {
     final request = requestRoadNumbers;
     if (request == null) return const [];
-    return _roadNumbers[route.geometry] ??= await request(route);
+    final answer = _roadNumbers[route.geometry] ??= request(route);
+    try {
+      return await answer;
+    } on Exception {
+      // Try again the next time.
+      _roadNumbers[route.geometry] = null;
+      rethrow;
+    }
   }
 
   static bool _isNearGermany(GeoPoint point) =>
@@ -154,11 +160,9 @@ class AutobahnTrafficService extends TrafficService {
     String road,
   ) async {
     try {
-      return await sendRequest(
-        http.Request('GET', address)..headers.addAll(headers),
-        client: client,
-        timeout: timeout,
-        read: (body) => _readReports(body, kind, road),
+      return await send(
+        http.Request('GET', address),
+        (body) => _readReports(body, kind, road),
       );
     } on RoutingException catch (error) {
       // There is no such autobahn.

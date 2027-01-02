@@ -10,7 +10,6 @@ import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/stop_order_service.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/traffic_control.dart';
 
@@ -59,56 +58,109 @@ List<NavigationRoute> readOsrmResponse(
   ],
 );
 
-/// Reads a route at [key] over [count] stops, which the service has ordered.
-/// The waypoints are in the order of the request.
+/// Reads a route at [key] over [points], which the service has ordered. The
+/// waypoints are in the order of the request.
 @internal
-OrderedRoute readOsrmTrip(String response, String key, int count) =>
-    _readResponse(response, (json) {
-      final waypoints = json.objects('waypoints');
-      final places = [
-        for (final waypoint in waypoints)
-          (waypoint['waypoint_index']! as num).toInt(),
+({NavigationRoute route, List<int> order}) readOsrmTrip(
+  String response,
+  String key,
+  List<RoutePoint> points,
+) => _readResponse(response, (json) {
+  final waypoints = json.objects('waypoints');
+  final places = [
+    for (final waypoint in waypoints)
+      (waypoint['waypoint_index']! as num).toInt(),
+  ];
+  final count = points.length;
+  final order = [for (var i = 0; i < count; i++) places.indexOf(i)];
+  final trips = json.objects(key);
+  if (trips.isEmpty) {
+    throw const RoutingException('The service returned no route', 'NoRoute');
+  }
+  final legs = trips.first.objects('legs');
+  if (trips.length > 1 ||
+      places.length != count ||
+      order.contains(-1) ||
+      legs.length != count - 1) {
+    throw const FormatException('The route does not have all stops');
+  }
+  final sorted = [for (final i in order) points[i]];
+  // The services make a stop of each point.
+  final joined = <_Json>[];
+  var start = 0;
+  for (var i = 0; i < legs.length; i++) {
+    if (i < legs.length - 1 && !sorted[i + 1].isStop) continue;
+    joined.add(_joinLegs(legs.sublist(start, i + 1)));
+    start = i + 1;
+  }
+  return (
+    route: _readRoute(
+      {'legs': joined},
+      [for (final i in order) waypoints[i]],
+      sorted,
+      6,
+    ),
+    order: List.unmodifiable(order),
+  );
+});
+
+/// Reads the routes along a track, each from its first to its last location.
+/// Each of the [responses] is for a part of the track, in order.
+@internal
+List<NavigationRoute> readOsrmMatchings(List<String> responses) {
+  final matchings = <({List<_Json> legs, _Json first, _Json last})>[];
+  for (final response in responses) {
+    final part = _readResponse(response, (json) {
+      final tracepoints = (json['tracepoints']! as List).cast<_Json?>();
+      return [
+        for (final (i, matching) in json.objects('matchings').indexed)
+          if ([
+                for (final place in tracepoints)
+                  if (place?['matchings_index'] == i) place!,
+              ]
+              case final places)
+            (
+              legs: matching.objects('legs'),
+              first: places.first,
+              last: places.last,
+            ),
       ];
-      final order = [for (var i = 0; i < count; i++) places.indexOf(i)];
-      final trips = json.objects(key);
-      if (trips.isEmpty) {
-        throw const RoutingException(
-          'The service returned no route',
-          'NoRoute',
-        );
-      }
-      if (trips.length > 1 || places.length != count || order.contains(-1)) {
-        throw const FormatException('The route does not have all stops');
-      }
-      return OrderedRoute(
-        route: _readRoute(
-          trips.single,
-          [for (final i in order) waypoints[i]],
+    });
+    // The first location is the last one of the part before.
+    if ((matchings.lastOrNull, part.firstOrNull)
+        case (
+          final before?,
+          final after?,
+        )
+        when _startsAtEnd(before.last, after.first)) {
+      matchings.last = (
+        legs: [...before.legs, ...after.legs],
+        first: before.first,
+        last: after.last,
+      );
+      part.removeAt(0);
+    }
+    matchings.addAll(part);
+  }
+  return List.unmodifiable([
+    for (final (:legs, :first, :last) in matchings)
+      if (_joinLegs(legs) case final leg when !_isPoint(leg))
+        _readRoute(
+          {
+            'legs': [leg],
+          },
+          [first, last],
           null,
           6,
         ),
-        order: List.unmodifiable(order),
-      );
-    });
+  ]);
+}
 
-/// Reads the routes along a track, each from its first to its last location.
-@internal
-List<NavigationRoute> readOsrmMatchings(String response) =>
-    _readResponse(response, (json) {
-      final tracepoints = (json['tracepoints']! as List).cast<_Json?>();
-      final routes = <NavigationRoute>[];
-      for (final (i, matching) in json.objects('matchings').indexed) {
-        final places = [
-          for (final place in tracepoints)
-            if (place?['matchings_index'] == i) place!,
-        ];
-        final joined = _joinLegs(matching);
-        // The user stood all the time.
-        if (_isPoint(joined)) continue;
-        routes.add(_readRoute(joined, [places.first, places.last], null, 6));
-      }
-      return List.unmodifiable(routes);
-    });
+/// The roads next to the same location can differ a bit.
+bool _startsAtEnd(_Json last, _Json first) {
+  GeoPoint position(_Json place) => _readPosition(place['location']! as List);
+  return position(last).distanceTo(position(first)) < 30;
+}
 
 /// Reads the places on roads from a response.
 @internal
@@ -124,77 +176,144 @@ List<({GeoPoint position, String? name})> readOsrmWaypoints(String response) =>
       ],
     );
 
-bool _isPoint(_Json matching) {
-  final points = {
-    for (final leg in matching.objects('legs'))
+/// Whether the user stood all the time.
+bool _isPoint(_Json leg) =>
+    {
       for (final step in leg.objects('steps'))
         ...decodePolyline(step['geometry']! as String, 6),
-  };
-  return points.length < 2;
-}
+    }.length <
+    2;
 
-/// Makes one leg of all legs of [matching]. OSRM has one between each two
-/// locations of a track, as if the user stopped at all of them.
-_Json _joinLegs(_Json matching) {
-  final legs = matching.objects('legs');
-  if (legs.length < 2) return matching;
-  final steps = <_Json>[];
-  final durations = <Object?>[];
+/// Makes one leg of all [legs]. Services send one between each two locations
+/// of a track, as if the user stopped at all of them.
+_Json _joinLegs(List<_Json> legs) {
+  if (legs.length == 1) return legs.single;
+  final steps = <_JoinedStep>[];
+  final annotations = <String, List<Object?>>{};
+  var segments = 0;
   for (final (i, leg) in legs.indexed) {
-    final legSteps = leg.objects('steps');
-    for (final (j, step) in legSteps.indexed) {
-      // The arrival at a location on the way.
-      if (j == legSteps.length - 1 && i < legs.length - 1) continue;
-      final previous = steps.lastOrNull;
-      if (j > 0 || previous == null) {
-        steps.add(step);
-      } else if (previous['name'] == step['name'] &&
-          previous['ref'] == step['ref']) {
-        steps.last = _joinSteps(previous, step);
-      } else {
-        steps.add({
-          ...step,
-          'maneuver': {
-            ...step['maneuver']! as _Json,
-            'type': 'new name',
-            'modifier': 'straight',
-          },
-        });
+    // Without the arrival at a location on the way.
+    final all = leg.objects('steps');
+    final legSteps = [
+      for (final step in all.take(all.length - (i < legs.length - 1 ? 1 : 0)))
+        _JoinedStep(step),
+    ];
+    if ((steps.lastOrNull, legSteps.firstOrNull) case (
+      final before?,
+      final first?,
+    )) {
+      if (first.line.firstOrNull != before.line.lastOrNull) {
+        // The line between them, without a value.
+        segments++;
+      }
+      if (before.join(first)) legSteps.removeAt(0);
+    }
+    if (leg['annotation'] case final _Json json) {
+      for (final MapEntry(:key, :value) in json.entries) {
+        if (value is! List) continue;
+        // Too few or too many would move the ones after them.
+        (annotations[key] ??= [])
+          ..length = segments
+          ..addAll(value);
       }
     }
-    if (leg['annotation'] case {'duration': final List<Object?> values}) {
-      durations.addAll(values);
+    for (final step in all.take(all.length - 1)) {
+      segments += max(
+        0,
+        decodePolyline(step['geometry']! as String, 6).length - 1,
+      );
     }
+    steps.addAll(legSteps);
   }
   return {
-    'legs': [
-      <String, Object?>{
-        'steps': steps,
-        'annotation': <String, Object?>{'duration': durations},
-      },
-    ],
+    'steps': [for (final step in steps) step.toJson()],
+    'annotation': annotations,
   };
 }
 
-_Json _joinSteps(_Json first, _Json second) {
-  num sumOf(String key) => (first[key]! as num) + (second[key]! as num);
-  List<GeoPoint> lineOf(_Json step) =>
-      decodePolyline(step['geometry']! as String, 6);
-  final line = lineOf(first);
-  final next = lineOf(second);
-  return {
-    ...first,
-    'distance': sumOf('distance'),
-    'duration': sumOf('duration'),
-    'geometry': encodePolyline([
-      ...line,
-      ...line.lastOrNull == next.firstOrNull ? next.skip(1) : next,
-    ]),
-    'intersections': [
-      ...first.objects('intersections'),
+/// A step that grows while legs are joined.
+class _JoinedStep(_Json json) {
+  final _Json _json = {...json};
+  final List<GeoPoint> line = decodePolyline(json['geometry']! as String, 6);
+  final List<_Json> _intersections = [...json.objects('intersections')];
+
+  _Json toJson() => {
+    ..._json,
+    'geometry': encodePolyline(line),
+    'intersections': _intersections,
+  };
+
+  /// Adds [next], the first step of the next leg, and returns true. Returns
+  /// false if it stays a step, as there is a turn or another road.
+  bool join(_JoinedStep next) {
+    final turn = _turnTo(next.line);
+    // A bend of the same road is no turn.
+    final isSameRoad =
+        _json.text('name') == next._json.text('name') &&
+        (_json.text('name') != null || _json['ref'] == next._json['ref']) &&
+        turn.abs() < 45;
+    final gap = line.isNotEmpty && line.last != next.line.firstOrNull
+        ? [line.last]
+        : const <GeoPoint>[];
+    final voices = [
+      for (final voice in next._json.objects('voiceInstructions'))
+        // "Drive north" at the start of a leg.
+        if ((voice['distanceAlongGeometry']! as num) <
+            (next._json['distance']! as num) - 1)
+          voice,
+    ];
+    if (next._json.containsKey('voiceInstructions')) {
+      next._json['voiceInstructions'] = voices;
+    }
+    if (isSameRoad || next.line.toSet().length < 2) {
+      for (final key in const ['distance', 'duration']) {
+        _json[key] = (_json[key]! as num) + (next._json[key]! as num);
+      }
+      // Those of this step are for the arrival.
+      for (final key in const ['bannerInstructions', 'voiceInstructions']) {
+        if (next._json[key] case final value?) _json[key] = value;
+      }
+      line.addAll(gap.isEmpty ? next.line.skip(1) : next.line);
       // The first one is the place of the location.
-      ...second.objects('intersections').skip(1),
-    ],
+      _intersections.addAll(next._intersections.skip(1));
+      return true;
+    }
+    next.line.insertAll(0, gap);
+    next._json['maneuver'] = {
+      ...next._json['maneuver']! as _Json,
+      'type': turn.abs() < 20 ? 'new name' : 'turn',
+      'modifier': _modifierFor(turn),
+    }..remove('instruction');
+    _json
+      ..remove('bannerInstructions')
+      ..remove('voiceInstructions');
+    return false;
+  }
+
+  /// The degrees between the end of this line and the start of [next], to the
+  /// right if they are positive. Zero if one of them is too short to tell, as
+  /// the turn is then in the step before or after it.
+  double _turnTo(List<GeoPoint> next) {
+    if (line.isEmpty || next.isEmpty) return 0;
+    final (end, start) = (line.last, next.first);
+    GeoPoint? farFrom(GeoPoint point, Iterable<GeoPoint> points) =>
+        points.where((other) => other.distanceTo(point) >= 1).firstOrNull;
+    final from = farFrom(end, line.reversed);
+    final to = farFrom(start, next);
+    if (from == null || to == null) return 0;
+    return (start.courseTo(to) - from.courseTo(end) + 540) % 360 - 180;
+  }
+}
+
+/// The name of a turn, as OSRM has them.
+String _modifierFor(double turn) {
+  final side = turn < 0 ? 'left' : 'right';
+  return switch (turn.abs()) {
+    < 20 => 'straight',
+    < 60 => 'slight $side',
+    < 120 => side,
+    < 165 => 'sharp $side',
+    _ => 'uturn',
   };
 }
 

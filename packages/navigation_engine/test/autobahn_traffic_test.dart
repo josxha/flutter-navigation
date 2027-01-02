@@ -115,7 +115,7 @@ void main() {
         return ['A 2', 'A 3', 'B 8', 'Ruhrstraße'];
       },
     );
-    await service.addTraffic(route);
+    await Future.wait([service.addTraffic(route), service.addTraffic(route)]);
     await service.addTraffic(route);
     expect(calls, 1);
     expect(

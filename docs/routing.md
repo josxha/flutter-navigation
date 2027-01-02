@@ -65,9 +65,9 @@ and the names of the roads, but there is no voice.
 
 ## Best order of stops
 
-`OsrmStopOrderService` and `ValhallaStopOrderService` find the shortest order of many stops.
+`OsrmStopOrderService` and `ValhallaStopOrderService` find the fastest order of many stops.
 The first and the last point stay where they are. Use the same place for both for a round
-trip.
+trip. From 10 points on, OSRM only estimates the best order.
 
 ```dart
 final service = OsrmStopOrderService(
@@ -119,9 +119,11 @@ final routes = await service.matchTrack(recording.locations);
 There are several routes if the track has gaps, and none if it follows no roads. A route can
 be started like any other, to drive the same way again.
 
-A server limits the number of locations. The service leaves out some of a longer track, so
-that `maxLocations` are left. The public server of OSRM takes only about 10. For OSRM, the
-address ends with `/match/v1/driving`.
+The service sends one location every 30 m, and a long track in parts of `maxLocations`, one
+request after the other. The public server of OSRM only takes about 10 at once. A larger
+`spacing` needs fewer requests, but then the service can miss roads, or an end of the track.
+Compare the length of the routes with the trip. For OSRM, the address ends with
+`/match/v1/driving`.
 
 ## Elevations
 

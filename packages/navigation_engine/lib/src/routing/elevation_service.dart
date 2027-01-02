@@ -7,30 +7,21 @@ import 'package:meta/meta.dart';
 import 'package:navigation_engine/src/elevation_profile.dart';
 import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/routing/http_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/send_request.dart';
 
 /// Requests the elevations of a route.
 ///
 /// Use [ValhallaElevationService], or extend this class for another service.
 ///
 /// {@category Elevations}
-abstract class ElevationService {
+abstract class ElevationService extends HttpService {
   /// Sets what all services have in common.
   const new({
-    this.headers = const {},
-    this.timeout = const Duration(seconds: 20),
-    this.client,
+    super.headers,
+    super.timeout,
+    super.client,
   });
-
-  /// Further headers of each request, such as an API key.
-  final Map<String, String> headers;
-
-  /// How long to wait for the server.
-  final Duration timeout;
-
-  /// Sends the requests. Without it, each request has a client of its own.
-  final http.Client? client;
 
   /// Creates the request for the elevations of [points].
   @protected
@@ -59,11 +50,9 @@ abstract class ElevationService {
       for (var i = 0; i <= parts; i++)
         route.positionAt(route.distance * i / parts),
     ];
-    return sendRequest(
-      createRequest(points)..headers.addAll(headers),
-      client: client,
-      timeout: timeout,
-      read: (body) {
+    return send(
+      createRequest(points),
+      (body) {
         final elevations = readElevations(body);
         if (elevations.length != points.length) {
           throw const FormatException('Not one elevation for each point');

@@ -100,11 +100,14 @@ class _StartPageState extends State<StartPage> {
     final source = _settings.traffic;
     final service = source.service;
     if (routes.isEmpty || service == null) return;
+    bool isOld() =>
+        !mounted || routes != _routes || source != _settings.traffic;
     try {
-      final busy = [
-        for (final route in routes) await service.addTraffic(route),
-      ];
-      if (!mounted || routes != _routes || source != _settings.traffic) return;
+      final busy = <NavigationRoute>[];
+      for (final route in routes) {
+        busy.add(await service.addTraffic(route));
+        if (isOld()) return;
+      }
       setState(() => _busyRoutes = busy);
     } on Object catch (error) {
       if (mounted) _showMessage('$error');
@@ -125,7 +128,7 @@ class _StartPageState extends State<StartPage> {
     });
     if (points != null) {
       final routing = routingFor(settings.options);
-      // The servers take one request per second.
+      // The user can change several options, one after the other.
       if (!settings.isBundled && !routing.isCached(points, alternatives: 2)) {
         await Future<void>.delayed(const .new(seconds: 1));
       }
@@ -160,7 +163,7 @@ class _StartPageState extends State<StartPage> {
 
   Future<void> _loadElevations(NavigationRoute route) async {
     try {
-      // The servers take one request per second.
+      // The user can select several routes, one after the other.
       await Future<void>.delayed(const .new(seconds: 1));
       if (route != _route) return;
       final elevations = await elevationService.requestProfile(route);

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -87,7 +88,7 @@ void main() {
             },
           ],
         }),
-      ).matchTrack(track([0, 20, 50, 100]));
+      ).matchTrack(track([0, 30, 60, 100]));
       final route = routes.single;
       // The arrival has the last point twice, as in every route of OSRM.
       expect(route.geometry, [a, b, c, d, d].map(isAt));
@@ -147,38 +148,226 @@ void main() {
       );
     });
 
-    test('is thinned out', () async {
-      Future<List<double>> sent(Iterable<double> north, {int max = 5}) async {
-        requests.clear();
-        await OsrmTrackMatchingService(
-          url: url('match/v1/driving'),
-          maxLocations: max,
-          client: answer({'code': 'NoMatch', 'message': 'None'}, status: 400),
-        ).matchTrack(track(north));
-        if (requests.isEmpty) return const [];
-        return [
-          for (final pair in requests.single.url.pathSegments.last.split(';'))
-            (double.parse(pair.split(',').last) - at(0, 0).lat) *
-                (1000 / (at(0, 1000).lat - at(0, 0).lat)),
-        ];
-      }
+    /// How far to the north the locations of each request are.
+    Future<List<List<double>>> sent(
+      List<DeviceLocation> track, {
+      int maxLocations = 100,
+      double maxRequestDistance = double.infinity,
+    }) async {
+      requests.clear();
+      await OsrmTrackMatchingService(
+        url: url('match/v1/driving'),
+        maxLocations: maxLocations,
+        maxRequestDistance: maxRequestDistance,
+        client: answer({'code': 'NoMatch', 'message': 'None'}, status: 400),
+      ).matchTrack(track);
+      return [
+        for (final request in requests)
+          [
+            for (final pair in request.url.pathSegments.last.split(';'))
+              ((double.parse(pair.split(',').last) - at(0, 0).lat) *
+                      1000 /
+                      (at(0, 1000).lat - at(0, 0).lat))
+                  .roundToDouble(),
+          ],
+      ];
+    }
 
-      final all = await sent([for (var i = 0.0; i <= 1000; i++) i]);
-      expect(all, hasLength(5));
-      expect(all.first, 0);
-      expect(all.last, closeTo(1000, 0.1));
-      expect(all[3], closeTo(750, 5));
-      // The user stands for a while.
+    test('is thinned out', () async {
+      expect(await sent(track([for (var i = 0.0; i <= 100; i++) i])), [
+        [0, 30, 60, 100],
+      ]);
+      // The user stands for a while, and the GPS has noise.
+      final random = Random(1);
+      double noise() => random.nextDouble() * 8 - 4;
+      final standing = await sent([
+        location(at(0, 0)),
+        for (var i = 0; i < 600; i++) location(at(noise(), 50 + noise())),
+        location(at(0, 100)),
+      ]);
+      expect(standing.single, hasLength(3));
+      expect(await sent(track([0, 4])), [
+        [0, 4],
+      ]);
+      expect(await sent(track([0])), isEmpty);
+      expect(await sent(track([0, 0])), isEmpty);
+      expect(await sent([]), isEmpty);
+    });
+
+    test('is sent in parts', () async {
+      final long = track([for (var i = 0.0; i <= 240; i += 40) i]);
+      expect(await sent(long, maxLocations: 3), [
+        [0, 40, 80],
+        [80, 120, 160],
+        [160, 200, 240],
+      ]);
+      expect(await sent(long, maxRequestDistance: 130), [
+        [0, 40, 80, 120],
+        [120, 160, 200, 240],
+      ]);
+      // The user took a ferry, for example.
+      expect(await sent(track([0, 50, 900, 950]), maxRequestDistance: 130), [
+        [0, 50],
+        [900, 950],
+      ]);
+    });
+
+    test('is one route if its parts fit', () async {
+      var lat = 0.0;
+      // The roads for the same location can differ.
+      var gap = 0.0;
+      Future<List<NavigationRoute>> match() => ValhallaTrackMatchingService(
+        url: url('trace_route'),
+        maxLocations: 2,
+        client: MockClient((_) async {
+          final (from, to) = (at(0, lat), at(0, lat + 50 - gap));
+          lat += 50;
+          return http.Response(
+            jsonEncode({
+              'code': 'Ok',
+              'tracepoints': [place(from, matching: 0), place(to, matching: 0)],
+              'matchings': [
+                {
+                  'legs': [
+                    {
+                      ...leg([
+                        {
+                          ...step([from, to], type: 'depart'),
+                          'bannerInstructions': <Object?>[
+                            {
+                              'distanceAlongGeometry': 10,
+                              'primary': {'text': 'Arrive $lat'},
+                            },
+                          ],
+                          'voiceInstructions': <Object?>[
+                            for (final distance in [10, 5])
+                              {
+                                'distanceAlongGeometry': distance,
+                                'announcement': '$distance, $lat',
+                              },
+                          ],
+                        },
+                        step([to, to], type: 'arrive'),
+                      ]),
+                      'annotation': {
+                        'speed': [lat],
+                      },
+                    },
+                  ],
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      ).matchTrack(track([0, 50, 100]));
+
+      final route = (await match()).single;
+      expect(route.steps, hasLength(2));
       expect(
-        await sent([0, 0, 0, 1, 50, 50, 51, 100, 100], max: 9),
+        route.steps.first.visualInstructions.single.primary.text,
+        'Arrive 100.0',
+      );
+      // Without the one for the start of the second part.
+      expect(
+        [for (final text in route.steps.first.spokenInstructions) text.text],
+        ['5, 100.0'],
+      );
+      expect(
+        [for (final part in route.annotations) part.speed],
         [
-          for (final north in [0, 50, 100]) closeTo(north, 0.1),
+          50,
+          100,
+          null,
         ],
       );
-      expect(await sent([0, 4]), [0, closeTo(4, 0.1)]);
-      expect(await sent([0]), isEmpty);
-      expect(await sent([0, 0]), isEmpty);
-      expect(await sent([]), isEmpty);
+
+      (lat, gap) = (0, 10);
+      final bridged = (await match()).single;
+      expect(
+        [for (final part in bridged.annotations) part.speed],
+        [
+          50,
+          null,
+          100,
+          null,
+        ],
+      );
+      (lat, gap) = (0, 40);
+      expect(await match(), hasLength(2));
+    });
+
+    test('has the turns at a location', () async {
+      Future<(ManeuverType?, ManeuverModifier?)?> turn(
+        GeoPoint to, {
+        String name = 'B street',
+      }) async {
+        final (a, b) = (at(0, 0), at(0, 50));
+        final routes = await OsrmTrackMatchingService(
+          url: url('match/v1/driving'),
+          client: answer({
+            'code': 'Ok',
+            'tracepoints': [
+              for (final point in [a, b, to]) place(point, matching: 0),
+            ],
+            'matchings': [
+              {
+                'legs': [
+                  leg([
+                    step([a, b], type: 'depart'),
+                    step([b, b], type: 'arrive'),
+                  ]),
+                  leg([
+                    step([b, to], type: 'depart', name: name),
+                    step([to, to], type: 'arrive', name: name),
+                  ]),
+                ],
+              },
+            ],
+          }),
+        ).matchTrack(track([0, 50, 100]));
+        final steps = routes.single.steps;
+        if (steps.length == 2) return null;
+        final RouteStep(:maneuverType, :maneuverModifier) = steps[1];
+        return (maneuverType, maneuverModifier);
+      }
+
+      expect(await turn(at(50, 50)), (
+        ManeuverType.turn,
+        ManeuverModifier.right,
+      ));
+      expect(await turn(at(-50, 50), name: 'A street'), (
+        ManeuverType.turn,
+        ManeuverModifier.left,
+      ));
+      expect(await turn(at(-20, 80)), (
+        ManeuverType.turn,
+        ManeuverModifier.slightLeft,
+      ));
+      expect(await turn(at(50, 0)), (
+        ManeuverType.turn,
+        ManeuverModifier.sharpRight,
+      ));
+      expect(await turn(at(0, 0), name: 'A street'), (
+        ManeuverType.turn,
+        ManeuverModifier.uTurn,
+      ));
+      expect(await turn(at(0, 100)), (
+        ManeuverType.newName,
+        ManeuverModifier.straight,
+      ));
+      expect(await turn(at(-20, 80), name: 'A street'), isNull);
+    });
+
+    test('limits the radius', () async {
+      await OsrmTrackMatchingService(
+        url: url('match/v1/driving'),
+        client: answer({'code': 'NoMatch'}, status: 400),
+      ).matchTrack([
+        for (final (i, accuracy) in [2.0, 12.4, 200.0, double.nan].indexed)
+          location(at(0, i * 50), accuracy: accuracy),
+      ]);
+      expect(requests.single.url.queryParameters['radiuses'], '5;12;40;40');
     });
 
     test('throws other errors', () async {
@@ -308,6 +497,33 @@ void main() {
       expect(sentJson()['locations'], hasLength(4));
       expect(sentJson()['language'], 'de-DE');
       expect(requests.single.headers['X-Key'], '1');
+    });
+
+    test('can be points that the route only passes through', () async {
+      final OrderedRoute(:route) =
+          await ValhallaStopOrderService(
+            url: url('optimized_route'),
+            client: answer(trip('routes')),
+          ).requestBestOrder([
+            points[0],
+            points[1],
+            RoutePoint(position: c, isStop: false),
+            points[3],
+          ]);
+      expect(
+        [for (final stop in route.waypoints) stop.isStop],
+        [true, false, true, true],
+      );
+      expect(
+        [for (final step in route.steps) step.maneuverType],
+        [
+          ManeuverType.depart,
+          ManeuverType.arrive,
+          ManeuverType.depart,
+          ManeuverType.arrive,
+        ],
+      );
+      expect(route.waypoints[1].index, 1);
     });
 
     test('throw if the answer does not fit', () async {

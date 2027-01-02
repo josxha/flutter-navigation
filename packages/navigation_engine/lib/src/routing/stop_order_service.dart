@@ -6,9 +6,9 @@ import 'package:meta/meta.dart';
 import 'package:navigation_engine/src/distance_units.dart';
 import 'package:navigation_engine/src/osrm.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/routing/http_service.dart';
 import 'package:navigation_engine/src/routing/osrm_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/send_request.dart';
 import 'package:navigation_engine/src/routing/valhalla_service.dart';
 
 /// A route over stops in their best order.
@@ -30,22 +30,13 @@ class const OrderedRoute({
 /// class for another service.
 ///
 /// {@category Routing services}
-abstract class StopOrderService {
+abstract class StopOrderService extends HttpService {
   /// Sets what all services have in common.
   const new({
-    this.headers = const {},
-    this.timeout = const Duration(seconds: 20),
-    this.client,
+    super.headers,
+    super.timeout,
+    super.client,
   });
-
-  /// Further headers of each request, such as an API key.
-  final Map<String, String> headers;
-
-  /// How long to wait for the server.
-  final Duration timeout;
-
-  /// Sends the requests. Without it, each request has a client of its own.
-  final http.Client? client;
 
   /// Creates the request for a route from the first of the [points] to the last
   /// one, and over the others in any order.
@@ -61,7 +52,8 @@ abstract class StopOrderService {
 
   /// Requests the fastest route that starts at the first of the [points], ends
   /// at the last one, and visits the others in any order. For a round trip, use
-  /// the same place for both ends.
+  /// the same place for both ends. The route only passes through those that are
+  /// no stop, see [RoutePoint.isStop].
   ///
   /// Throws a [RoutingException] if the service finds no route or its response
   /// is not valid, a [TimeoutException], or an [http.ClientException] without a
@@ -70,17 +62,21 @@ abstract class StopOrderService {
     if (points.length < 2) {
       throw ArgumentError.value(points, 'points', 'needs two points');
     }
-    return sendRequest(
-      createRequest(points)..headers.addAll(headers),
-      client: client,
-      timeout: timeout,
-      read: (body) => readRoute(body, points),
+    return send(
+      createRequest(points),
+      (body) => readRoute(body, points),
     );
   }
 }
 
+OrderedRoute _readTrip(String body, String key, List<RoutePoint> points) {
+  final (:route, :order) = readOsrmTrip(body, key, points);
+  return OrderedRoute(route: route, order: order);
+}
+
 /// Orders stops with the `trip` service of an
-/// [OSRM](https://project-osrm.org/) server.
+/// [OSRM](https://project-osrm.org/) server. From 10 points on, OSRM only
+/// estimates the best order.
 ///
 /// {@category Routing services}
 class OsrmStopOrderService extends StopOrderService {
@@ -115,7 +111,7 @@ class OsrmStopOrderService extends StopOrderService {
 
   @override
   OrderedRoute readRoute(String body, List<RoutePoint> points) =>
-      readOsrmTrip(body, 'trips', points.length);
+      _readTrip(body, 'trips', points);
 }
 
 /// Orders stops with the `optimized_route` service of a
@@ -167,5 +163,5 @@ class ValhallaStopOrderService extends StopOrderService {
 
   @override
   OrderedRoute readRoute(String body, List<RoutePoint> points) =>
-      readOsrmTrip(body, 'routes', points.length);
+      _readTrip(body, 'routes', points);
 }

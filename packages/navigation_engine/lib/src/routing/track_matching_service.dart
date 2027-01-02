@@ -8,9 +8,9 @@ import 'package:navigation_engine/src/device_location.dart';
 import 'package:navigation_engine/src/distance_units.dart';
 import 'package:navigation_engine/src/osrm.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/routing/http_service.dart';
 import 'package:navigation_engine/src/routing/osrm_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/send_request.dart';
 import 'package:navigation_engine/src/routing/valhalla_service.dart';
 import 'package:navigation_engine/src/trip_recording.dart';
 
@@ -21,41 +21,44 @@ import 'package:navigation_engine/src/trip_recording.dart';
 /// this class for another service.
 ///
 /// {@category Routing services}
-abstract class TrackMatchingService {
+abstract class TrackMatchingService extends HttpService {
   /// Sets what all services have in common.
   const new({
     required this.maxLocations,
-    this.headers = const {},
-    this.timeout = const Duration(seconds: 20),
-    this.client,
-  }) : assert(maxLocations >= 2, 'A track needs two locations');
+    this.maxRequestDistance = double.infinity,
+    this.spacing = 30,
+    super.headers,
+    super.timeout,
+    super.client,
+  }) : assert(maxLocations >= 2, 'A track needs two locations'),
+       assert(maxRequestDistance > 0, 'There would be no requests');
 
-  /// How many locations the service takes at most. From a longer track, it gets
-  /// this many with about the same distance between them.
+  /// How many locations to send at once. A longer track needs several requests,
+  /// one after the other.
   final int maxLocations;
 
-  /// Further headers of each request, such as an API key.
-  final Map<String, String> headers;
+  /// How many meters of a track to send at once.
+  final double maxRequestDistance;
 
-  /// How long to wait for the server.
-  final Duration timeout;
-
-  /// Sends the requests. Without it, each request has a client of its own.
-  final http.Client? client;
-
-  /// Locations that are closer to each other tell nothing new, in meters.
-  static const _minSpacing = 10.0;
+  /// The distance between the locations to send, in meters. The ones between
+  /// them are left out, also while the user stands.
+  ///
+  /// With a larger one, there are fewer requests, but the service can miss
+  /// roads and the ends of the track.
+  final double spacing;
 
   /// Creates the request for the roads of [track].
   @protected
   http.Request createRequest(List<DeviceLocation> track);
 
-  /// Reads the routes along the track from the [body] of a response.
+  /// Reads the routes along the track from the [bodies] of the responses, one
+  /// for each part of the track that has roads. A part starts at the location
+  /// where the one before ends, so connect the routes there.
   ///
-  /// Throw a [RoutingException] if it has an error instead, and a
-  /// [FormatException] if it is not valid.
+  /// Throw a [RoutingException] if one has an error instead, and a
+  /// [FormatException] if one is not valid.
   @protected
-  List<NavigationRoute> readRoutes(String body);
+  List<NavigationRoute> readRoutes(List<String> bodies);
 
   /// Requests the routes along [track], which has the locations in the order of
   /// their time. There are several routes if parts of it can't be connected,
@@ -65,51 +68,72 @@ abstract class TrackMatchingService {
   /// is not valid, a [TimeoutException], or an [http.ClientException] without a
   /// connection.
   Future<List<NavigationRoute>> matchTrack(List<DeviceLocation> track) async {
-    final locations = _thinOut(track);
-    if (locations.length < 2) return const [];
-    try {
-      return await sendRequest(
-        createRequest(locations)..headers.addAll(headers),
-        client: client,
-        timeout: timeout,
-        read: readRoutes,
-      );
-    } on RoutingException catch (error) {
-      if (error.isNoRoute || _noMatch.contains(error.code)) return const [];
-      rethrow;
+    final bodies = <String>[];
+    for (final part in _split(_thinOut(track))) {
+      try {
+        bodies.add(
+          await send(createRequest(part), (body) {
+            // For its errors. A part can have no roads.
+            readRoutes([body]);
+            return body;
+          }),
+        );
+      } on RoutingException catch (error) {
+        if (!error.isNoRoute && !_noMatch.contains(error.code)) rethrow;
+      }
     }
+    return readRoutes(bodies);
   }
 
   /// The codes of OSRM, and of Valhalla with and without the format of OSRM.
   static const _noMatch = {'NoMatch', '442', '443', '444'};
 
+  /// Compares with the last one that is kept, as the noise of the GPS would add
+  /// up while the user stands.
   List<DeviceLocation> _thinOut(List<DeviceLocation> track) {
     if (track.isEmpty) return const [];
-    var length = 0.0;
-    for (var i = 1; i < track.length; i++) {
-      length += track[i - 1].position.distanceTo(track[i].position);
-    }
-    final spacing = max(_minSpacing, length / (maxLocations - 1));
     final kept = [track.first];
-    var since = 0.0;
-    for (var i = 1; i < track.length; i++) {
-      since += track[i - 1].position.distanceTo(track[i].position);
-      if (since < spacing) continue;
-      since = 0;
-      kept.add(track[i]);
+    for (final location in track) {
+      if (location.position.distanceTo(kept.last.position) >= spacing) {
+        kept.add(location);
+      }
     }
-    if (!identical(kept.last, track.last)) {
-      // The end counts more than the one before it.
-      final isFull = kept.length >= maxLocations || since < _minSpacing;
-      if (isFull && kept.length > 1) kept.removeLast();
-      if (track.last.position != kept.last.position) kept.add(track.last);
+    final last = track.last.position;
+    if (last != kept.last.position) {
+      // The end counts more than one shortly before it.
+      if (kept.length > 1 &&
+          last.distanceTo(kept.last.position) < spacing / 2) {
+        kept.removeLast();
+      }
+      kept.add(track.last);
     }
     return kept;
+  }
+
+  /// The parts of [track] for one request each.
+  Iterable<List<DeviceLocation>> _split(List<DeviceLocation> track) sync* {
+    var part = <DeviceLocation>[];
+    var length = 0.0;
+    for (final location in track) {
+      if (part.isNotEmpty) {
+        final distance = part.last.position.distanceTo(location.position);
+        if (part.length == maxLocations ||
+            length + distance > maxRequestDistance) {
+          if (part.length > 1) yield part;
+          // No request can have a gap that is too long.
+          part = [if (distance <= maxRequestDistance) part.last];
+          length = 0;
+        }
+        if (part.isNotEmpty) length += distance;
+      }
+      part.add(location);
+    }
+    if (part.length > 1) yield part;
   }
 }
 
 /// Matches tracks with an [OSRM](https://project-osrm.org/) server, which takes
-/// 100 locations by default. Public servers can take fewer.
+/// 100 locations at once by default. Public servers can take fewer.
 ///
 /// {@category Routing services}
 class OsrmTrackMatchingService extends TrackMatchingService {
@@ -117,7 +141,10 @@ class OsrmTrackMatchingService extends TrackMatchingService {
   const new({
     required this.url,
     this.parameters = const {},
+    this.maxRadius = 40,
     super.maxLocations = 100,
+    super.maxRequestDistance,
+    super.spacing,
     super.headers,
     super.timeout,
     super.client,
@@ -130,6 +157,11 @@ class OsrmTrackMatchingService extends TrackMatchingService {
   /// Further parameters of the request, as in [OsrmService.parameters].
   final Map<String, String> parameters;
 
+  /// How far away from a location to look for roads at most, in meters. It is
+  /// the accuracy of the location if that is less. Some servers refuse a track
+  /// with a larger one.
+  final int maxRadius;
+
   @override
   http.Request createRequest(List<DeviceLocation> track) => createOsrmRequest(
     url,
@@ -137,21 +169,24 @@ class OsrmTrackMatchingService extends TrackMatchingService {
     {
       ...osrmRouteParameters,
       'radiuses': [
-        // A large radius takes the server long.
-        for (final location in track)
-          '${location.accuracy.clamp(5, 50).round()}',
+        for (final DeviceLocation(:accuracy) in track)
+          if (accuracy < maxRadius)
+            '${max(min(5, maxRadius), accuracy.round())}'
+          else
+            '$maxRadius',
       ].join(';'),
       ...parameters,
     },
   );
 
   @override
-  List<NavigationRoute> readRoutes(String body) => readOsrmMatchings(body);
+  List<NavigationRoute> readRoutes(List<String> bodies) =>
+      readOsrmMatchings(bodies);
 }
 
 /// Matches tracks with the `trace_route` service of a
 /// [Valhalla](https://valhalla.github.io/valhalla/api/map-matching/api-reference/)
-/// server, which takes 16,000 locations by default.
+/// server, which takes 16,000 locations and 200 km at once by default.
 ///
 /// {@category Routing services}
 class ValhallaTrackMatchingService extends TrackMatchingService {
@@ -163,6 +198,8 @@ class ValhallaTrackMatchingService extends TrackMatchingService {
     this.units = .metric,
     this.options = const {},
     super.maxLocations = 16000,
+    super.maxRequestDistance = 190000,
+    super.spacing,
     super.headers,
     super.timeout,
     super.client,
@@ -203,5 +240,6 @@ class ValhallaTrackMatchingService extends TrackMatchingService {
         });
 
   @override
-  List<NavigationRoute> readRoutes(String body) => readOsrmMatchings(body);
+  List<NavigationRoute> readRoutes(List<String> bodies) =>
+      readOsrmMatchings(bodies);
 }

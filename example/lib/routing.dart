@@ -1,7 +1,6 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:navigation_example/trip_options.dart';
 
@@ -17,6 +16,26 @@ const Map<String, String> _headers = {
     'User-Agent':
         'navigation_example (https://github.com/josxha/flutter-navigation)',
 };
+
+/// For all requests to `valhalla1.openstreetmap.de`.
+final _valhallaClient = _PatientClient();
+
+/// For all requests to `routing.openstreetmap.de`.
+final _osrmClient = _PatientClient();
+
+/// Sends one request per second, as the public servers ask for.
+class _PatientClient extends http.BaseClient {
+  final _client = http.Client();
+  Future<void> _turn = .value();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final turn = _turn;
+    _turn = turn.then((_) => Future.delayed(const Duration(seconds: 1)));
+    await turn;
+    return _client.send(request);
+  }
+}
 
 final _routing = <RouteOptions, RoutingService>{};
 
@@ -44,6 +63,7 @@ RoutingService _createService(
     headers: _headers,
     timeout: _timeout,
     cache: _cache,
+    client: _valhallaClient,
   ),
   .osrm => OsrmService(
     url: Uri.https(
@@ -53,6 +73,7 @@ RoutingService _createService(
     headers: _headers,
     timeout: _timeout,
     cache: _cache,
+    client: _osrmClient,
   ),
 };
 
@@ -60,6 +81,7 @@ RoutingService _createService(
 final elevationService = ValhallaElevationService(
   url: Uri.https('valhalla1.openstreetmap.de', '/height'),
   headers: _headers,
+  client: _valhallaClient,
 );
 
 /// Asks for the traffic lights along routes from any service.
@@ -68,26 +90,21 @@ ValhallaTrafficControlService createTrafficControlService(TravelMode mode) =>
       url: Uri.https('valhalla1.openstreetmap.de', '/trace_attributes'),
       costing: mode.valhalla,
       headers: _headers,
+      client: _valhallaClient,
     );
 
 final _roadNumberService = ValhallaRoadNumberService(
   url: Uri.https('valhalla1.openstreetmap.de', '/trace_attributes'),
   costing: 'auto',
   headers: _headers,
+  client: _valhallaClient,
 );
 
-Future<void> _lastRoadNumbers = .value();
-
-/// Asks for all roads along a route, one route after the other, as the server
-/// takes one request per second.
-Future<Set<String>> requestRoadNumbers(NavigationRoute route) {
-  final before = _lastRoadNumbers;
-  final next = Completer<void>();
-  _lastRoadNumbers = next.future;
-  return before
-      .then((_) => Future<void>.delayed(const .new(seconds: 1)))
-      .then((_) => _roadNumberService.requestRoadNumbers(route))
-      .whenComplete(next.complete);
+/// Asks for all roads along a route, if its steps can miss some.
+Future<Set<String>> requestRoadNumbers(NavigationRoute route) async {
+  // OSRM has a step for each number. It sends no voice instructions.
+  final isOsrm = route.steps.every((step) => step.spokenInstructions.isEmpty);
+  return isOsrm ? const {} : _roadNumberService.requestRoadNumbers(route);
 }
 
 /// The routes of [ExampleRoute.sanFrancisco] by car, an answer of Valhalla from

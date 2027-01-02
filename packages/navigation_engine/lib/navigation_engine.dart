@@ -21,6 +21,7 @@ export 'src/routing/backup_routing_service.dart';
 export 'src/routing/elevation_service.dart';
 export 'src/routing/graph_hopper_service.dart';
 export 'src/routing/http_routing_service.dart';
+export 'src/routing/http_service.dart';
 export 'src/routing/map_tiler_service.dart';
 export 'src/routing/nearest_road_service.dart';
 export 'src/routing/osrm_service.dart';
