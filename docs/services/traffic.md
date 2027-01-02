@@ -1,7 +1,5 @@
 # Traffic
 
-![Traffic on the route, with an alert](../images/traffic.webp){ width="280" }
-
 `AutobahnTrafficService` adds the traffic jams, road works, closures and warnings of the
 autobahns in Germany to a route of any service that sends the numbers of the roads, such
 as OSRM and Valhalla:
@@ -52,7 +50,8 @@ first if the terms of the source allow navigation.
 
 ## New traffic during a trip
 
-A routing service can send traffic with its routes. If the controller [asks for new
+A routing service of your own can send traffic with its routes, as the annotation `congestion`
+in the OSRM format. If the controller [asks for new
 alternatives](../navigation/controller.md#alternatives) and the answer has the current route with
 traffic, the route gets its times, traffic, speed limits and incidents. `updatesTraffic: false`
 keeps the old ones.

@@ -10,6 +10,8 @@ which service has which data, and the class that asks for it.
 | [Routes](routes.md), with the names of the roads and the maneuvers | Valhalla, OSRM, GraphHopper, MapTiler | `ValhallaService`, `OsrmService`, `GraphHopperService`, `MapTilerService` |
 | [Voice instructions](../navigation/alerts-and-voice.md#voice), [lanes](#routing-services) and speed limits | With the route, if the service has them | The same |
 | [Traffic jams, road works and closures](traffic.md) | Autobahn GmbH, only for the autobahns in Germany | `AutobahnTrafficService` |
+| The [numbers of all autobahns](traffic.md#all-autobahns-from-valhalla) on a route, for their traffic | Valhalla | `ValhallaRoadNumberService` |
+| [Times with traffic](routes.md#stadia-maps), but no colors or alerts | Stadia Maps, with limits in its terms | `ValhallaService` |
 | [Traffic lights](road-data.md#traffic-lights-and-signs) | Valhalla | `ValhallaTrafficControlService` |
 | [Elevations](road-data.md#elevations) | Valhalla | `ValhallaElevationService` |
 | [Best order of stops](stops-and-roads.md#best-order-of-stops) | OSRM, Valhalla | `OsrmStopOrderService`, `ValhallaStopOrderService` |
@@ -36,14 +38,15 @@ elevations from Valhalla, and the speed limits from your own server.
 | Maneuvers            | Yes      | Yes  | Yes         | Yes      |
 | Alternatives[^1]     | Yes      | Yes  | Yes         | Up to 3  |
 | Voice instructions   | Yes      | No   | Yes         | Yes[^2]  |
-| Lanes                | Yes      | No   | No          | No       |
+| Lanes                | Yes      | No[^3] | No          | No       |
 | Speed limits         | Yes      | No   | Yes         | No       |
-| Points to pass without a stop | Yes | Yes | No[^3]    | Yes      |
+| Points to pass without a stop | Yes | Yes | No[^4]    | Yes      |
 | Needs an API key     | Depends on the server | Depends on the server | Yes, or your own server | Yes |
 
 [^1]: Only between two points, not with stops between them.
 [^2]: The engine speaks the instruction of each maneuver shortly before it.
-[^3]: Each point is a stop.
+[^3]: OSRM sends them, but the engine doesn't read them.
+[^4]: Each point is a stop.
 
 **Valhalla** has the most data, so it is a good start. With **OSRM**, there is
 no voice. [Stadia Maps](routes.md#stadia-maps) runs Valhalla for you.

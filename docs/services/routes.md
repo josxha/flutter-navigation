@@ -21,7 +21,7 @@ final routes = await routing.requestRoutes(const [
 The first route is the best one. Ask for others with `alternatives`. Use
 `isStop: false` for a point that the route only passes through.
 
-The [list of services](index.md#routing-services) shows what each one sends.
+The [list of services](index.md#routing-services) shows what you get from each one.
 
 `options` and `parameters` add anything else that a service supports:
 
@@ -72,8 +72,9 @@ ValhallaService(
 ```
 
 Its [terms](https://stadiamaps.com/terms-of-service) (30.2.1) don't allow navigation with
-voice or lanes, or on Android Auto and CarPlay, on routes that use traffic. So don't use a
-`costing` that ends with `_traffic` or `_traffic_premium`.
+voice or lanes, or on Android Auto and CarPlay, on routes that use traffic. Those have a
+`costing` that ends with `_traffic` or `_traffic_premium`, so only use one without voice and
+lanes. You get the times with traffic, but not where the traffic is.
 
 ### GraphHopper
 

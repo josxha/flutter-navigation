@@ -17,8 +17,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
       - run: |
           version=${GITHUB_REF_NAME#v}
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag is not on main."
+            exit 1
+          fi
           for package in packages/*/; do
             if ! grep -qx "version: $version" "${package}pubspec.yaml"; then
               echo "::error::The version in ${package}pubspec.yaml is not $version."
@@ -29,10 +34,28 @@ jobs:
               exit 1
             fi
           done
+          # The start of a range, such as '>=0.1.0-dev.1 <0.1.0-dev.2', or ^0.1.0.
+          if ! grep -E "^  navigation_engine: ('>=|\^)" \
+              packages/maplibre_navigation/pubspec.yaml |
+              tr "^=' " '\n' | grep -qxF "$version"; then
+            echo "::error::maplibre_navigation needs another navigation_engine than $version."
+            exit 1
+          fi
+          docs=docs/get-started/first-navigation.md
+          if ! grep -qxF "  maplibre_navigation: ^$version" "$docs"; then
+            echo "::error::$docs installs another version than $version."
+            exit 1
+          fi
+
+  test:
+    name: Test
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
 
   publish:
     name: Publish to pub.dev
-    needs: check
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # For the sign-in at pub.dev without a secret.
@@ -44,6 +67,11 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { cache: true }
       - run: flutter pub get
+      # Both, before the first one is out.
+      - run: |
+          for package in packages/*/; do
+            (cd "$package" && dart pub publish --dry-run)
+          done
       # maplibre_navigation needs the engine of the same version.
       - run: |
           version=${GITHUB_REF_NAME#v}
@@ -70,9 +98,14 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           for package in navigation_engine maplibre_navigation; do
             echo "## $package"
-            awk -v heading="## $version" \
-              '/^## / { inside = $0 == heading; next } inside' \
-              "packages/$package/CHANGELOG.md"
+            # GitHub shows the line breaks, so each entry becomes one line.
+            awk -v heading="## $version" '
+              /^## / { inside = $0 == heading; next }
+              !inside { next }
+              /^ +[^ -]/ { sub(/^ +/, ""); printf " %s", $0; next }
+              { printf "\n%s", $0 }
+              END { print "\n" }
+            ' "packages/$package/CHANGELOG.md"
           done > /tmp/notes.md
           # Such as 0.1.0-dev.1.
           case $version in *-*) prerelease=--prerelease ;; esac

@@ -41,7 +41,9 @@ The map shows the [alternatives](controller.md#alternatives) with the difference
 time. A tap on one changes to it. `onAlternativeTap` replaces that, for example to ask
 the user first.
 
-With [traffic](../services/traffic.md), the route shows it in other colors.
+With [traffic](../services/traffic.md), the route shows it in other colors:
+
+![Traffic on the route, with an alert](../images/traffic.webp){ width="280" }
 
 ## Traffic lights and signs
 
