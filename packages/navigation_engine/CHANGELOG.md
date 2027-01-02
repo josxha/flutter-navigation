@@ -4,7 +4,7 @@
   an estimated position without GPS, saved trips, recordings and
   simulated drives.
 - Without GPS, the position goes on with the last speed or the one of the road, or stays.
-- Requests to Valhalla, OSRM, GraphHopper, Mapbox and MapTiler, with an optional cache.
+- Requests to Valhalla, OSRM, GraphHopper and MapTiler, with an optional cache.
 - `NavigationController` with new routes, alternatives, voice instructions and estimates.
 - Notices when the user drives in the wrong direction, and when the GPS is weak or lost.
 - Events for reached stops, new routes, the GPS signal and alerts.
@@ -14,7 +14,7 @@
 - Drives without a route, and stops to add or remove during a trip.
 - Widgets for the instructions, lanes, speed, speed limit and progress of a trip. Each
   part can be hidden.
-- Traffic lights and signs along a route from Mapbox, and traffic lights from Valhalla.
+- Traffic lights along a route from Valhalla, and traffic signs from your own source.
 - Speed limits, traffic, incidents, traffic lights and elevations can also come from
   other services or from your app.
 - Elevations along a route from Valhalla, and a chart for them.

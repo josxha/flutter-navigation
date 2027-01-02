@@ -41,21 +41,23 @@
   the road up to the Maloja Pass got 123 m of descent instead of 63 m.
 - **Stadia Maps has no class**, as `ValhallaService` only needs its address and the
   content type of JSON, which the docs of Stadia Maps use.
-- **`MapboxService` takes no cache.** The Product Terms of Mapbox forbid to store
-  results (2.10.1). They also limit mobile apps (2.9.1) and apps for vehicles (1.2.2),
-  which the docs tell, as the class looks ready to use in exactly these apps.
+- **No service whose terms need its own SDK or exclude navigation**, as an app couldn't
+  use the class. Checked in January 2027:
+    - Mapbox: mobile apps have to use its SDKs (Product Terms, 2.9.1).
+    - TomTom: no guidance through each turn without a separate contract (2.1).
+    - Stadia Maps: no navigation with voice or lanes on routes that use traffic, and
+      none on the screen of Android Auto or CarPlay (30.2.1). The other routes are fine.
+    - GraphHopper allows navigation software, and MapTiler doesn't exclude it.
 - **MapTiler gets one spoken instruction for each maneuver**, 7 to 15 seconds
   before it, depending on the speed. It
   sends the texts, but no voice instructions. We don't add the distance to the text,
   as that needs a translation for each language.
-- **`GraphHopperService`, `MapboxService`, `MapTilerService` and the address of Stadia
-  Maps are not tested against a server**, as that needs a key. The tests of
-  Mapbox and MapTiler read the examples of their documentation.
+- **`GraphHopperService`, `MapTilerService` and the address of Stadia Maps are not
+  tested against a server**, as that needs a key. The test of MapTiler reads the example
+  of its documentation.
 - **Traffic comes from a function that gets the route and returns it with the traffic**, as
   each source has other data. The controller keeps the route from before, so that a delay
   doesn't count twice.
-- **There is no TomTom service.** Its terms (clause 2.1, December 2026) exclude guidance
-  through each turn without a separate contract.
 - **The reports of the autobahns are matched by their line and its direction.** The other
   direction is only 6 to 20 m away. In January 2027, most lines had the same points as
   Valhalla, and the warnings were up to 10 m off.

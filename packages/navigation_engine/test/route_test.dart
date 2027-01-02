@@ -35,7 +35,7 @@ void main() {
           'duration': [1, 2],
           'maxspeed': [
             {'none': true},
-            {'unknown': true},
+            if (hasVia) {'unknown': true} else {'speed': 50, 'unit': 'km/h'},
           ],
         },
         'via_waypoints': [
@@ -127,6 +127,10 @@ void main() {
       );
       expect(route.annotations.first.speedLimit, const NoSpeedLimit());
       expect(route.annotations[1].speedLimit, isNull);
+      expect(
+        route.annotations[3].speedLimit,
+        const MaximumSpeed(50, .kilometersPerHour),
+      );
       expect(route.durationTo(route.distanceAt(1)), closeTo(1, 0.001));
       expect(route.incidents.last.startIndex, 3);
       expect(route.incidents.last.endIndex, 4);

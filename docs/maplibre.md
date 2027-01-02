@@ -34,7 +34,7 @@ The map shows the [alternatives](widgets.md#alternatives) with the difference of
 time. A tap on one changes to it. `onAlternativeTap` replaces that, for example to ask
 the user first.
 
-With [Mapbox](routing.md), the route also shows the traffic in other colors.
+With [traffic](routing.md#traffic), the route shows it in other colors.
 
 ### Traffic lights and signs
 

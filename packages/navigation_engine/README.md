@@ -17,8 +17,8 @@ service.
 </p>
 
 - Progress, instructions and off-route for routes in the OSRM format, such as those
-  of Valhalla, OSRM, GraphHopper and Mapbox
-- Requests to Valhalla, OSRM, GraphHopper, Mapbox, MapTiler and Stadia Maps
+  of Valhalla, OSRM and GraphHopper
+- Requests to Valhalla, OSRM, GraphHopper, MapTiler and Stadia Maps
 - A controller with new routes, voice instructions and an estimated position
   without GPS
 - Widgets for instructions, lanes, speed limits and the progress of the trip

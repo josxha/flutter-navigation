@@ -149,7 +149,8 @@ NavigationRoute _readRoute(
   );
 }
 
-/// What Mapbox calls the traffic controls at an intersection.
+/// The names of the traffic controls at an intersection, in the responses of
+/// services that send them.
 const Map<String, TrafficControlType> _trafficControls = {
   'traffic_signal': .trafficLight,
   'stop_sign': .stop,

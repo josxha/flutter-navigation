@@ -1,8 +1,7 @@
 # Routes
 
 A routing service finds the route. `navigation_engine` has classes that ask
-Valhalla, OSRM, GraphHopper, Mapbox and MapTiler for everything that the navigation
-needs.
+Valhalla, OSRM, GraphHopper and MapTiler for everything that the navigation needs.
 
 ## Request a route
 
@@ -27,7 +26,6 @@ The first route is the best one. Ask for others with `alternatives`. Use
 | `ValhallaService`    | [Valhalla](https://valhalla.github.io/valhalla/)             | Yes   | Yes          |
 | `OsrmService`        | [OSRM](https://project-osrm.org/)                            | No    | No           |
 | `GraphHopperService` | [GraphHopper](https://www.graphhopper.com/)                  | Yes   | Yes          |
-| `MapboxService`      | [Mapbox](https://docs.mapbox.com/api/navigation/directions/) | Yes   | Yes          |
 | `MapTilerService`    | [MapTiler](https://docs.maptiler.com/cloud/api/routing/)     | Yes   | No           |
 
 There is no default server. Run your own, or use a provider. Public test servers
@@ -55,16 +53,9 @@ ValhallaService(
 )
 ```
 
-The [terms of Mapbox](https://www.mapbox.com/legal/product-terms) limit what you can do
-with its routes. As we read them:
-
-- You can't store the routes. So `MapboxService` has no cache. Don't save the routes
-  for later either.
-- Mobile apps have to use the SDKs of Mapbox instead of the API that `MapboxService`
-  calls.
-- Apps for use in vehicles need another license.
-
-Ask Mapbox before you use it in an app.
+Its [terms](https://stadiamaps.com/terms-of-service) (30.2.1) don't allow navigation with
+voice or lanes, or on Android Auto and CarPlay, on routes that use traffic. So don't use a
+`costing` that ends with `_traffic` or `_traffic_premium`.
 
 The free plan of GraphHopper can't start a route in the direction of travel. Pass
 `sendsCourse: false` there, or each new route during a trip fails.
@@ -108,9 +99,9 @@ ValhallaElevationService(
 
 ## Traffic
 
-Mapbox sends the traffic with the route. `AutobahnTrafficService` adds the traffic jams,
-road works, closures and warnings of the autobahns in Germany to a route of any service
-that sends the numbers of the roads, such as OSRM and Valhalla:
+`AutobahnTrafficService` adds the traffic jams, road works, closures and warnings of the
+autobahns in Germany to a route of any service that sends the numbers of the roads, such
+as OSRM and Valhalla:
 
 ```dart
 final traffic = AutobahnTrafficService();
@@ -143,8 +134,8 @@ first if the terms of the source allow navigation.
 ## Traffic lights and signs
 
 The map shows the traffic lights, stop signs, signs to give way and railway crossings
-ahead of the user. Mapbox sends them with the route. For a route of any other service,
-a Valhalla server has the traffic lights:
+ahead of the user. A Valhalla server has the traffic lights for a route of any
+service:
 
 ```dart
 final trafficControls = ValhallaTrafficControlService(

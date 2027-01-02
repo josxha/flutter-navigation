@@ -58,8 +58,8 @@ final class NavigationRoute {
 
   /// Reads the routes of an OSRM response, with the best route first.
   ///
-  /// OSRM itself, Valhalla (with `"format": "osrm"`), Mapbox and the `navigate`
-  /// API of GraphHopper use this format. Ask the service for the steps, and for
+  /// OSRM itself, Valhalla (with `"format": "osrm"`) and the `navigate` API of
+  /// GraphHopper use this format. Ask the service for the steps, and for
   /// banner and voice instructions if it has them.
   ///
   /// [polylinePrecision] is the number of decimals in the encoded geometry, 6
