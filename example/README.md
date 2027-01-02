@@ -5,7 +5,7 @@
 Plans a route and navigates along it. Before the start, choose:
 
 - an example route, or your own start and destination. The start can be your
-  location.
+  location. Add stops on the way if you like.
 - car, bicycle or walking
 - a simulation with its speed, a car that you drive yourself with a joystick and
   pedals or the arrow keys, or GPS

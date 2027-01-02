@@ -255,12 +255,15 @@ class _StartPageState extends State<StartPage> {
   @override
   Widget build(BuildContext context) {
     final map = _buildMap(context);
+    final routes = _busyRoutes ?? _routes;
     final panel = StartPanel(
       settings: _settings,
       onChanged: _change,
       onLanguageChanged: widget.onLanguageChanged,
       onUseDeviceLocation: _useDeviceLocation,
-      route: _busyRoutes?[_selected] ?? _route,
+      route: routes.elementAtOrNull(_selected),
+      routes: routes,
+      onRouteSelected: _selectRoute,
       elevations: _elevations,
       isLoading: _isLoading,
       message: _message,
@@ -313,6 +316,7 @@ class _StartPageState extends State<StartPage> {
       layers: [
         for (final (point, color) in [
           (_settings.start, colors.primary),
+          for (final stop in _settings.stops) (stop, colors.tertiary),
           (_settings.destination, const Color(0xFFC62828)),
         ])
           CircleLayer(

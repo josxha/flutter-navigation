@@ -303,6 +303,70 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('previews the routes beside the panel', (tester) async {
+    final routes = await loadExampleRoutes();
+    (NavigationRoute, List<NavigationRoute>)? started;
+    Future<void> show(PartDesign<RoutePreviewData> panel) => tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: RoutePreview(
+          routes: routes,
+          mapStyle: const .json('{"version":8,"sources":{},"layers":[]}'),
+          onStart: (route, alternatives) => started = (route, alternatives),
+          panel: panel,
+        ),
+      ),
+    );
+    await show(const .standard());
+    Future<void> pumpUntil(String reason, bool Function() condition) async {
+      final timeout = Stopwatch()..start();
+      while (!condition()) {
+        if (timeout.elapsed > const Duration(seconds: 20)) fail(reason);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    final layer = find.byType(RouteSelectionLayer);
+    await pumpUntil('the map', () => layer.evaluate().isNotEmpty);
+    await pumpUntil('all routes are beside the panel', () {
+      final map = MapController.of(tester.element(layer));
+      final panel = tester.getRect(find.byType(RouteList));
+      return [
+        for (final route in routes)
+          for (final point in route.geometry)
+            map.toScreenLocation(point.toGeographic()),
+      ].every(
+        (place) =>
+            (Offset.zero & tester.getSize(find.byType(RoutePreview))).contains(
+              place,
+            ) &&
+            !panel.contains(place),
+      );
+    });
+    final list = find.byType(RouteList);
+    await tester.tap(
+      find.descendant(of: list, matching: find.text('+2 min')),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Start navigation'));
+    expect(started?.$1, routes[1]);
+    expect(started?.$2, [routes[0], routes[2]]);
+
+    await show(
+      .custom(
+        builder: (context, data) => GestureDetector(
+          onTap: () => data.onSelected(data.routes.last),
+          child: Text('${data.routes.indexOf(data.selected)}'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('1'));
+    await tester.pump();
+    expect(find.text('2'), findsOne);
+    expect(list, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('follows the user without a route', (tester) async {
     final locations = StreamController<DeviceLocation>(sync: true);
     final controller = NavigationController()..startFreeDrive(locations.stream);

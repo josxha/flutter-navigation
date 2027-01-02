@@ -241,8 +241,8 @@ const _imagery = '''
 }
 ''';
 
-/// One end of the route.
-enum TripPoint { start, destination }
+/// What a tap on the map sets.
+enum TripPoint { start, stop, destination }
 
 /// Where the traffic on the route comes from.
 enum TrafficSource {
@@ -266,6 +266,9 @@ class const TripSettings({
   final ExampleRoute? example = .sanFrancisco,
   final GeoPoint? _start,
   final GeoPoint? _destination,
+
+  /// Where the route goes on the way, also for an [example].
+  final List<GeoPoint> stops = const [],
 
   /// The units of the last example, as own points are usually close to it.
   final DistanceUnits units = .imperial,
@@ -292,10 +295,12 @@ class const TripSettings({
   GeoPoint? get start => example?.start ?? _start;
   GeoPoint? get destination => example?.destination ?? _destination;
 
-  /// The start and the destination, or null until both are chosen.
+  /// The start, the [stops] and the destination, or null until both ends are
+  /// chosen.
   List<RoutePoint>? get points => switch ((start, destination)) {
     (final start?, final destination?) => [
       RoutePoint(position: start),
+      for (final stop in stops) RoutePoint(position: stop),
       RoutePoint(position: destination),
     ],
     _ => null,
@@ -309,6 +314,8 @@ class const TripSettings({
   /// What the route depends on.
   Object get routeKey => (
     start,
+    // A new list if they change.
+    stops,
     destination,
     service,
     mode,
@@ -318,16 +325,31 @@ class const TripSettings({
   /// Whether the app has the response for this route.
   bool get isBundled =>
       example == .sanFrancisco &&
+      stops.isEmpty &&
       service == .valhalla &&
       mode == .car &&
       language == .english;
 
-  /// A route between own points, with [point] at [coordinate].
-  TripSettings withPoint(TripPoint point, GeoPoint coordinate) => _copyWith(
-    example: null,
-    start: point == .start ? coordinate : _start,
-    destination: point == .destination ? coordinate : _destination,
-    nextPoint: point == .start ? .destination : .start,
+  /// The route with [point] at [coordinate], or with one more stop there. A
+  /// new start or destination makes an [example] a route between own points.
+  TripSettings withPoint(TripPoint point, GeoPoint coordinate) => point == .stop
+      ? withStops([...stops, coordinate])
+      : _copyWith(
+          example: null,
+          start: point == .start ? coordinate : _start,
+          destination: point == .destination ? coordinate : _destination,
+          // Those of an example are elsewhere.
+          stops: example == null ? stops : const [],
+          nextPoint: point == .start ? .destination : .start,
+        );
+
+  /// The same route with other stops.
+  TripSettings withStops(List<GeoPoint> stops) => _copyWith(
+    example: example,
+    start: _start,
+    destination: _destination,
+    stops: stops,
+    nextPoint: nextPoint == .stop ? .start : nextPoint,
   );
 
   /// The route [example], or one between own points if it is null.
@@ -335,6 +357,7 @@ class const TripSettings({
     example: example,
     start: _start,
     destination: _destination,
+    stops: const [],
     units: example?.units,
   );
 
@@ -351,6 +374,7 @@ class const TripSettings({
     example: example,
     start: _start,
     destination: _destination,
+    stops: stops,
     nextPoint: nextPoint,
     service: service,
     mode: mode,
@@ -365,6 +389,7 @@ class const TripSettings({
     required ExampleRoute? example,
     required GeoPoint? start,
     required GeoPoint? destination,
+    required List<GeoPoint> stops,
     DistanceUnits? units,
     TripPoint? nextPoint,
     RoutingServer? service,
@@ -378,6 +403,7 @@ class const TripSettings({
     example: example,
     start: start,
     destination: destination,
+    stops: stops,
     units: units ?? this.units,
     nextPoint: nextPoint ?? this.nextPoint,
     service: service ?? this.service,
