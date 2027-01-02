@@ -24,8 +24,22 @@
   location with the alternatives before it requests a new route. It doesn't change back
   from one that doesn't fit, but requests a route then.
 - **The time of an alternative is compared with the current route of the same answer**, if
-  it has that one, as the traffic can be different by now. The trip itself keeps its
-  route and its times.
+  it has that one, as the traffic can be different by now.
+- **The trip takes the times and the traffic of that answer, but not its line and its
+  instructions.** The user has heard the instructions, and the map would draw the same
+  road again. Two answers can have other points for the same way, so the data goes over by
+  the distance. The same geometry object means the same way (`hasLineOf`), which the map
+  and the session rely on. An answer without traffic changes nothing, as the data can be
+  from another source.
+- **The time decides about incidents when the app asks for the alerts**, not when the route
+  arrives. A trip can take hours, and road works start and end meanwhile.
+- **Events come after the listeners are notified**, so that a callback sees the new state
+  everywhere. It can also end the trip, which drops the events after it.
+- **An alert is no instruction.** It has no place in the steps, and can come from another
+  source. The overlay shows it where the name of the road is, as a phone has no more space
+  for it. A weak GPS signal is more important, and hides it.
+- **There is no voice for alerts in the packages.** `onEvent` has them for the app, which
+  decides if and when to speak between the instructions.
 - **An alternative starts where it is more than 15 m away from the route.** Two answers
   of a service can have slightly different lines for the same road.
 - **The location type is called `DeviceLocation`.** `maplibre` exports a

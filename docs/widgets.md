@@ -77,6 +77,67 @@ turns that off.
 
 With `alternativesInterval`, the controller also asks for new ones during the trip.
 
+### New traffic
+
+If one of these answers has the current route with traffic, the route gets its times, traffic, speed
+limits and incidents. So the time of arrival follows the traffic. `updatesTraffic: false`
+keeps the old ones.
+
+`updateRoute` does the same with [data of your own](routing.md#data-from-other-sources).
+The user can get another route while you load it, so check for that:
+
+```dart
+final route = controller.route!;
+final traffic = await loadTraffic(route);
+final current = controller.route;
+if (current != null && current.hasLineOf(route)) {
+  controller.updateRoute(current.copyWith(annotations: traffic));
+}
+```
+
+An answer with traffic replaces your data, so turn `updatesTraffic` off if the routing
+service has its own. The alternatives keep their times. Pass traffic for them too, in
+`requestRoute`, to compare them fairly.
+
+### Alerts
+
+`controller.alerts` has the traffic jams and incidents ahead. The overlay shows the next
+one in place of the name of the road, from 1000 m before it until the user has passed it.
+`alertDistance` changes that, and `NavigationPart.alerts` hides it.
+
+`findAlerts` decides what there is to say about a route. For example, only about
+traffic that stands still, and about places of your own:
+
+```dart
+NavigationController(
+  findAlerts: (route) => [
+    ...RouteAlert.trafficOf(route, minCongestion: .severe),
+    for (final school in schools)
+      if (route.distanceOf(school) case final distance?)
+        CustomAlert(distance: distance, text: 'School'),
+  ],
+)
+```
+
+### Events
+
+`onEvent` tells what happened during the trip:
+
+```dart
+NavigationController(
+  onEvent: (event) => switch (event) {
+    WaypointReached(:final waypoint) => showStop(waypoint),
+    DestinationReached() => showArrival(),
+    AlertAhead(:final alert) => myVoice.speak(labels.alert(alert)),
+    RouteChanged() || GpsSignalChanged() => null,
+  },
+)
+```
+
+`RouteChanged` has the reason, such as `offRoute`. Each alert comes once, also after a new
+route along the same road.
+`isMuted` only silences the instructions, so check it before you speak an alert.
+
 ### Without a route
 
 `startFreeDrive` only follows the user, for example until they choose a destination:

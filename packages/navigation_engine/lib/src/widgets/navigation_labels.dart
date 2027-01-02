@@ -2,8 +2,10 @@ import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
 import 'package:navigation_engine/src/distance_units.dart';
+import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/route_alert.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/widgets/translated_labels.dart';
 
@@ -213,6 +215,40 @@ class const NavigationLabels({
 
   /// Shown while no locations arrive.
   String get noGps => 'No GPS signal';
+
+  /// Shown for something ahead on the route, next to its distance.
+  String alert(RouteAlert alert) => switch (alert) {
+    TrafficAlert(congestion: .severe) => trafficJam,
+    TrafficAlert() => heavyTraffic,
+    IncidentAlert(:final incident) => switch (incident.type) {
+      _ when incident.isClosed => this.incident(.roadClosure),
+      null ||
+      .miscellaneous ||
+      .otherNews => incident.description ?? this.incident(.miscellaneous),
+      final type => this.incident(type),
+    },
+    CustomAlert(:final text) => text,
+  };
+
+  /// The text of an [alert] where traffic hardly moves.
+  String get trafficJam => 'Traffic jam';
+
+  /// The text of an [alert] for a lot of traffic.
+  String get heavyTraffic => 'Heavy traffic';
+
+  /// The text of an [alert] for an incident of this [type].
+  String incident(IncidentType type) => switch (type) {
+    .accident => 'Accident',
+    .congestion => heavyTraffic,
+    .construction => 'Road works',
+    .disabledVehicle => 'Broken-down vehicle',
+    .laneRestriction => 'Lane closed',
+    .plannedEvent => 'Event',
+    .roadClosure => 'Road closed',
+    .roadHazard => 'Hazard on the road',
+    .weather => 'Bad weather',
+    .massTransit || .miscellaneous || .otherNews => 'Disruption',
+  };
 
   /// Shown before the first location.
   String get waitingForLocation => 'Waiting for your location';

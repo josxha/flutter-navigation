@@ -34,7 +34,23 @@ final class const Incident({
 
   /// The names of the roads.
   final List<String> roadNames = const [],
-});
+}) {
+  /// The same incident at other points of a route.
+  Incident copyWith({required int startIndex, required int? endIndex}) =>
+      Incident(
+        id: id,
+        type: type,
+        startIndex: startIndex,
+        endIndex: endIndex,
+        description: description,
+        longDescription: longDescription,
+        startsAt: startsAt,
+        endsAt: endsAt,
+        impact: impact,
+        isClosed: isClosed,
+        roadNames: roadNames,
+      );
+}
 
 /// What kind of [Incident] it is.
 ///

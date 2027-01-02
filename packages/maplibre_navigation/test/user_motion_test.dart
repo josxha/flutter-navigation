@@ -87,4 +87,23 @@ void main() {
     moveTo(1);
     expect(motion.at(0)!.accuracy, isNull);
   });
+
+  test('keeps moving along the route after new traffic', () {
+    final session = NavigationSession(route);
+    final motion = UserMotion()
+      ..moveTo(
+        session.update(locationAt(start)),
+        shown: null,
+        progress: 1,
+        accuracy: 5,
+      );
+    session.updateRoute(route.copyWith());
+    motion.moveTo(
+      session.update(locationAt(end)),
+      shown: motion.at(1),
+      progress: 1,
+      accuracy: 5,
+    );
+    expect(motion.at(0.25)!.position.lon, closeTo(0, 1e-9));
+  });
 }

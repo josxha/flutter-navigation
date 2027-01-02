@@ -53,6 +53,12 @@ class const NavigationStyle({
   /// The icon on [endColor].
   final Color onEndColor = const Color(0xFFFFFFFF),
 
+  /// The background of the traffic jam or the incident ahead.
+  final Color alertColor = const Color(0xFFFFC94D),
+
+  /// The text on [alertColor].
+  final Color onAlertColor = const Color(0xFF1B1F23),
+
   /// The speed of the user above the speed limit.
   final Color speedingColor = const Color(0xFFC62828),
 
@@ -88,6 +94,8 @@ class const NavigationStyle({
     Color? turnArrowColor,
     Color? endColor,
     Color? onEndColor,
+    Color? alertColor,
+    Color? onAlertColor,
     Color? speedingColor,
     SpeedLimitDesign? speedLimitDesign,
     TextStyle? textStyle,
@@ -107,6 +115,8 @@ class const NavigationStyle({
     turnArrowColor: turnArrowColor ?? this.turnArrowColor,
     endColor: endColor ?? this.endColor,
     onEndColor: onEndColor ?? this.onEndColor,
+    alertColor: alertColor ?? this.alertColor,
+    onAlertColor: onAlertColor ?? this.onAlertColor,
     speedingColor: speedingColor ?? this.speedingColor,
     speedLimitDesign: speedLimitDesign ?? this.speedLimitDesign,
     textStyle: textStyle ?? this.textStyle,

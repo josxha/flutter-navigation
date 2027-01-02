@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -11,9 +12,12 @@ import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/gps_signal.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/latest_request.dart';
+import 'package:navigation_engine/src/navigation_event.dart';
 import 'package:navigation_engine/src/navigation_session.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/route_alert.dart';
 import 'package:navigation_engine/src/route_alternative.dart';
+import 'package:navigation_engine/src/route_update.dart';
 import 'package:navigation_engine/src/traffic_control.dart';
 import 'package:navigation_engine/src/trip_state.dart';
 
@@ -26,6 +30,11 @@ typedef RouteRequest = Future<List<NavigationRoute>> Function(
   DeviceLocation from,
   List<RoutePoint> waypoints,
 );
+
+/// Finds what to tell the user about ahead on [route], in any order.
+///
+/// {@category Navigation}
+typedef AlertFinder = List<RouteAlert> Function(NavigationRoute route);
 
 /// Requests the traffic lights and signs along [route], in any order.
 ///
@@ -60,13 +69,17 @@ class NavigationController extends ChangeNotifier {
   new({
     this.requestRoute,
     this.onSpokenInstruction,
+    this.onEvent,
     this.onError,
     this.rerouteInterval = const Duration(seconds: 10),
     this.rerouteDistance = 50,
     this.rerouteTimeout = const Duration(seconds: 30),
     this.alternativesInterval,
     this.followsAlternatives = true,
+    this.updatesTraffic = true,
     this.requestTrafficControls,
+    this.findAlerts = RouteAlert.of,
+    this.alertDistance = 1000,
     this.estimateAfter = const Duration(seconds: 3),
     this.gpsTimeout = const Duration(seconds: 10),
   });
@@ -79,6 +92,10 @@ class NavigationController extends ChangeNotifier {
 
   /// Called once for each instruction to speak, unless [isMuted].
   final ValueChanged<SpokenInstruction>? onSpokenInstruction;
+
+  /// Called when something happened, such as a reached stop. The state of the
+  /// controller is already the new one.
+  final ValueChanged<NavigationEvent>? onEvent;
 
   /// Called with errors of the locations and of [requestRoute]. The navigation
   /// goes on. By default, Flutter reports them.
@@ -105,6 +122,20 @@ class NavigationController extends ChangeNotifier {
   /// it. Otherwise, the user is off the route there, and the controller
   /// requests a new one.
   final bool followsAlternatives;
+
+  /// Whether the route gets the times, the traffic and the incidents of a newer
+  /// answer, if [requestRoute] returns it again with traffic after the
+  /// [alternativesInterval].
+  ///
+  /// They replace those from [updateRoute], so turn it off if yours are better.
+  final bool updatesTraffic;
+
+  /// Finds the [alerts] of each route. Pass a function of your own to add
+  /// others, or one that returns an empty list for none.
+  final AlertFinder findAlerts;
+
+  /// How many meters before an alert the user gets to know about it.
+  final double alertDistance;
 
   /// Requests the traffic lights and signs of each route that the user gets,
   /// from any source, such as [TrafficControlService.requestTrafficControls].
@@ -150,6 +181,16 @@ class NavigationController extends ChangeNotifier {
   /// Whether the user was moving, but no location arrived for a while.
   bool _isSignalOld = false;
 
+  /// What to tell [onEvent] after the next notification.
+  final List<NavigationEvent> _events = [];
+
+  /// The next waypoint in the last state. Null before the first state on a
+  /// route.
+  int? _nextWaypoint;
+
+  /// Where the last waypoint is that the user reached.
+  GeoPoint? _lastReached;
+
   /// The instructions that the user already heard. An estimate can be ahead of
   /// the next location, so an earlier one can come back.
   final Set<SpokenInstruction> _spoken = Set.identity();
@@ -178,6 +219,7 @@ class NavigationController extends ChangeNotifier {
   final Stopwatch _sinceAlternatives = clock.stopwatch();
 
   List<TrafficControl> _trafficControls = const [];
+  final _alerts = RouteAlerts();
 
   /// Whether the last change was to an alternative that the user took. If the
   /// user is off that one too, a new route is better than changing back.
@@ -243,6 +285,24 @@ class NavigationController extends ChangeNotifier {
     ];
   }
 
+  /// What the user should know about ahead, with the next one first. See
+  /// [findAlerts].
+  ///
+  /// Incidents that are over, or that start after the user has passed them, are
+  /// left out.
+  List<RouteAlert> get alerts => _alerts.from(_state?.distanceOnRoute ?? 0);
+
+  /// The one of the [alerts] to show now: the next one within the
+  /// [alertDistance], or the one that the user is in. Null if there is none,
+  /// and off the route.
+  RouteAlert? get currentAlert => switch (_state) {
+    TripState(status: .onRoute, :final distanceOnRoute) => _alerts.currentAt(
+      distanceOnRoute,
+      alertDistance,
+    ),
+    _ => null,
+  };
+
   /// How good the locations are. Null before the first one and after the trip.
   ///
   /// Some devices send no locations while the user stands, so the signal is
@@ -278,6 +338,8 @@ class NavigationController extends ChangeNotifier {
     stop();
     _session = session;
     _state = session.state;
+    _nextWaypoint = session.state?.nextWaypointIndex;
+    _alerts.update(session.route, findAlerts(session.route));
     _compare(alternatives);
     unawaited(_loadTrafficControls(session.route));
     _sinceAlternatives
@@ -346,7 +408,7 @@ class NavigationController extends ChangeNotifier {
     }
     if (routes == null) return .canceled;
     if (routes.$1 case [final route, ...final alternatives]) {
-      _changeRoute(route, alternatives);
+      _changeRoute(route, alternatives, .waypoints);
       return .changed;
     }
     notifyListeners();
@@ -362,35 +424,78 @@ class NavigationController extends ChangeNotifier {
   void replaceRoute(
     NavigationRoute route, {
     List<NavigationRoute> alternatives = const [],
-  }) {
+  }) => _replaceRoute(route, alternatives, .replaced);
+
+  void _replaceRoute(
+    NavigationRoute route,
+    List<NavigationRoute> alternatives,
+    RouteChangeReason reason,
+  ) {
     final session = _session;
     if (session == null) throw StateError('There is no trip.');
     if (_state?.status == .arrived) throw StateError('The trip has ended.');
     _cancelReroute();
     _newWaypoints.cancel();
-    _changeRoute(route, alternatives);
+    _changeRoute(route, alternatives, reason);
+  }
+
+  /// Goes on with other data along the same route, for example with the traffic
+  /// of another service. Create it with [NavigationRoute.copyWith] from
+  /// [NavigationController.route].
+  ///
+  /// The [alternatives] keep their times, and are compared with the new ones.
+  ///
+  /// Throws an [ArgumentError] if the line of [route] is another one, and a
+  /// [StateError] if there is no trip.
+  void updateRoute(NavigationRoute route) {
+    final session = _session;
+    if (session == null) throw StateError('There is no trip.');
+    final previous = session.route;
+    session.updateRoute(route);
+    _latestRoute = null;
+    if (!identical(route.trafficControls, previous.trafficControls)) {
+      _sortTrafficControls(route.trafficControls);
+    }
+    _alerts.update(route, findAlerts(route));
+    _compare([for (final other in _alternatives) other.route]);
+    final state = _state;
+    if (state == null) return notifyListeners();
+    _state = state.isEstimated
+        ? session.estimate(state.location.time.add(_sinceLocation.elapsed))
+        : session.state;
+    _notify();
   }
 
   /// Changes to one of the [alternatives]. The current route becomes one of
   /// them.
   ///
   /// Throws as [replaceRoute] does.
-  void chooseAlternative(RouteAlternative alternative) => replaceRoute(
+  void chooseAlternative(RouteAlternative alternative) => _replaceRoute(
     alternative.route,
-    alternatives: [
+    [
       ?_latestRoute ?? route,
       for (final other in _alternatives)
         if (other.route != alternative.route) other.route,
     ],
+    .alternative,
   );
 
-  void _changeRoute(NavigationRoute route, List<NavigationRoute> alternatives) {
+  void _changeRoute(
+    NavigationRoute route,
+    List<NavigationRoute> alternatives,
+    RouteChangeReason reason,
+  ) {
     _newAlternatives.cancel();
     final state = _session?.changeRoute(route);
     // Compare from the place of the user on the new route.
     _state = state;
+    // Those that wait are about the old route.
+    _events.removeWhere((event) => event is AlertAhead);
+    _alerts.update(route, findAlerts(route));
     _compare(alternatives);
     unawaited(_loadTrafficControls(route));
+    _events.add(RouteChanged(route: route, reason: reason));
+    _nextWaypoint = null;
     _setState(state);
   }
 
@@ -416,6 +521,10 @@ class NavigationController extends ChangeNotifier {
     _alternatives = const [];
     _latestRoute = null;
     _trafficControls = const [];
+    _alerts.clear();
+    _events.clear();
+    _nextWaypoint = null;
+    _lastReached = null;
     _tookAlternative = false;
     _sinceAlternatives.stop();
     if (_session == null && !_isFreeDrive) return;
@@ -432,6 +541,7 @@ class NavigationController extends ChangeNotifier {
   void dispose() {
     _stopListening();
     _cancelRequests();
+    _events.clear();
     super.dispose();
   }
 
@@ -472,7 +582,7 @@ class NavigationController extends ChangeNotifier {
     _sinceSignal
       ..reset()
       ..start();
-    _gpsSignal = location.accuracy > maxAccuracy ? .weak : .good;
+    _setSignal(location.accuracy > maxAccuracy ? .weak : .good);
     _signalSpeed =
         location.knownSpeed ?? _speedBetween(_signal, location) ?? _signalSpeed;
     _signal = location;
@@ -487,7 +597,7 @@ class NavigationController extends ChangeNotifier {
         }
         _freeCourse = course ?? _freeCourse;
       }
-      return notifyListeners();
+      return _notify();
     }
     final state = session.update(location);
     // The timer goes on with the estimates after an inaccurate location.
@@ -524,12 +634,17 @@ class NavigationController extends ChangeNotifier {
     }
   }
 
+  void _setSignal(GpsSignal signal) {
+    if (signal != _gpsSignal) _events.add(GpsSignalChanged(signal));
+    _gpsSignal = signal;
+  }
+
   void _checkSignal() {
     if (_gpsSignal == null || !_isMoving) return;
     final elapsed = _sinceSignal.elapsed;
     if (elapsed >= gpsTimeout && _gpsSignal != .lost) {
-      _gpsSignal = .lost;
-      notifyListeners();
+      _setSignal(.lost);
+      _notify();
     }
     if (elapsed >= estimateAfter && !_isSignalOld) {
       _isSignalOld = true;
@@ -564,7 +679,62 @@ class NavigationController extends ChangeNotifier {
       case null:
         break;
     }
+    // The voice can end the trip, or an alternative replaced the route. Both
+    // have told the app already.
+    if (!identical(state, _state)) return;
+    if (state != null) _checkWaypoints(state);
+    _notify();
+  }
+
+  void _checkWaypoints(TripState state) {
+    final TripState(:nextWaypointIndex, :route, :status) = state;
+    final first = _nextWaypoint ?? _firstNewWaypoint(state);
+    _nextWaypoint = nextWaypointIndex;
+    for (var i = first; i < nextWaypointIndex; i++) {
+      if (i < route.waypoints.length - 1) {
+        final waypoint = route.waypoints[i];
+        _lastReached = waypoint.position;
+        _events.add(WaypointReached(waypoint: waypoint, index: i));
+      }
+    }
+    if (status == .arrived) _events.add(const DestinationReached());
+  }
+
+  /// The first waypoint that the user reaches with the first [state] on a
+  /// route, or the next one. A route can start close to a stop, but it can also
+  /// have stops that the user reached on the route before.
+  int _firstNewWaypoint(TripState state) {
+    final TripState(:nextWaypointIndex, :route, :distanceOnRoute) = state;
+    final arrivalDistance = _session!.arrivalDistance;
+    // The user starts at the first one.
+    var i = min(1, nextWaypointIndex);
+    for (; i < nextWaypointIndex; i++) {
+      final Waypoint(:index, :position) = route.waypoints[i];
+      final isBehind =
+          route.distanceAt(index) < distanceOnRoute - arrivalDistance;
+      final wasReached = switch (_lastReached) {
+        final last? => last.distanceTo(position) < arrivalDistance,
+        null => false,
+      };
+      if (!isBehind && !wasReached) break;
+    }
+    return i;
+  }
+
+  /// Tells the app about the new state, and then what happened.
+  void _notify() {
+    if (_state case TripState(status: .onRoute, :final distanceOnRoute)) {
+      _events.addAll([
+        for (final alert in _alerts.announce(distanceOnRoute, alertDistance))
+          AlertAhead(alert),
+      ]);
+    }
     notifyListeners();
+    // A callback can end the trip, which clears the events.
+    while (_events.isNotEmpty) {
+      final event = _events.removeAt(0);
+      onEvent?.call(event);
+    }
   }
 
   void _speak(SpokenInstruction? instruction) {
@@ -605,6 +775,15 @@ class NavigationController extends ChangeNotifier {
       );
       if (answer == null || _state?.status != .onRoute) return;
       _compare(answer.$1);
+      if (_latestRoute case final latest? when updatesTraffic) {
+        final current = _session!.route;
+        final updated = updateRouteData(
+          current,
+          latest,
+          distance: _state!.distanceOnRoute,
+        );
+        if (updated != current) return updateRoute(updated);
+      }
       notifyListeners();
     } on Object catch (error, stackTrace) {
       _reportError(error, stackTrace);
@@ -658,7 +837,7 @@ class NavigationController extends ChangeNotifier {
     }
     if (routes == null) return;
     if (routes.$1 case [final route, ...final alternatives]) {
-      _changeRoute(route, alternatives);
+      _changeRoute(route, alternatives, .offRoute);
     } else {
       notifyListeners();
     }

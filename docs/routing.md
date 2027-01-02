@@ -140,6 +140,7 @@ Nothing has to come from the service that finds the route:
 | Traffic lights and signs | `requestTrafficControls`, or extend `TrafficControlService`       |
 | Speed limits and traffic | `route.copyWith(annotations: …)`, one for each segment            |
 | Incidents                | `route.copyWith(incidents: …)`                                    |
+| Alerts                   | [`findAlerts`](widgets.md#alerts)                                 |
 | Elevations               | `ElevationProfile`, or extend `ElevationService`                  |
 | Locations                | The stream for `controller.start`                                 |
 
@@ -178,6 +179,9 @@ NavigationController(
   ],
 )
 ```
+
+During a trip, `controller.updateRoute` changes the data of the
+[current route](widgets.md#new-traffic).
 
 ## During a trip
 

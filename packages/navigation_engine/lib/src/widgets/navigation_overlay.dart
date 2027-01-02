@@ -158,7 +158,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
             style: style,
             labels: labels,
           );
-    final roadName = _buildGpsSignal() ?? _buildRoadName();
+    final roadName = _buildGpsSignal() ?? _buildAlert() ?? _buildRoadName();
 
     if (isWide) {
       return Row(
@@ -383,6 +383,29 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     );
   }
 
+  /// The traffic jam or incident ahead, with the distance until the user is
+  /// there.
+  Widget? _buildAlert() {
+    final NavigationOverlay(:controller, :style, :labels) = widget;
+    final alert = controller.currentAlert;
+    final state = controller.state;
+    if (!_shows(.alerts) || alert == null || state == null) return null;
+    final text = labels.alert(alert);
+    final distance = alert.distance - state.distanceOnRoute;
+    return Semantics(
+      liveRegion: true,
+      // Without the distance, as screen readers say each change.
+      label: text,
+      excludeSemantics: true,
+      child: _label(
+        text,
+        distance: distance > 0 ? labels.distance(distance) : null,
+        color: style.alertColor,
+        textColor: style.onAlertColor,
+      ),
+    );
+  }
+
   /// The road that the user is on, while the map follows.
   Widget? _buildRoadName() {
     final style = widget.style;
@@ -402,15 +425,20 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     String text, {
     required Color color,
     required Color textColor,
+    String? distance,
   }) => DecoratedBox(
     decoration: BoxDecoration(color: color, borderRadius: .circular(16)),
     child: Padding(
       padding: const .symmetric(horizontal: 12, vertical: 4),
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: .ellipsis,
+      child: DefaultTextStyle(
         style: widget.style.text(textColor, size: 14, weight: .w600),
+        child: Row(
+          mainAxisSize: .min,
+          children: [
+            Flexible(child: Text(text, maxLines: 1, overflow: .ellipsis)),
+            if (distance != null) Text(' · $distance', maxLines: 1),
+          ],
+        ),
       ),
     ),
   );

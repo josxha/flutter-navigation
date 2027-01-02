@@ -14,6 +14,7 @@ void main() {
       {for (final annotation in busy.annotations) annotation.congestion},
       Congestion.values.toSet(),
     );
+    expect(busy.incidents.single.type, IncidentType.accident);
     expect(
       [for (final annotation in busy.annotations) annotation.speedLimit],
       [for (final annotation in route.annotations) annotation.speedLimit],

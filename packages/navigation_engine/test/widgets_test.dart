@@ -215,6 +215,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('NavigationLabels names alerts', () {
+    String nameOf(Incident incident) => const NavigationLabels().alert(
+      IncidentAlert(distance: 0, endDistance: 0, incident: incident),
+    );
+    expect(
+      nameOf(const Incident(id: '', type: .accident, startIndex: 0)),
+      'Accident',
+    );
+    expect(
+      nameOf(
+        const Incident(
+          id: '',
+          type: .construction,
+          startIndex: 0,
+          isClosed: true,
+        ),
+      ),
+      'Road closed',
+    );
+    expect(
+      nameOf(
+        const Incident(id: '', type: null, startIndex: 0, description: 'Cows'),
+      ),
+      'Cows',
+    );
+  });
+
   test('NavigationLabels translates every text', () {
     List<String> textsOf(NavigationLabels labels) => [
       labels.arrived,
@@ -247,6 +274,9 @@ void main() {
       labels.longer('1 min'),
       labels.shorter('1 min'),
       labels.elevationSummary(ascent: '1 m', descent: '2 m'),
+      labels.trafficJam,
+      // An accident has the same name in French.
+      IncidentType.values.map(labels.incident).join(', '),
     ];
     final english = textsOf(const NavigationLabels());
     for (final code in NavigationLabels.languageCodes) {
