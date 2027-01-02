@@ -1,3 +1,6 @@
+/// @docImport 'package:navigation_engine/src/trip_state.dart';
+library;
+
 import 'package:navigation_engine/src/device_location.dart';
 
 /// Decides when the user is off the route.
@@ -10,6 +13,11 @@ class const OffRouteRule({
 
   /// How accurate a location must be to change anything, in meters.
   final double minAccuracy = 15,
+
+  /// How far the user can go against the direction of the route, in meters.
+  /// After that, they are off the route too, see [TripState.isWrongWay]. Null
+  /// to ignore the direction.
+  final double? maxWrongWay = 50,
 }) {
   /// Whether the user is off the route at [location], which is
   /// [distanceToRoute] meters away from it.

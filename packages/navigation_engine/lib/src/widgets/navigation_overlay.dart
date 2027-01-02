@@ -136,7 +136,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
             style: style,
             labels: labels,
           );
-    final roadName = _buildRoadName();
+    final roadName = _buildGpsSignal() ?? _buildRoadName();
 
     if (isWide) {
       return Row(
@@ -335,6 +335,25 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     );
   }
 
+  /// A note if the locations are bad.
+  Widget? _buildGpsSignal() {
+    final NavigationOverlay(:controller, :style, :labels) = widget;
+    final text = switch (controller.gpsSignal) {
+      .weak => labels.weakGps,
+      .lost => labels.noGps,
+      .good || null => null,
+    };
+    if (text == null || !_shows(.gpsSignal)) return null;
+    return Semantics(
+      liveRegion: true,
+      child: _label(
+        text,
+        color: style.surfaceColor,
+        textColor: style.onSurfaceColor,
+      ),
+    );
+  }
+
   /// The road that the user is on, while the map follows.
   Widget? _buildRoadName() {
     final style = widget.style;
@@ -347,20 +366,23 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
     }
     final name = state.step.roadName ?? '';
     if (name.isEmpty) return null;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: style.routeColor,
-        borderRadius: .circular(16),
-      ),
-      child: Padding(
-        padding: const .symmetric(horizontal: 12, vertical: 4),
-        child: Text(
-          name,
-          maxLines: 1,
-          overflow: .ellipsis,
-          style: style.text(style.onRouteColor, size: 14, weight: .w600),
-        ),
-      ),
-    );
+    return _label(name, color: style.routeColor, textColor: style.onRouteColor);
   }
+
+  Widget _label(
+    String text, {
+    required Color color,
+    required Color textColor,
+  }) => DecoratedBox(
+    decoration: BoxDecoration(color: color, borderRadius: .circular(16)),
+    child: Padding(
+      padding: const .symmetric(horizontal: 12, vertical: 4),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: .ellipsis,
+        style: widget.style.text(textColor, size: 14, weight: .w600),
+      ),
+    ),
+  );
 }

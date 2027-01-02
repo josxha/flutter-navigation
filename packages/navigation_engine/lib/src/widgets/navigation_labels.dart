@@ -203,6 +203,15 @@ class const NavigationLabels({
   /// Shown while the user is off the route and no new one is on its way.
   String get offRoute => 'Return to the route';
 
+  /// Shown while the user goes along the route in the wrong direction.
+  String get wrongWay => 'Wrong direction';
+
+  /// Shown while the locations are too inaccurate to use.
+  String get weakGps => 'Weak GPS signal';
+
+  /// Shown while no locations arrive.
+  String get noGps => 'No GPS signal';
+
   /// Shown before the first location.
   String get waitingForLocation => 'Waiting for your location';
 

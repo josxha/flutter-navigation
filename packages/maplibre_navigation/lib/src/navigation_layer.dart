@@ -543,7 +543,13 @@ class _NavigationLayerState extends State<NavigationLayer>
         children: [
           if (_arrow case final arrow?
               when !widget.hidden.contains(NavigationPart.user))
-            UserArrow(user: _shown, image: arrow),
+            UserArrow(
+              user: _shown,
+              image: arrow,
+              accuracyColor: widget.hidden.contains(NavigationPart.accuracy)
+                  ? null
+                  : style.routeColor.withValues(alpha: 0.15),
+            ),
           if (showsAlternatives && _alternatives.isNotEmpty)
             AlternativeLabels(
               alternatives: _alternatives,

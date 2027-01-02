@@ -5,6 +5,7 @@ export 'src/device_location.dart' hide KnownMotion, knownValue;
 export 'src/distance_units.dart';
 export 'src/elevation_profile.dart';
 export 'src/geo.dart';
+export 'src/gps_signal.dart';
 export 'src/incident.dart';
 export 'src/instruction.dart';
 export 'src/navigation_controller.dart';

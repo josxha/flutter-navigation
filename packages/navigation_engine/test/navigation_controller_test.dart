@@ -507,4 +507,26 @@ void main() {
     expect(controller.state, isNotNull);
     controller.dispose();
   });
+
+  testWidgets('tells how good the GPS is', (tester) async {
+    final controller = create();
+    start(controller);
+    expect(controller.gpsSignal, isNull);
+    send(0, 0, speed: 10);
+    expect(controller.gpsSignal, GpsSignal.good);
+    locations.add(location(at(0, 10), accuracy: 80));
+    expect(controller.gpsSignal, GpsSignal.weak);
+    await tester.pump(const Duration(seconds: 9));
+    expect(controller.gpsSignal, GpsSignal.weak);
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.gpsSignal, GpsSignal.lost);
+
+    // Some devices send nothing while the user stands.
+    send(0, 100, speed: 0);
+    await tester.pump(const Duration(seconds: 20));
+    expect(controller.gpsSignal, GpsSignal.good);
+    controller.stop();
+    expect(controller.gpsSignal, isNull);
+    controller.dispose();
+  });
 }

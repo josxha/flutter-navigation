@@ -53,6 +53,15 @@ class const GermanLabels({
   String get offRoute => 'Zurück zur Route';
 
   @override
+  String get wrongWay => 'Falsche Richtung';
+
+  @override
+  String get weakGps => 'Schwaches GPS-Signal';
+
+  @override
+  String get noGps => 'Kein GPS-Signal';
+
+  @override
   String get waitingForLocation => 'Warte auf deinen Standort';
 
   @override
@@ -155,6 +164,15 @@ class const SpanishLabels({
 
   @override
   String get offRoute => 'Vuelve a la ruta';
+
+  @override
+  String get wrongWay => 'Dirección equivocada';
+
+  @override
+  String get weakGps => 'Señal GPS débil';
+
+  @override
+  String get noGps => 'Sin señal GPS';
 
   @override
   String get waitingForLocation => 'Esperando tu ubicación';
@@ -261,6 +279,15 @@ class const FrenchLabels({
   String get offRoute => 'Revenez sur l’itinéraire';
 
   @override
+  String get wrongWay => 'Mauvaise direction';
+
+  @override
+  String get weakGps => 'Signal GPS faible';
+
+  @override
+  String get noGps => 'Pas de signal GPS';
+
+  @override
   String get waitingForLocation => 'En attente de votre position';
 
   @override
@@ -363,6 +390,15 @@ class const ItalianLabels({
 
   @override
   String get offRoute => 'Torna sul percorso';
+
+  @override
+  String get wrongWay => 'Direzione sbagliata';
+
+  @override
+  String get weakGps => 'Segnale GPS debole';
+
+  @override
+  String get noGps => 'Nessun segnale GPS';
 
   @override
   String get waitingForLocation => 'In attesa della tua posizione';
@@ -469,6 +505,15 @@ class const DutchLabels({
   String get offRoute => 'Ga terug naar de route';
 
   @override
+  String get wrongWay => 'Verkeerde richting';
+
+  @override
+  String get weakGps => 'Zwak gps-signaal';
+
+  @override
+  String get noGps => 'Geen gps-signaal';
+
+  @override
   String get waitingForLocation => 'Wachten op je locatie';
 
   @override
@@ -571,6 +616,15 @@ class const PolishLabels({
 
   @override
   String get offRoute => 'Wróć na trasę';
+
+  @override
+  String get wrongWay => 'Zły kierunek';
+
+  @override
+  String get weakGps => 'Słaby sygnał GPS';
+
+  @override
+  String get noGps => 'Brak sygnału GPS';
 
   @override
   String get waitingForLocation => 'Oczekiwanie na lokalizację';
@@ -677,6 +731,15 @@ class const PortugueseLabels({
   String get offRoute => 'Volte à rota';
 
   @override
+  String get wrongWay => 'Direção errada';
+
+  @override
+  String get weakGps => 'Sinal GPS fraco';
+
+  @override
+  String get noGps => 'Sem sinal GPS';
+
+  @override
   String get waitingForLocation => 'À espera da sua localização';
 
   @override
@@ -758,6 +821,15 @@ class const BrazilianLabels({
 
   @override
   String get offRoute => 'Volte para a rota';
+
+  @override
+  String get wrongWay => 'Direção errada';
+
+  @override
+  String get weakGps => 'Sinal de GPS fraco';
+
+  @override
+  String get noGps => 'Sem sinal de GPS';
 
   @override
   String get waitingForLocation => 'Aguardando sua localização';

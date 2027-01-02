@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/src/conversions.dart';
 import 'package:maplibre_navigation/src/user_motion.dart';
+import 'package:navigation_engine/navigation_engine.dart';
 
 /// Shows [user] on the map as an arrow that lies on it and points along the
 /// road.
@@ -17,6 +19,9 @@ class const UserArrow({
 
   /// The PNG of [drawArrow].
   required final Uint8List image,
+
+  /// The color of the circle that shows the accuracy, or null for none.
+  required final Color? accuracyColor,
   super.key,
 }) extends StatefulWidget {
   static const _idPrefix = 'navigation-user-';
@@ -31,8 +36,15 @@ class const UserArrow({
 class _UserArrowState extends State<UserArrow> {
   static const _course = 'course';
   static const _opacity = 'opacity';
+  static const _color = 'color';
+
+  static final Expression<bool> _isCircle = Expression.has(_color);
+
+  /// How many corners the circle has.
+  static const _corners = 48;
 
   late final _id = '${UserArrow._idPrefix}${identityHashCode(this)}';
+  late final _circleId = '$_id-accuracy';
   StyleController? _style;
 
   /// Whether the source is in [_style].
@@ -62,6 +74,7 @@ class _UserArrowState extends State<UserArrow> {
       widget.user.addListener(_update);
       _update();
     }
+    if (widget.accuracyColor != old.accuracyColor) _update();
     if (widget.image != old.image) {
       if (_style case final style?) unawaited(_addImage(style));
     }
@@ -93,9 +106,19 @@ class _UserArrowState extends State<UserArrow> {
     _hasSource = true;
     _update();
     await style.layers.add(
+      FillStyleLayer(
+        id: _circleId,
+        sourceId: _id,
+        filter: _isCircle,
+        color: Expression.get(_color).convertToColor(),
+      ),
+    );
+    if (!isCurrent()) return _removeFrom(style);
+    await style.layers.add(
       SymbolStyleLayer(
         id: _id,
         sourceId: _id,
+        filter: _isCircle.not(),
         iconImage: .literal(_id),
         iconSize: const .literal(1.25),
         iconRotate: Expression.get(_course).asNumber(),
@@ -115,6 +138,7 @@ class _UserArrowState extends State<UserArrow> {
     // All at once, before the map closes.
     await (
       style.layers.remove(_id),
+      style.layers.remove(_circleId),
       style.sources.remove(_id),
       style.removeImage(_id),
     ).wait;
@@ -127,9 +151,14 @@ class _UserArrowState extends State<UserArrow> {
     );
   }
 
-  static GeoJsonData _data(UserPose? user) => .featureCollection(
+  GeoJsonData _data(UserPose? user) => .featureCollection(
     FeatureCollection([
-      if (user != null)
+      if (user != null) ...[
+        if (widget.accuracyColor case final color?)
+          Feature(
+            geometry: _circle(user.position, user.accuracy),
+            properties: {_color: _cssOf(color)},
+          ),
         Feature(
           geometry: Point(user.position.toGeographic()),
           properties: {
@@ -138,8 +167,30 @@ class _UserArrowState extends State<UserArrow> {
             _opacity: user.isEstimated ? 0.5 : 1,
           },
         ),
+      ],
     ]),
   );
+
+  /// A circle with [radius] in meters.
+  static Polygon _circle(GeoPoint center, double radius) {
+    final lat = radius / 111195;
+    final lon = lat / cos(center.lat * pi / 180);
+    return Polygon.from([
+      [
+        for (var i = 0; i <= _corners; i++)
+          Geographic(
+            lon: center.lon + lon * sin(2 * pi * i / _corners),
+            lat: center.lat + lat * cos(2 * pi * i / _corners),
+          ),
+      ],
+    ]);
+  }
+
+  static String _cssOf(Color color) {
+    int byte(double value) => (value * 255).round();
+    return 'rgba(${byte(color.r)}, ${byte(color.g)}, ${byte(color.b)}, '
+        '${color.a})';
+  }
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();

@@ -49,6 +49,7 @@ class const InstructionBanner({
       _ when isRerouting => _message(labels.rerouting),
       null => _message(labels.waitingForLocation),
       TripState(status: .arrived) => _message(labels.arrived, type: .arrive),
+      TripState(isWrongWay: true) => _message(labels.wrongWay),
       TripState(status: .offRoute) => _message(labels.offRoute),
       final state => _steps(state),
     },

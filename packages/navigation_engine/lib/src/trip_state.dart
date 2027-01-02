@@ -59,6 +59,10 @@ final class const TripState({
 
   /// The distance between the reported locations of the trip in meters.
   required final double distanceTraveled,
+
+  /// Whether the user is off the route because they go along it in the wrong
+  /// direction.
+  final bool isWrongWay = false,
 }) {
   /// The current step.
   RouteStep get step => route.steps[stepIndex];

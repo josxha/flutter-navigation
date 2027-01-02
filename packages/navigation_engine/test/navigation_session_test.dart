@@ -185,6 +185,58 @@ void main() {
       expect(session.state!.remainingWaypoints, hasLength(2));
     });
 
+    group('in the wrong direction', () {
+      test('is reported after 50 m, and ends when the user turns', () {
+        final session = NavigationSession(corner)..update(location(at(0, 300)));
+        TripState drive(double north, double course) => session.update(
+          location(at(0, north), course: course, speed: 10),
+        );
+        expect(drive(280, 180).status, TripStatus.onRoute);
+        expect(drive(260, 180).status, TripStatus.onRoute);
+        final state = drive(240, 180);
+        expect(state.status, TripStatus.offRoute);
+        expect(state.isWrongWay, isTrue);
+        expect(state.position, at(0, 240));
+        expect(state.course, 180);
+        // The trip goes on with it after a restart.
+        final saved = NavigationSession(corner, savedTrip: session.toJson());
+        expect(saved.state!.isWrongWay, isTrue);
+        // Standing changes nothing.
+        expect(session.update(location(at(0, 239))).isWrongWay, isTrue);
+        final back = drive(250, 0);
+        expect(back.status, TripStatus.onRoute);
+        expect(back.isWrongWay, isFalse);
+        expect(back.distanceOnRoute, closeTo(250, 1));
+      });
+
+      test('goes on with the way back of the route', () {
+        // The user turns before the end of the way out.
+        final session = NavigationSession(
+          routeOf([
+            [at(0, 0), at(0, 1000)],
+            [at(0, 1000), at(0, 0)],
+          ]),
+        )..update(location(at(0, 800), course: 0, speed: 10));
+        for (final north in [780.0, 760.0, 740.0]) {
+          session.update(location(at(0, north), course: 180, speed: 10));
+        }
+        final state = session.state!;
+        expect(state.status, TripStatus.onRoute);
+        expect(state.distanceOnRoute, closeTo(1260, 1));
+      });
+
+      test('can be ignored', () {
+        final session = NavigationSession(
+          corner,
+          offRouteRule: const OffRouteRule(maxWrongWay: null),
+        )..update(location(at(0, 300)));
+        for (var north = 280.0; north > 100; north -= 20) {
+          session.update(location(at(0, north), course: 180, speed: 10));
+        }
+        expect(session.state!.status, TripStatus.onRoute);
+      });
+    });
+
     test('follows a rule of the app', () {
       final session = NavigationSession(corner, offRouteRule: const _Never())
         ..update(location(at(0, 200)));

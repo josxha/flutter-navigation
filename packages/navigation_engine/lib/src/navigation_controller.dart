@@ -8,6 +8,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:navigation_engine/src/device_location.dart';
 import 'package:navigation_engine/src/geo.dart';
+import 'package:navigation_engine/src/gps_signal.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/navigation_session.dart';
 import 'package:navigation_engine/src/route.dart';
@@ -45,6 +46,7 @@ class NavigationController extends ChangeNotifier {
     this.alternativesInterval,
     this.followsAlternatives = true,
     this.requestTrafficControls,
+    this.gpsTimeout = const Duration(seconds: 10),
   });
 
   /// Requests a new route while the user is off the current one, such as
@@ -87,6 +89,9 @@ class NavigationController extends ChangeNotifier {
   /// Without it, the [trafficControls] are those that came with the route.
   final TrafficControlRequest? requestTrafficControls;
 
+  /// How long to wait for a location until the [gpsSignal] is lost.
+  final Duration gpsTimeout;
+
   /// How long to wait for a location before the controller estimates.
   static const _patience = Duration(seconds: 3);
 
@@ -102,6 +107,10 @@ class NavigationController extends ChangeNotifier {
   /// The time since the last location. The clock of the GPS can differ from the
   /// one of the device.
   final Stopwatch _sinceLocation = clock.stopwatch();
+
+  /// The time since the last location, also if it was too inaccurate.
+  final Stopwatch _sinceSignal = clock.stopwatch();
+  GpsSignal? _gpsSignal;
 
   /// The instructions that the user already heard. An estimate can be ahead of
   /// the next location, so an earlier one can come back.
@@ -179,6 +188,12 @@ class NavigationController extends ChangeNotifier {
         if (control.distance > distance) control,
     ];
   }
+
+  /// How good the locations are. Null before the first one and after the trip.
+  ///
+  /// Some devices send no locations while the user stands, so the signal is
+  /// only lost if the user was moving.
+  GpsSignal? get gpsSignal => _gpsSignal;
 
   /// Whether a new route is on its way, because the user left the current one.
   bool get isRerouting => _isRerouting;
@@ -322,6 +337,7 @@ class NavigationController extends ChangeNotifier {
     _sinceLocation
       ..stop()
       ..reset();
+    _gpsSignal = null;
     unawaited(_subscription?.cancel());
     _subscription = null;
   }
@@ -330,6 +346,10 @@ class NavigationController extends ChangeNotifier {
     final session = _session;
     if (session == null) return;
     final state = session.update(location);
+    _sinceSignal
+      ..reset()
+      ..start();
+    _gpsSignal = location.accuracy > session.maxAccuracy ? .weak : .good;
     // The timer goes on with the estimates after an inaccurate location.
     if (!state.isEstimated) {
       _sinceLocation
@@ -343,6 +363,13 @@ class NavigationController extends ChangeNotifier {
     final session = _session;
     final last = session?.state;
     if (session == null || last == null) return;
+    if (_sinceSignal.elapsed >= gpsTimeout &&
+        _gpsSignal != .lost &&
+        _gpsSignal != null &&
+        (last.location.knownSpeed ?? double.infinity) > 1) {
+      _gpsSignal = .lost;
+      notifyListeners();
+    }
     final elapsed = _sinceLocation.elapsed;
     if (elapsed < _patience) return;
     final state = session.estimate(last.location.time.add(elapsed))!;
