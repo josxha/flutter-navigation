@@ -48,6 +48,9 @@ session.changeRoute(newRoute);
 By default, the user is off the route from 50 m. Pass an `OffRouteRule` with other
 values, or extend it for a rule of your own.
 
+`state.isWrongWay` is true if the user goes back along the route, which counts as off the
+route after 50 m. `OffRouteRule(maxWrongWay: null)` turns that off.
+
 ## Without GPS
 
 Call `estimate` about once per second while there is no location, for example in a
@@ -57,8 +60,15 @@ tunnel:
 final state = session.estimate(DateTime.now());
 ```
 
-The position moves on with the last speed for up to 2 minutes, and
-`state.isEstimated` is true.
+`state.isEstimated` is true then. `estimation` decides what happens with the position:
+
+| `NavigationSession(route, estimation: …)` | Without a location                         |
+|-------------------------------------------|--------------------------------------------|
+| `.lastSpeed()`, the default               | goes on with the last speed of the user    |
+| `.routeSpeed()`                           | goes on with the expected speed of the road |
+| `.none()`                                 | stays at the last location                 |
+
+The first two stop after 2 minutes, which `maxDuration` changes.
 
 ## Resume a trip
 

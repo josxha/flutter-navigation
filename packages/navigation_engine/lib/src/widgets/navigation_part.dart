@@ -1,4 +1,6 @@
 /// A part of the navigation that an app can hide.
+///
+/// {@category Widgets}
 enum NavigationPart {
   /// The next maneuver, at the top.
   instructions,
@@ -21,6 +23,9 @@ enum NavigationPart {
   /// The name of the road.
   roadName,
 
+  /// The note that the GPS is weak or lost, in place of the name of the road.
+  gpsSignal,
+
   /// The button for the voice.
   muteButton,
 
@@ -32,6 +37,10 @@ enum NavigationPart {
 
   /// The arrow of the user on the map.
   user,
+
+  /// The circle around the user that shows how accurate the location is. It is
+  /// also hidden without the [user].
+  accuracy,
 
   /// The arrow on the route at the next maneuver.
   turnArrow,

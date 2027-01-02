@@ -5,6 +5,8 @@ import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/route.dart';
 
 /// The arrow of a maneuver, drawn in [color].
+///
+/// {@category Widgets}
 class const ManeuverIcon({
   super.key,
 

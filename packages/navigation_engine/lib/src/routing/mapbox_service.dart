@@ -10,6 +10,8 @@ import 'package:navigation_engine/src/routing/osrm_service.dart';
 /// store the routes. As we read them, they also want mobile apps to use the
 /// SDKs of Mapbox, and apps for vehicles to have another license. Ask Mapbox
 /// before you use it in an app.
+///
+/// {@category Routing services}
 class MapboxService extends OsrmService {
   /// Creates the service with an [accessToken] of Mapbox.
   ///

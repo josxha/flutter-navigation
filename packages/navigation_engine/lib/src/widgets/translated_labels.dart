@@ -2,6 +2,8 @@ import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/widgets/navigation_labels.dart';
 
 /// The texts of the widgets in German.
+///
+/// {@category Languages and units}
 class const GermanLabels({
   super.units,
   super.speedUnit,
@@ -51,6 +53,15 @@ class const GermanLabels({
 
   @override
   String get offRoute => 'Zurück zur Route';
+
+  @override
+  String get wrongWay => 'Falsche Richtung';
+
+  @override
+  String get weakGps => 'Schwaches GPS-Signal';
+
+  @override
+  String get noGps => 'Kein GPS-Signal';
 
   @override
   String get waitingForLocation => 'Warte auf deinen Standort';
@@ -106,6 +117,8 @@ class const GermanLabels({
 }
 
 /// The texts of the widgets in Spanish.
+///
+/// {@category Languages and units}
 class const SpanishLabels({
   super.units,
   super.speedUnit,
@@ -155,6 +168,15 @@ class const SpanishLabels({
 
   @override
   String get offRoute => 'Vuelve a la ruta';
+
+  @override
+  String get wrongWay => 'Dirección equivocada';
+
+  @override
+  String get weakGps => 'Señal GPS débil';
+
+  @override
+  String get noGps => 'Sin señal GPS';
 
   @override
   String get waitingForLocation => 'Esperando tu ubicación';
@@ -210,6 +232,8 @@ class const SpanishLabels({
 }
 
 /// The texts of the widgets in French.
+///
+/// {@category Languages and units}
 class const FrenchLabels({
   super.units,
   super.speedUnit,
@@ -259,6 +283,15 @@ class const FrenchLabels({
 
   @override
   String get offRoute => 'Revenez sur l’itinéraire';
+
+  @override
+  String get wrongWay => 'Mauvaise direction';
+
+  @override
+  String get weakGps => 'Signal GPS faible';
+
+  @override
+  String get noGps => 'Pas de signal GPS';
 
   @override
   String get waitingForLocation => 'En attente de votre position';
@@ -314,6 +347,8 @@ class const FrenchLabels({
 }
 
 /// The texts of the widgets in Italian.
+///
+/// {@category Languages and units}
 class const ItalianLabels({
   super.units,
   super.speedUnit,
@@ -363,6 +398,15 @@ class const ItalianLabels({
 
   @override
   String get offRoute => 'Torna sul percorso';
+
+  @override
+  String get wrongWay => 'Direzione sbagliata';
+
+  @override
+  String get weakGps => 'Segnale GPS debole';
+
+  @override
+  String get noGps => 'Nessun segnale GPS';
 
   @override
   String get waitingForLocation => 'In attesa della tua posizione';
@@ -418,6 +462,8 @@ class const ItalianLabels({
 }
 
 /// The texts of the widgets in Dutch.
+///
+/// {@category Languages and units}
 class const DutchLabels({
   super.units,
   super.speedUnit,
@@ -467,6 +513,15 @@ class const DutchLabels({
 
   @override
   String get offRoute => 'Ga terug naar de route';
+
+  @override
+  String get wrongWay => 'Verkeerde richting';
+
+  @override
+  String get weakGps => 'Zwak gps-signaal';
+
+  @override
+  String get noGps => 'Geen gps-signaal';
 
   @override
   String get waitingForLocation => 'Wachten op je locatie';
@@ -522,6 +577,8 @@ class const DutchLabels({
 }
 
 /// The texts of the widgets in Polish.
+///
+/// {@category Languages and units}
 class const PolishLabels({
   super.units,
   super.speedUnit,
@@ -571,6 +628,15 @@ class const PolishLabels({
 
   @override
   String get offRoute => 'Wróć na trasę';
+
+  @override
+  String get wrongWay => 'Zły kierunek';
+
+  @override
+  String get weakGps => 'Słaby sygnał GPS';
+
+  @override
+  String get noGps => 'Brak sygnału GPS';
 
   @override
   String get waitingForLocation => 'Oczekiwanie na lokalizację';
@@ -626,6 +692,8 @@ class const PolishLabels({
 }
 
 /// The texts of the widgets in Portuguese, as in Portugal.
+///
+/// {@category Languages and units}
 class const PortugueseLabels({
   super.units,
   super.speedUnit,
@@ -675,6 +743,15 @@ class const PortugueseLabels({
 
   @override
   String get offRoute => 'Volte à rota';
+
+  @override
+  String get wrongWay => 'Direção errada';
+
+  @override
+  String get weakGps => 'Sinal GPS fraco';
+
+  @override
+  String get noGps => 'Sem sinal GPS';
 
   @override
   String get waitingForLocation => 'À espera da sua localização';
@@ -730,6 +807,8 @@ class const PortugueseLabels({
 }
 
 /// The texts of the widgets in Portuguese, as in Brazil.
+///
+/// {@category Languages and units}
 class const BrazilianLabels({
   super.units,
   super.speedUnit,
@@ -758,6 +837,15 @@ class const BrazilianLabels({
 
   @override
   String get offRoute => 'Volte para a rota';
+
+  @override
+  String get wrongWay => 'Direção errada';
+
+  @override
+  String get weakGps => 'Sinal de GPS fraco';
+
+  @override
+  String get noGps => 'Sem sinal de GPS';
 
   @override
   String get waitingForLocation => 'Aguardando sua localização';

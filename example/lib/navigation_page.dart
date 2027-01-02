@@ -1,15 +1,21 @@
 import 'dart:async';
 
+import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:navigation_example/app_texts.dart';
 import 'package:navigation_example/drive/drive_view.dart';
 import 'package:navigation_example/routing.dart';
 import 'package:navigation_example/trip_options.dart';
 import 'package:navigation_example/voice.dart';
 
-/// Navigates along a route.
+/// Navigates along a route, or follows the user without one.
 class const NavigationPage({
-  required final NavigationRoute route,
+  /// Null to drive without a route.
+  required final NavigationRoute? route,
+
+  /// Where the car starts.
+  required final GeoPoint start,
   required final List<NavigationRoute> alternatives,
 
   /// The locations of the GPS, or null without it.
@@ -22,6 +28,7 @@ class const NavigationPage({
   /// How much faster than in reality the simulation is.
   required final double speedFactor,
   required final RouteOptions options,
+  required final TrafficSource traffic,
   required final MapChoice map,
   super.key,
 }) extends StatefulWidget {
@@ -32,14 +39,16 @@ class const NavigationPage({
 class _NavigationPageState extends State<NavigationPage> {
   late final _voice = Voice(widget.options.language.tag);
   late final NavigationController _controller = NavigationController(
-    requestRoute: (from, waypoints) => createRouting(
-      widget.options,
-    ).reroute(from, waypoints, alternatives: 2),
+    requestRoute: _requestRoute,
     requestTrafficControls: _requestTrafficControls,
     onSpokenInstruction: (instruction) =>
         unawaited(_voice.speak(instruction.text)),
-    onError: (error, _) => _showError(error),
+    onError: (error, _) => _showMessage('$error'),
   );
+
+  /// Whether the user saw the hint about stops, which covers a part of the
+  /// screen.
+  static bool _hasShownHint = false;
 
   bool _wasMuted = false;
 
@@ -52,11 +61,22 @@ class _NavigationPageState extends State<NavigationPage> {
   void initState() {
     super.initState();
     _controller.addListener(_onTrip);
-    _controller.start(
-      widget.options.mode.createSession(widget.route),
-      widget.locations ?? _simulatedLocations.stream,
-      alternatives: widget.alternatives,
-    );
+    final locations = widget.locations ?? _simulatedLocations.stream;
+    if (widget.route case final route?) {
+      _controller.start(
+        widget.options.mode.createSession(route),
+        locations,
+        alternatives: widget.alternatives,
+      );
+      if (!_hasShownHint) {
+        _hasShownHint = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showMessage(AppTexts.of(context).addStopHint);
+        });
+      }
+    } else {
+      _controller.startFreeDrive(locations);
+    }
   }
 
   @override
@@ -66,6 +86,16 @@ class _NavigationPageState extends State<NavigationPage> {
     unawaited(_simulatedLocations.close());
     unawaited(_voice.stop());
     super.dispose();
+  }
+
+  Future<List<NavigationRoute>> _requestRoute(
+    DeviceLocation from,
+    List<RoutePoint> waypoints,
+  ) async {
+    final routes = await createRouting(
+      widget.options,
+    ).reroute(from, waypoints, alternatives: 2);
+    return [for (final route in routes) widget.traffic.addTo(route)];
   }
 
   Future<List<TrafficControl>> _requestTrafficControls(
@@ -111,11 +141,35 @@ class _NavigationPageState extends State<NavigationPage> {
     _wasMuted = isMuted;
   }
 
-  void _showError(Object error) {
+  void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('$error')));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Drives over [position] next, before the other stops.
+  Future<void> _addStop(GeoPoint position) async {
+    final state = _controller.state;
+    if (state == null || state.status == .arrived) return;
+    final texts = AppTexts.of(context);
+    _showMessage(texts.loadingRoute);
+    if (_controller.isChangingWaypoints) return;
+    try {
+      final change = await _controller.changeWaypoints([
+        RoutePoint(position: position),
+        ...state.remainingWaypoints,
+      ]);
+      if (!mounted) return;
+      switch (change) {
+        case .noRoute:
+          _showMessage(texts.noRouteBetween);
+        case .changed || .canceled:
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      }
+    } on Exception catch (error) {
+      _showMessage('$error');
+    }
   }
 
   @override
@@ -132,10 +186,17 @@ class _NavigationPageState extends State<NavigationPage> {
         ? const <NavigationPart>{}
         : const {NavigationPart.speedLimit};
     void end() => Navigator.of(context).pop();
+    final mapChildren = [
+      MapChild(
+        onLongClick: (event) => _addStop(event.point.toGeoPoint()),
+        child: const SizedBox.shrink(),
+      ),
+    ];
     return Scaffold(
       body: widget.isDriving
           ? DriveView(
               controller: _controller,
+              start: widget.start,
               onLocation: _simulatedLocations.add,
               mapStyle: map.style,
               zoom: map.zoom,
@@ -144,6 +205,7 @@ class _NavigationPageState extends State<NavigationPage> {
               style: style,
               hidden: hidden,
               onEnd: end,
+              mapChildren: mapChildren,
             )
           : NavigationView(
               controller: _controller,
@@ -154,6 +216,7 @@ class _NavigationPageState extends State<NavigationPage> {
               style: style,
               hidden: hidden,
               onEnd: end,
+              mapChildren: mapChildren,
             ),
     );
   }

@@ -6,3 +6,5 @@
 - The traffic lights and signs ahead of the user.
 - An arrow on the route at the next maneuver.
 - A camera that zooms by the speed and the next maneuver.
+- A circle that shows how accurate the location is.
+- Drives without a route.

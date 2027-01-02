@@ -6,6 +6,8 @@ const double _radians = pi / 180;
 const double _earthRadius = 6371008.8;
 
 /// A position on the earth in WGS 84 degrees.
+///
+/// {@category Routes}
 @immutable
 final class const GeoPoint({
   /// The latitude.

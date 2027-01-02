@@ -16,6 +16,8 @@ import 'package:maplibre_navigation/src/user_motion.dart';
 import 'package:navigation_engine/navigation_engine.dart';
 
 /// What the camera of a [NavigationLayer] shows.
+///
+/// {@category Map}
 enum NavigationCamera {
   /// The user, with the direction of travel on top.
   following,
@@ -29,6 +31,8 @@ enum NavigationCamera {
 
 /// Shows the route and the user of [controller] on a [MapLibreMap], and moves
 /// its camera. Use it in [MapLibreMap.children].
+///
+/// {@category Map}
 class const NavigationLayer({
   /// The trip to show.
   required final NavigationController controller,
@@ -85,7 +89,7 @@ class _NavigationLayerState extends State<NavigationLayer>
   /// The route that [_line] shows.
   NavigationRoute? _route;
   List<Feature<LineString>> _line = const [];
-  List<Feature<Point>> _destination = const [];
+  List<Feature<Point>> _stops = const [];
   Map<Congestion, List<Feature<LineString>>> _traffic = const {};
 
   /// The line that the user has done. It can be long, so only its end changes
@@ -113,6 +117,12 @@ class _NavigationLayerState extends State<NavigationLayer>
   Map<TrafficControlType, Uint8List> _trafficControlIcons = const {};
 
   TripState? _current;
+
+  /// The location that the user is moving to without a route.
+  DeviceLocation? _freeLocation;
+
+  /// The accuracy that the circle around the user shows.
+  double? _accuracy;
 
   /// Whether the camera arrived at the user and moves along.
   bool _isTracking = false;
@@ -186,11 +196,11 @@ class _NavigationLayerState extends State<NavigationLayer>
   }
 
   void _onTrip() {
-    final hadLocation = _current != null;
+    final hadLocation = _shown.value != null;
     final route = _route;
     setState(_readTrip);
     final isNewRoute = route != _route;
-    if ((!hadLocation && _current != null) ||
+    if ((!hadLocation && _shown.value != null) ||
         (isNewRoute && widget.camera == .overview)) {
       _moveCamera();
     }
@@ -215,9 +225,13 @@ class _NavigationLayerState extends State<NavigationLayer>
           ).entries)
             key: [for (final line in value) _feature(line)],
       };
-      _destination = [
-        if (route?.geometry.last case final end?)
-          Feature(geometry: Point(end.toGeographic())),
+      _stops = [
+        if (route != null) ...[
+          for (final Waypoint(:index, :isStop) in route.waypoints)
+            if (isStop && index > 0 && index < route.geometry.length - 1)
+              Feature(geometry: Point(route.geometry[index].toGeographic())),
+          Feature(geometry: Point(route.geometry.last.toGeographic())),
+        ],
       ];
     }
     final alternatives = controller.alternatives;
@@ -255,8 +269,17 @@ class _NavigationLayerState extends State<NavigationLayer>
       };
     }
     final state = controller.state;
-    if (state == null) return _reset();
-    if (state == _current) return;
+    final isNewAccuracy = controller.accuracy != _accuracy;
+    _accuracy = controller.accuracy;
+    if (state == null) {
+      final location = controller.isFreeDrive ? controller.location : null;
+      if (location == null) return _reset();
+      if (isNewAccuracy || !identical(location, _freeLocation)) {
+        _moveFreely(location);
+      }
+      return;
+    }
+    if (state == _current && !isNewAccuracy) return;
     final previous = _current;
     _current = state;
     // The user is still gliding from the previous place to the current one.
@@ -279,6 +302,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     _current = null;
     _turnArrow = const [];
     _turnArrowStep = null;
+    _freeLocation = null;
     _motion = UserMotion();
     _progress = 1;
     _isTracking = false;
@@ -288,7 +312,27 @@ class _NavigationLayerState extends State<NavigationLayer>
   }
 
   void _moveUser(TripState state) {
-    _motion.moveTo(state, shown: _shown.value, progress: _progress);
+    _motion.moveTo(
+      state,
+      shown: _shown.value,
+      progress: _progress,
+      accuracy: _accuracy,
+    );
+    _startMotion();
+  }
+
+  void _moveFreely(DeviceLocation location) {
+    _freeLocation = location;
+    _motion.moveToPosition(
+      location.position,
+      shown: _shown.value,
+      course: widget.controller.course,
+      accuracy: _accuracy,
+    );
+    _startMotion();
+  }
+
+  void _startMotion() {
     if (_shown.value == null) {
       _progress = 1;
       _shown.value = _motion.at(1);
@@ -317,7 +361,8 @@ class _NavigationLayerState extends State<NavigationLayer>
   }
 
   /// The zoom while following.
-  double get _zoom => widget.zoom.zoomFor(_current);
+  double get _zoom =>
+      widget.zoom.zoomFor(_current, speed: widget.controller.speed);
 
   /// Moves the camera with the user. Returns whether it has arrived.
   bool _trackUser(double seconds) {
@@ -513,7 +558,7 @@ class _NavigationLayerState extends State<NavigationLayer>
         ),
         CircleLayer(
           anchor: _belowLabelsAndUser,
-          points: _destination,
+          points: _stops,
           radius: const .literal(8),
           color: const .literal(Color(0xFFFFFFFF)),
           strokeWidth: const .literal(4),
@@ -543,7 +588,13 @@ class _NavigationLayerState extends State<NavigationLayer>
         children: [
           if (_arrow case final arrow?
               when !widget.hidden.contains(NavigationPart.user))
-            UserArrow(user: _shown, image: arrow),
+            UserArrow(
+              user: _shown,
+              image: arrow,
+              accuracyColor: widget.hidden.contains(NavigationPart.accuracy)
+                  ? null
+                  : style.routeColor.withValues(alpha: 0.15),
+            ),
           if (showsAlternatives && _alternatives.isNotEmpty)
             AlternativeLabels(
               alternatives: _alternatives,

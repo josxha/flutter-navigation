@@ -21,10 +21,16 @@ class const StartPage({
 }
 
 class _StartPageState extends State<StartPage> {
+  /// The bay of San Francisco.
+  static const _center = GeoPoint(lat: 37.805, lon: -122.434);
+
   MapController? _map;
   var _settings = const TripSettings();
 
   NavigationRoute? _route;
+
+  /// The parts of [_route] with traffic.
+  Map<Congestion, List<List<GeoPoint>>> _traffic = const {};
   List<NavigationRoute> _alternatives = const [];
   ElevationProfile? _elevations;
   bool _isLoading = true;
@@ -56,7 +62,10 @@ class _StartPageState extends State<StartPage> {
 
   void _change(TripSettings settings) {
     final old = _settings;
-    setState(() => _settings = settings);
+    setState(() {
+      _settings = settings;
+      if (settings.traffic != old.traffic) _updateTraffic();
+    });
     if (settings.locationSource == .gps &&
         old.locationSource != .gps &&
         settings.example != null) {
@@ -66,6 +75,11 @@ class _StartPageState extends State<StartPage> {
     if (settings.routeKey != old.routeKey) unawaited(_loadRoute());
   }
 
+  void _updateTraffic() => _traffic = switch (_route) {
+    final route? => createTrafficLines(_settings.traffic.addTo(route)),
+    null => const {},
+  };
+
   Future<void> _loadRoute() async {
     final request = ++_requests;
     final settings = _settings;
@@ -73,6 +87,7 @@ class _StartPageState extends State<StartPage> {
     final texts = _texts;
     setState(() {
       _route = null;
+      _updateTraffic();
       _elevations = null;
       _isLoading = points != null;
     });
@@ -101,6 +116,7 @@ class _StartPageState extends State<StartPage> {
       setState(() {
         _isLoading = false;
         _route = route;
+        _updateTraffic();
         _alternatives = routes.skip(1).toList();
       });
       if (error != null) _showMessage(error);
@@ -150,9 +166,8 @@ class _StartPageState extends State<StartPage> {
     }
   }
 
-  Future<void> _start() async {
-    final route = _route;
-    if (route == null || _isStarting) return;
+  Future<void> _start(NavigationRoute? route) async {
+    if (_isStarting) return;
     _isStarting = true;
     try {
       await _navigate(route);
@@ -161,9 +176,12 @@ class _StartPageState extends State<StartPage> {
     }
   }
 
-  Future<void> _navigate(NavigationRoute route) async {
+  /// Navigates along [route], or just follows the user without one.
+  Future<void> _navigate(NavigationRoute? route) async {
     final settings = _settings;
-    final alternatives = _alternatives;
+    final alternatives = route == null
+        ? const <NavigationRoute>[]
+        : [for (final route in _alternatives) settings.traffic.addTo(route)];
     final Stream<DeviceLocation>? locations;
     try {
       locations = settings.locationSource == .gps
@@ -179,12 +197,14 @@ class _StartPageState extends State<StartPage> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => NavigationPage(
-          route: route,
+          route: route == null ? null : settings.traffic.addTo(route),
+          start: route?.geometry.first ?? settings.start ?? _center,
           alternatives: alternatives,
           locations: locations,
           isDriving: settings.locationSource == .drive,
           speedFactor: settings.speed.toDouble(),
           options: settings.options,
+          traffic: settings.traffic,
           map: settings.map!,
         ),
       ),
@@ -213,7 +233,8 @@ class _StartPageState extends State<StartPage> {
       route: _route,
       elevations: _elevations,
       isLoading: _isLoading,
-      onStart: _start,
+      onStart: () => _start(_route),
+      onStartFreeDrive: () => _start(null),
     );
     return Scaffold(
       body: LayoutBuilder(
@@ -236,11 +257,14 @@ class _StartPageState extends State<StartPage> {
 
   Widget _buildMap(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final style = _settings.map!.isDark
+        ? NavigationStyle.dark
+        : const NavigationStyle();
     return MapLibreMap(
       options: MapOptions(
         style: _settings.map!.style,
-        initCamera: const .position(
-          center: Geographic(lon: -122.434, lat: 37.805),
+        initCamera: .position(
+          center: _center.toGeographic(),
           zoom: 11.5,
         ),
       ),
@@ -268,6 +292,25 @@ class _StartPageState extends State<StartPage> {
           width: const .literal(6),
           anchor: const .belowLabels(),
         ),
+        for (final (congestion, color) in [
+          (Congestion.moderate, style.moderateTrafficColor),
+          (Congestion.heavy, style.heavyTrafficColor),
+          (Congestion.severe, style.severeTrafficColor),
+        ])
+          PolylineLayer(
+            polylines: [
+              for (final line
+                  in _traffic[congestion] ?? const <List<GeoPoint>>[])
+                Feature(
+                  geometry: LineString.from([
+                    for (final point in line) point.toGeographic(),
+                  ]),
+                ),
+            ],
+            color: .literal(color),
+            width: const .literal(6),
+            anchor: const .belowLabels(),
+          ),
         for (final (point, color) in [
           (_settings.start, colors.primary),
           (_settings.destination, const Color(0xFFC62828)),

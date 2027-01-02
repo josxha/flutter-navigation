@@ -188,6 +188,31 @@ when the user leaves the current one:
 NavigationController(requestRoute: routing.reroute)
 ```
 
+## Without a connection
+
+A trip needs no connection if you load everything before it: the routes with their
+alternatives, the [traffic lights](#traffic-lights-and-signs) and the
+[elevations](#elevations). How you keep them is up to you, as they are plain Dart objects.
+Or keep the responses of the services. Pass the data back to start:
+
+```dart
+controller.start(
+  NavigationSession(
+    route.copyWith(trafficControls: trafficLights),
+  ),
+  locations,
+  alternatives: alternatives,
+);
+```
+
+If the user leaves the route, the trip goes on once they are back on it, or if they take
+one of the alternatives. Without a connection, `requestRoute` can return an empty list to
+keep the route.
+
+For the map, download the area around the route with the
+[OfflineManager](https://maplibre.org/flutter-maplibre/docs/offline/) of `maplibre`, which is
+not on web.
+
 ## Errors
 
 | Exception             | When                                                     |

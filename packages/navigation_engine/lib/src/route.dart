@@ -13,6 +13,8 @@ import 'package:navigation_engine/src/traffic_control.dart';
 ///
 /// Get one from a routing service with [parseOsrm], or create it yourself for a
 /// service with another format.
+///
+/// {@category Routes}
 final class NavigationRoute {
   /// Creates a route.
   ///
@@ -297,6 +299,8 @@ final class const RouteMatch({
 });
 
 /// A maneuver, such as a turn, and the way to the next one.
+///
+/// {@category Routes}
 final class const RouteStep({
   /// The index of the point of the route where the step starts, which is the
   /// place of the maneuver.
@@ -339,6 +343,8 @@ final class const RouteStep({
 });
 
 /// A place that a route goes to, for a request to a routing service.
+///
+/// {@category Routes}
 class const RoutePoint({
   /// Where the place is.
   required final GeoPoint position,
@@ -348,6 +354,8 @@ class const RoutePoint({
 });
 
 /// A place that the user wants to visit on a route.
+///
+/// {@category Routes}
 final class const Waypoint({
   required super.position,
 
@@ -361,6 +369,8 @@ final class const Waypoint({
 }) extends RoutePoint;
 
 /// Which side of the road traffic drives on.
+///
+/// {@category Routes}
 enum DrivingSide {
   /// Left-hand traffic. Roundabouts go clockwise.
   left,

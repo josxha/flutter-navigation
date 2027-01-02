@@ -12,8 +12,11 @@ import 'package:navigation_engine/navigation_engine.dart';
 ///
 /// To change more of the map than its [mapStyle], use a [NavigationLayer] in
 /// your own [MapLibreMap].
+///
+/// {@category Map}
 class const NavigationView({
-  /// The trip to show. Start it with [NavigationController.start].
+  /// The trip to show. Start it with [NavigationController.start], or with
+  /// [NavigationController.startFreeDrive] without a route.
   required final NavigationController controller,
 
   /// The style of the map.
@@ -66,11 +69,43 @@ class _NavigationViewState extends State<NavigationView> {
   /// How many levels the user zoomed in while following.
   double _zoomed = 0;
 
+  late bool _isFreeDrive = widget.controller.isFreeDrive;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onTrip);
+  }
+
+  @override
+  void didUpdateWidget(NavigationView old) {
+    super.didUpdateWidget(old);
+    if (widget.controller == old.controller) return;
+    old.controller.removeListener(_onTrip);
+    widget.controller.addListener(_onTrip);
+    _isFreeDrive = widget.controller.isFreeDrive;
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onTrip);
+    super.dispose();
+  }
+
+  /// The overlay covers less of the map without a route.
+  void _onTrip() {
+    if (widget.controller.isFreeDrive == _isFreeDrive) return;
+    setState(() => _isFreeDrive = !_isFreeDrive);
+  }
+
   void _setCamera(NavigationCamera camera) => setState(() => _camera = camera);
 
   void _zoomBy(double levels) {
     if (_camera == .following) {
-      final zoom = widget.zoom.zoomFor(widget.controller.state);
+      final zoom = widget.zoom.zoomFor(
+        widget.controller.state,
+        speed: widget.controller.speed,
+      );
       return setState(
         () => _zoomed =
             ((zoom + _zoomed).clamp(_minZoom, _maxZoom) + levels).clamp(
@@ -96,6 +131,7 @@ class _NavigationViewState extends State<NavigationView> {
         constraints.biggest,
         safeArea: MediaQuery.paddingOf(context),
         hidden: widget.hidden,
+        isFreeDrive: _isFreeDrive,
       );
       return Stack(
         children: [
@@ -104,6 +140,7 @@ class _NavigationViewState extends State<NavigationView> {
               style: widget.mapStyle,
               padding: covered,
               initCamera: switch (widget.controller.state?.position ??
+                  widget.controller.location?.position ??
                   widget.controller.route?.geometry.first) {
                 null => null,
                 final start => .position(

@@ -6,6 +6,8 @@ import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 
 /// A drive along [route], for demos and tests.
+///
+/// {@category Simulation and recording}
 final class const SimulatedDrive(
   /// The route to drive.
   final NavigationRoute route, {

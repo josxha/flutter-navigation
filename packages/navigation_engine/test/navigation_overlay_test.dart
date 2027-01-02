@@ -134,11 +134,11 @@ void main() {
       addTearDown(tester.view.reset);
       final controller = NavigationController(onSpokenInstruction: (_) {})
         ..start(
-          NavigationSession(northAndEast)
-            ..update(location(at(0, 0), speed: 10)),
-          const Stream.empty(),
+          NavigationSession(northAndEast),
+          Stream.value(location(at(0, 0), speed: 10)),
         );
       addTearDown(controller.dispose);
+      await tester.pump();
       Future<void> pump(Set<NavigationPart> hidden) => tester.pumpWidget(
         Directionality(
           textDirection: .ltr,
@@ -189,6 +189,68 @@ void main() {
         ),
         EdgeInsets.zero,
       );
+    });
+  }
+
+  for (final size in const [Size(360, 640), Size(1100, 500)]) {
+    testWidgets('shows a drive without a route on $size', (tester) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final locations = StreamController<DeviceLocation>(sync: true);
+      final controller = NavigationController(onSpokenInstruction: (_) {})
+        ..startFreeDrive(locations.stream);
+      addTearDown(() {
+        controller.dispose();
+        unawaited(locations.close());
+      });
+      Future<void> show({
+        bool isFollowing = true,
+        Set<NavigationPart> hidden = const {},
+      }) => tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: MediaQuery.fromView(
+            view: tester.view,
+            child: NavigationOverlay(
+              controller: controller,
+              isFollowing: isFollowing,
+              onFollowingChanged: (_) {},
+              onEnd: controller.stop,
+              hidden: hidden,
+            ),
+          ),
+        ),
+      );
+      await show();
+      expect(
+        find.text(const NavigationLabels().waitingForLocation),
+        findsOne,
+      );
+      expect(
+        NavigationOverlay.coveredBy(size, isFreeDrive: true),
+        EdgeInsets.zero,
+      );
+      locations.add(location(at(0, 0), speed: 10));
+      await tester.pump();
+      expect(find.byType(InstructionBanner), findsNothing);
+      expect(find.byType(TripProgressBar), findsNothing);
+      expect(find.byType(NavigationButton), findsOne);
+      expect(find.bySemanticsLabel('Your speed 36 km/h'), findsOne);
+      await show(isFollowing: false);
+      expect(find.byType(NavigationButton), findsExactly(2));
+
+      locations.add(location(at(0, 0), accuracy: 90));
+      await tester.pump();
+      expect(find.text('Weak GPS signal'), findsOne);
+      await show(hidden: const {.gpsSignal});
+      expect(find.text('Weak GPS signal'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel(const NavigationLabels().end));
+      await tester.pump();
+      expect(controller.isFreeDrive, isFalse);
+      expect(find.byType(InstructionBanner), findsOne);
     });
   }
 

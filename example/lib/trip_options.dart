@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart' show Locale, WidgetsApp;
 import 'package:maplibre/maplibre.dart' show MapStyle;
 import 'package:maplibre_navigation/maplibre_navigation.dart';
+import 'package:navigation_example/simulated_traffic.dart';
 
 /// What to ask a routing server for, besides the points.
 typedef RouteOptions = ({
@@ -242,6 +243,18 @@ const _imagery = '''
 /// One end of the route.
 enum TripPoint { start, destination }
 
+/// Where the traffic on the route comes from.
+enum TrafficSource {
+  none,
+  simulation;
+
+  /// The same route with the traffic.
+  NavigationRoute addTo(NavigationRoute route) => switch (this) {
+    .none => route,
+    .simulation => withSimulatedTraffic(route),
+  };
+}
+
 /// Everything that the user chooses before the navigation.
 class const TripSettings({
   /// The example to follow, or null for a route between own points.
@@ -262,6 +275,8 @@ class const TripSettings({
 
   /// How much faster than in reality the simulation is.
   final int speed = 3,
+
+  final TrafficSource traffic = .none,
 
   /// Null until the app knows if it is in dark mode.
   final MapChoice? map,
@@ -325,6 +340,7 @@ class const TripSettings({
     AppLanguage? language,
     LocationSource? locationSource,
     int? speed,
+    TrafficSource? traffic,
     MapChoice? map,
   }) => _copyWith(
     example: example,
@@ -336,6 +352,7 @@ class const TripSettings({
     language: language,
     locationSource: locationSource,
     speed: speed,
+    traffic: traffic,
     map: map,
   );
 
@@ -350,6 +367,7 @@ class const TripSettings({
     AppLanguage? language,
     LocationSource? locationSource,
     int? speed,
+    TrafficSource? traffic,
     MapChoice? map,
   }) => TripSettings(
     example: example,
@@ -362,6 +380,7 @@ class const TripSettings({
     language: language ?? this.language,
     locationSource: locationSource ?? this.locationSource,
     speed: speed ?? this.speed,
+    traffic: traffic ?? this.traffic,
     map: map ?? this.map,
   );
 }

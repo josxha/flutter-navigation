@@ -7,6 +7,8 @@ import 'package:navigation_engine/src/routing/routing_service.dart';
 ///
 /// OSRM has no voice instructions and no speed limits. The engine writes the
 /// other instructions from the maneuvers.
+///
+/// {@category Routing services}
 class OsrmService extends RoutingService {
   /// Creates the service for a server.
   const new({

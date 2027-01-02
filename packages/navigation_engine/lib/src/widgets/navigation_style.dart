@@ -3,6 +3,8 @@ import 'package:navigation_engine/src/segment_annotation.dart';
 import 'package:navigation_engine/src/widgets/speed_limit_sign.dart';
 
 /// The colors and text styles of the navigation widgets.
+///
+/// {@category Widgets}
 @immutable
 class const NavigationStyle({
   /// The background of the instructions.

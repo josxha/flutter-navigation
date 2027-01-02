@@ -13,6 +13,8 @@ import 'package:navigation_engine/src/widgets/step_list.dart';
 /// With [onExpandedChanged], a tap shows the steps after it. The list then
 /// takes the height that it gets, so limit it, for example with a [Flexible]
 /// in a [Column].
+///
+/// {@category Widgets}
 class const InstructionBanner({
   /// The state of the trip, or null before the first location.
   required final TripState? state,
@@ -49,6 +51,7 @@ class const InstructionBanner({
       _ when isRerouting => _message(labels.rerouting),
       null => _message(labels.waitingForLocation),
       TripState(status: .arrived) => _message(labels.arrived, type: .arrive),
+      TripState(isWrongWay: true) => _message(labels.wrongWay),
       TripState(status: .offRoute) => _message(labels.offRoute),
       final state => _steps(state),
     },

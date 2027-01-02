@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 /// The icon of a [NavigationButton].
+///
+/// {@category Widgets}
 enum NavigationIcon {
   /// A cross.
   close(_paintClose),
@@ -30,6 +32,8 @@ enum NavigationIcon {
 }
 
 /// A round button of the navigation, without a design library.
+///
+/// {@category Widgets}
 class const NavigationButton({
   /// The icon on the button.
   required final NavigationIcon icon,

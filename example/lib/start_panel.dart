@@ -22,6 +22,9 @@ class const StartPanel({
   required final ElevationProfile? elevations,
   required final bool isLoading,
   required final VoidCallback onStart,
+
+  /// Called to start without a route.
+  required final VoidCallback onStartFreeDrive,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -74,6 +77,14 @@ class const StartPanel({
                       texts.driveHint,
                     ),
                   ),
+                if (settings.locationSource != .simulation)
+                  Padding(
+                    padding: const .only(bottom: 20),
+                    child: OutlinedButton(
+                      onPressed: onStartFreeDrive,
+                      child: Text(texts.withoutRoute),
+                    ),
+                  ),
                 if (settings.locationSource == .simulation)
                   _Section(
                     title: texts.simulationSpeed,
@@ -85,6 +96,16 @@ class const StartPanel({
                           onChanged(settings.copyWith(speed: speed)),
                     ),
                   ),
+                _Section(
+                  title: texts.traffic,
+                  child: _Choice(
+                    values: TrafficSource.values,
+                    selected: settings.traffic,
+                    label: texts.trafficSource,
+                    onChanged: (traffic) =>
+                        onChanged(settings.copyWith(traffic: traffic)),
+                  ),
+                ),
                 _Section(
                   title: texts.map,
                   child: _Menu(

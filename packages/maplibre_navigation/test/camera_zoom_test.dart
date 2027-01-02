@@ -5,7 +5,6 @@ void main() {
   /// A road of 10 km to the north, where the user starts.
   TripState stateOf({
     SegmentAnnotation annotation = const SegmentAnnotation(),
-    double? speed,
     double distanceToManeuver = 10000,
   }) {
     const end = 10000 / 111195;
@@ -22,7 +21,6 @@ void main() {
         position: GeoPoint(lat: end - distanceToManeuver / 111195, lon: 0),
         accuracy: 5,
         time: DateTime(2027),
-        speed: speed,
       ),
     );
   }
@@ -61,15 +59,24 @@ void main() {
   test('zooms by the speed of the user', () {
     const zoom = CameraZoom.dynamic(speed: .user);
     expect(
-      zoom.zoomFor(stateOf(annotation: city, speed: 25)),
+      zoom.zoomFor(stateOf(annotation: city), speed: 25),
       closeTo(16, 0.01),
     );
-    expect(zoom.zoomFor(stateOf(annotation: highway, speed: 0)), 17);
+    expect(zoom.zoomFor(stateOf(annotation: highway), speed: 0), 17);
     // The one of the road, if the device doesn't know it.
     expect(
-      zoom.zoomFor(stateOf(annotation: highway, speed: -1)),
+      zoom.zoomFor(stateOf(annotation: highway)),
       closeTo(16, 0.01),
     );
+  });
+
+  test('zooms by the speed of the user without a route', () {
+    for (final speed in ZoomSpeed.values) {
+      final zoom = CameraZoom.dynamic(speed: speed);
+      expect(zoom.zoomFor(null, speed: 25), closeTo(16, 0.01));
+      expect(zoom.zoomFor(null, speed: 0), 17);
+    }
+    expect(const CameraZoom.dynamic(speed: null).zoomFor(null, speed: 25), 17);
   });
 
   test('zooms in to the next maneuver', () {

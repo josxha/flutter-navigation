@@ -7,6 +7,8 @@ import 'package:navigation_engine/src/widgets/navigation_style.dart';
 
 /// The maneuvers after the next one of [state], with the distance from one to
 /// the next. It scrolls if it gets less space than it needs.
+///
+/// {@category Widgets}
 class const StepList({
   /// The state of the trip.
   required final TripState state,

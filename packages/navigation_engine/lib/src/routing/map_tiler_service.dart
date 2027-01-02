@@ -11,6 +11,8 @@ import 'package:navigation_engine/src/routing/routing_service.dart';
 ///
 /// It sends no lanes, speed limits or voice instructions. The engine speaks the
 /// instruction of each maneuver shortly before it.
+///
+/// {@category Routing services}
 class MapTilerService extends RoutingService {
   /// Creates the service with the API [key] of MapTiler.
   const new({

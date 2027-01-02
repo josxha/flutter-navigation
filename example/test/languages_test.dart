@@ -10,7 +10,7 @@ void main() {
       tester,
     ) async {
       tester.view
-        ..physicalSize = const Size(360, 1400)
+        ..physicalSize = const Size(360, 1600)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       AppLanguage? chosen;
@@ -33,6 +33,7 @@ void main() {
               elevations: null,
               isLoading: false,
               onStart: () {},
+              onStartFreeDrive: () {},
             ),
           ),
         ),

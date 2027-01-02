@@ -4,6 +4,8 @@ import 'package:navigation_engine/src/widgets/navigation_labels.dart';
 import 'package:navigation_engine/src/widgets/navigation_style.dart';
 
 /// The design of a [SpeedLimitSign].
+///
+/// {@category Widgets}
 enum SpeedLimitDesign {
   /// Round with a red border, as in most countries.
   vienna,
@@ -13,6 +15,8 @@ enum SpeedLimitDesign {
 }
 
 /// A traffic sign with the speed limit of a road.
+///
+/// {@category Widgets}
 class const SpeedLimitSign({
   /// The speed limit to show.
   required final MaximumSpeed speedLimit,

@@ -24,6 +24,8 @@ import 'package:navigation_engine/src/routing/send_request.dart';
 ///
 /// final controller = NavigationController(requestRoute: routing.reroute);
 /// ```
+///
+/// {@category Routing services}
 abstract class RoutingService {
   /// Sets what all services have in common.
   const new({
@@ -115,7 +117,7 @@ abstract class RoutingService {
   /// the [cache]. [alternatives] is the same as in [requestRoutes].
   Future<List<NavigationRoute>> reroute(
     DeviceLocation from,
-    List<Waypoint> waypoints, {
+    List<RoutePoint> waypoints, {
     int alternatives = 0,
   }) async {
     // The GPS only knows the direction of a user who moves.

@@ -6,6 +6,8 @@ import 'package:navigation_engine/src/widgets/navigation_labels.dart';
 import 'package:navigation_engine/src/widgets/navigation_style.dart';
 
 /// The time of arrival, and the time and distance that are left of [state].
+///
+/// {@category Widgets}
 class const TripProgressBar({
   /// The state of the trip, or null before the first location.
   required final TripState? state,

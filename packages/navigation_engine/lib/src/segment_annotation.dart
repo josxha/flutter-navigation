@@ -6,6 +6,8 @@ import 'package:meta/meta.dart';
 /// The values can come from the routing service or from any other source, and
 /// are null if they are unknown. Valhalla only sends them with `filters` in the
 /// request.
+///
+/// {@category Traffic and speed limits}
 final class const SegmentAnnotation({
   /// The speed limit.
   final SpeedLimit? speedLimit,
@@ -45,6 +47,8 @@ final class const SegmentAnnotation({
 }
 
 /// How much traffic there is on a road.
+///
+/// {@category Traffic and speed limits}
 enum Congestion {
   /// No delay.
   low,
@@ -60,12 +64,18 @@ enum Congestion {
 }
 
 /// How fast traffic may go.
+///
+/// {@category Traffic and speed limits}
 sealed class const SpeedLimit();
 
 /// There is no speed limit, as on parts of the German autobahn.
+///
+/// {@category Traffic and speed limits}
 final class const NoSpeedLimit() extends SpeedLimit;
 
 /// The highest allowed speed.
+///
+/// {@category Traffic and speed limits}
 @immutable
 final class const MaximumSpeed(
   /// The speed in [unit].
@@ -89,6 +99,8 @@ final class const MaximumSpeed(
 }
 
 /// The unit of a speed.
+///
+/// {@category Traffic and speed limits}
 enum SpeedUnit {
   /// Kilometers per hour.
   kilometersPerHour('km/h', 1 / 3.6),

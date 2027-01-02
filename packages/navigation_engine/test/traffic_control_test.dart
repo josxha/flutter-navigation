@@ -233,6 +233,28 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('the controller keeps those of the route without a connection', (
+    tester,
+  ) async {
+    final errors = <Object>[];
+    final controller =
+        NavigationController(
+          requestTrafficControls: (_) => Future.error('no connection'),
+          onError: (error, _) => errors.add(error),
+        )..start(
+          NavigationSession(
+            northAndEast.copyWith(
+              trafficControls: const [.new(type: .stop, distance: 300)],
+            ),
+          ),
+          const Stream.empty(),
+        );
+    await tester.pump();
+    expect(errors, ['no connection']);
+    expect(controller.trafficControls, hasLength(1));
+    controller.dispose();
+  });
+
   testWidgets('the controller has those ahead of the user', (tester) async {
     const lights = [
       TrafficControl(type: .trafficLight, distance: 100),

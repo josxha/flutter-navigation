@@ -14,6 +14,8 @@ import 'package:navigation_engine/src/play_locations.dart';
 /// requests one again, and the answer can be different.
 ///
 /// It has every place that the user was at, so ask before you send it.
+///
+/// {@category Simulation and recording}
 final class TripRecording {
   /// Creates an empty recording.
   new() : _locations = [];

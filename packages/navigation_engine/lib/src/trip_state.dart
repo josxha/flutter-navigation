@@ -5,6 +5,8 @@ import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
 
 /// Whether the user follows the route.
+///
+/// {@category Navigation}
 enum TripStatus {
   /// The user is on the route.
   onRoute,
@@ -17,6 +19,8 @@ enum TripStatus {
 }
 
 /// Where the user is on the trip.
+///
+/// {@category Navigation}
 final class const TripState({
   /// The route that the user follows.
   required final NavigationRoute route,
@@ -35,7 +39,8 @@ final class const TripState({
   /// road, or the reported one if the user is off the route.
   required final double? course,
 
-  /// Whether [position] is only estimated, as there is no usable location.
+  /// Whether there is no current location that is accurate enough, so that
+  /// [position] is only estimated or old.
   required final bool isEstimated,
 
   /// How far the user is from the route in meters.
@@ -59,6 +64,10 @@ final class const TripState({
 
   /// The distance between the reported locations of the trip in meters.
   required final double distanceTraveled,
+
+  /// Whether the user is off the route because they go along it in the wrong
+  /// direction.
+  final bool isWrongWay = false,
 }) {
   /// The current step.
   RouteStep get step => route.steps[stepIndex];

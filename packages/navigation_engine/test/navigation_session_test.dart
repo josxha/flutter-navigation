@@ -185,6 +185,141 @@ void main() {
       expect(session.state!.remainingWaypoints, hasLength(2));
     });
 
+    group('in the wrong direction', () {
+      test('is reported after 50 m, and ends when the user turns', () {
+        final session = NavigationSession(corner)..update(location(at(0, 300)));
+        TripState drive(double north, double course) => session.update(
+          location(at(0, north), course: course, speed: 10),
+        );
+        expect(drive(280, 180).status, TripStatus.onRoute);
+        expect(drive(260, 180).status, TripStatus.onRoute);
+        final state = drive(240, 180);
+        expect(state.status, TripStatus.offRoute);
+        expect(state.isWrongWay, isTrue);
+        expect(state.position, at(0, 240));
+        expect(state.course, 180);
+        // The trip goes on with it after a restart.
+        final saved = NavigationSession(corner, savedTrip: session.toJson());
+        expect(saved.state!.isWrongWay, isTrue);
+        // Standing changes nothing.
+        expect(session.update(location(at(0, 239))).isWrongWay, isTrue);
+        final back = drive(250, 0);
+        expect(back.status, TripStatus.onRoute);
+        expect(back.isWrongWay, isFalse);
+        expect(back.distanceOnRoute, closeTo(250, 1));
+      });
+
+      test('goes on with the way back of the route', () {
+        // The user turns before the end of the way out.
+        final session = NavigationSession(
+          routeOf([
+            [at(0, 0), at(0, 1000)],
+            [at(0, 1000), at(0, 0)],
+          ]),
+        )..update(location(at(0, 800), course: 0, speed: 10));
+        for (final north in [780.0, 760.0, 740.0]) {
+          session.update(location(at(0, north), course: 180, speed: 10));
+        }
+        final state = session.state!;
+        expect(state.status, TripStatus.onRoute);
+        expect(state.distanceOnRoute, closeTo(1260, 1));
+      });
+
+      test('is reported to a pedestrian', () {
+        for (final speed in [null, 1.4]) {
+          final session = NavigationSession(corner)
+            ..update(location(at(0, 300)));
+          DeviceLocation walk(double north) => location(
+            at(0, north),
+            course: speed == null ? null : 180,
+            speed: speed,
+          );
+          for (var north = 300.0; north > 260; north -= 1.4) {
+            expect(session.update(walk(north)).isWrongWay, isFalse);
+          }
+          for (var north = 260.0; north > 230; north -= 1.4) {
+            session.update(walk(north));
+          }
+          expect(session.state!.isWrongWay, isTrue, reason: 'speed $speed');
+          // Also far behind the place where it was noticed.
+          for (var north = 230.0; north > 100; north -= 1.4) {
+            expect(session.update(walk(north)).isWrongWay, isTrue);
+          }
+        }
+      });
+
+      test('stays around a corner', () {
+        final session = NavigationSession(corner)
+          ..update(location(at(100, 500), course: 90, speed: 10));
+        for (var east = 86.0; east > 0; east -= 14) {
+          session.update(location(at(east, 500), course: 270, speed: 10));
+        }
+        expect(session.state!.isWrongWay, isTrue);
+        for (final (east, north, course) in [
+          (2.0, 497.0, 250.0),
+          (0.0, 485.0, 200.0),
+          (0.0, 471.0, 180.0),
+          (0.0, 300.0, 180.0),
+        ]) {
+          final state = session.update(
+            location(at(east, north), course: course, speed: 10),
+          );
+          expect(state.isWrongWay, isTrue, reason: 'at $east, $north');
+        }
+        // A side road is no wrong direction, but still off the route.
+        for (final east in [20.0, 40.0, 60.0, 80.0]) {
+          session.update(location(at(east, 300), course: 90, speed: 10));
+        }
+        expect(session.state!.isWrongWay, isFalse);
+        expect(session.state!.status, TripStatus.offRoute);
+      });
+
+      test('needs accurate locations', () {
+        final session = NavigationSession(corner)..update(location(at(0, 400)));
+        for (final north in [373.0, 346.0, 300.0]) {
+          final state = session.update(location(at(0, north), accuracy: 45));
+          expect(state.status, TripStatus.onRoute);
+        }
+      });
+
+      test('is reported on the way back of the route', () {
+        for (final stops in [
+          <int>[],
+          [0],
+        ]) {
+          final session = NavigationSession(
+            routeOf([
+              [at(0, 0), at(0, 1000)],
+              [at(0, 1000), at(0, 0)],
+            ], stops: stops),
+          )..update(location(at(0, 900), course: 0, speed: 10));
+          for (var north = 920.0; north <= 1000; north += 20) {
+            session.update(location(at(0, north), course: 0, speed: 10));
+          }
+          for (var north = 980.0; north >= 500; north -= 20) {
+            session.update(location(at(0, north), course: 180, speed: 10));
+          }
+          expect(session.state!.distanceOnRoute, closeTo(1500, 1));
+          for (var north = 520.0; north <= 620; north += 20) {
+            session.update(location(at(0, north), course: 0, speed: 10));
+          }
+          expect(session.state!.isWrongWay, isTrue);
+          expect(session.state!.distanceOnRoute, closeTo(1460, 1));
+        }
+      });
+
+      test('can be ignored', () {
+        final session = NavigationSession(
+          corner,
+          offRouteRule: const OffRouteRule(maxWrongWay: null),
+        )..update(location(at(0, 300)));
+        for (var north = 280.0; north > 100; north -= 20) {
+          session.update(location(at(0, north), course: 180, speed: 10));
+        }
+        expect(session.state!.status, TripStatus.onRoute);
+      });
+    });
+
     test('follows a rule of the app', () {
       final session = NavigationSession(corner, offRouteRule: const _Never())
         ..update(location(at(0, 200)));
@@ -330,7 +465,7 @@ void main() {
     test('moves on with the last speed for a limited time', () {
       final session = NavigationSession(
         corner,
-        maxEstimation: const Duration(seconds: 40),
+        estimation: const .lastSpeed(maxDuration: Duration(seconds: 40)),
       )..update(location(at(0, 200), speed: 15));
       var state = session.estimate(after(10))!;
       expect(state.isEstimated, isTrue);
@@ -350,6 +485,40 @@ void main() {
         ..update(location(at(0, 100)))
         ..update(location(at(0, 120), seconds: 1, speed: -1));
       expect(session.estimate(after(6))!.distanceOnRoute, closeTo(220, 1));
+    });
+
+    test('goes on with the speed of the route', () {
+      // The route takes 1 s for 10 m.
+      final session = NavigationSession(
+        corner,
+        estimation: const .routeSpeed(maxDuration: Duration(seconds: 50)),
+      )..update(location(at(0, 400), speed: 3));
+      double estimate(int seconds) =>
+          session.estimate(after(seconds))!.distanceOnRoute;
+      expect(estimate(5), closeTo(450, 1));
+      expect(estimate(40), closeTo(800, 1));
+      expect(estimate(50), closeTo(900, 1));
+      expect(estimate(1000), closeTo(900, 1));
+    });
+
+    test('does not move a user who stood', () {
+      final session = NavigationSession(
+        corner,
+        estimation: const .routeSpeed(),
+      )..update(location(at(0, 400), speed: 0));
+      expect(session.estimate(after(60))!.distanceOnRoute, closeTo(400, 1));
+    });
+
+    test('can stay at the last location', () {
+      final session = NavigationSession(corner, estimation: const .none())
+        ..update(location(at(0, 200), speed: 10));
+      for (final state in [
+        session.estimate(after(60))!,
+        session.update(location(at(300, 100), seconds: 5, accuracy: 800)),
+      ]) {
+        expect(state.isEstimated, isTrue);
+        expect(state.distanceOnRoute, closeTo(200, 1));
+      }
     });
 
     test('never arrives', () {

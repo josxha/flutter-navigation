@@ -1,4 +1,6 @@
 /// A routing service returned an error instead of a route.
+///
+/// {@category Routing services}
 class const RoutingException(
   /// What went wrong, in the words of the service.
   final String message, [
