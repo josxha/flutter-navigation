@@ -31,7 +31,7 @@ Windows, Linux and web.
 | `maplibre_navigation` | For navigation on a [MapLibre](https://pub.dev/packages/maplibre) map       |
 | `navigation_engine`   | With another map. `maplibre_navigation` already contains it                 |
 
-This is an early version, and new ones can change everything.
+The API can still change before version 1.0.
 
 ## Thanks
 

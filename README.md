@@ -6,7 +6,7 @@
 Turn-by-turn navigation for Flutter in pure Dart, on Android, iOS, macOS,
 Windows, Linux and web.
 
-An early version. New ones can change everything.
+The API can still change before version 1.0.
 
 <p>
   <img src="docs/images/preview.webp" width="140" alt="Three routes to choose from, with the elevations">

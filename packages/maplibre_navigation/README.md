@@ -10,7 +10,7 @@
 Turn-by-turn navigation on a [MapLibre](https://pub.dev/packages/maplibre) map
 for Flutter.
 
-An early version. New ones can change everything.
+The API can still change before version 1.0.
 
 <p>
   <img src="https://raw.githubusercontent.com/josxha/flutter-navigation/d2d6335f2e36645a5af03d9c7a3989538361116c/docs/images/preview.webp" width="140" alt="Three routes to choose from, with the elevations">

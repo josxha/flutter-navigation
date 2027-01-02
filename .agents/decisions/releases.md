@@ -19,10 +19,10 @@
 
 1. Set the version in the `pubspec.yaml` of both packages, for the engine also in the
    dependencies of `maplibre_navigation`, and in `docs/get-started/first-navigation.md`. Name
-   the section in both `CHANGELOG.md` files after it.
+   the section in both `CHANGELOG.md` files after it. A version without a `-` gets one section
+   with everything since the last such version, without those of the pre-releases between them.
 2. Check both packages with `dart pub publish --dry-run`, and merge.
 3. Push the tag from `main`.
 
-Before the first tag, run `dart pub publish` in `packages/navigation_engine`, then in
-`packages/maplibre_navigation`. Then enable the automated publishing from GitHub Actions on
-pub.dev for both, with this repository and the tag pattern `v{{version}}`.
+pub.dev only accepts that if the automated publishing from GitHub Actions is enabled for both
+packages, with this repository and the tag pattern `v{{version}}`.

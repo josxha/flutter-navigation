@@ -8,7 +8,7 @@ Navigate on a MapLibre map with a simulated drive.
 
 ```yaml
 dependencies:
-  maplibre_navigation: ^0.1.0-dev.1
+  maplibre_navigation: ^0.1.0
 ```
 
 Then set up [maplibre](https://maplibre.org/flutter-maplibre/) for your platforms. For another map,

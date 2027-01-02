@@ -10,7 +10,7 @@
 Turn-by-turn navigation for Flutter in pure Dart, for any map and any routing
 service.
 
-An early version. New ones can change everything.
+The API can still change before version 1.0.
 
 <p>
   <img src="https://raw.githubusercontent.com/josxha/flutter-navigation/d2d6335f2e36645a5af03d9c7a3989538361116c/docs/images/phone.webp" width="240" alt="Navigation on a phone">
@@ -22,7 +22,7 @@ An early version. New ones can change everything.
 - A controller with new routes, voice instructions and an estimated position
   without GPS
 - Widgets for instructions, lanes, speed limits and the progress of the trip
-- Traffic, traffic lights and elevations, from any source
+- Traffic, traffic lights, tunnels, tolls and elevations, from any source
 - Saved trips and simulated drives
 
 For a complete navigation on a MapLibre map, use
