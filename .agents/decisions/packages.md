@@ -17,6 +17,11 @@
   come from any service, from different ones at once, or from the app. So each kind has
   a plain class without a trace of its source, and a base class if it comes from a
   server. The controller takes functions and streams, never a service.
+- **How an app stores routes is up to the app.** The packages return plain objects with
+  public constructors, and take them back, also for a trip without a connection. There is
+  no format of our own to keep compatible.
+- **No routing on the device**, neither with Valhalla nor on the tiles of the map. Tiles
+  have no forbidden turns, speed limits or lanes, and it would be a second product.
 - **What needs a plugin with native code is up to the app**, such as GPS, speech and
   running in the background. Not every app wants the same plugin. The packages take
   streams and callbacks, and the example shows an implementation.
