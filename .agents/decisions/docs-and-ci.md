@@ -19,6 +19,8 @@
 - **The API docs on pub.dev are grouped by topic.** Each public declaration has a
   `{@category …}` from the `dartdoc_options.yaml` of its package. The pages in `doc/`
   only link to the docs site, so that it stays the one place that explains things.
+- **The icon is the arrow of the user on the green of the instructions**, in
+  `docs/images/icon.svg`. The icons of the example app are made from it.
 - **Screenshots have no copyright notice below them**, as they only show what the
   packages do.
 - **The demo is a WebAssembly build** without the headers for threads, which GitHub

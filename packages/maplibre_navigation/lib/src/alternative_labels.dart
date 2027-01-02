@@ -13,6 +13,9 @@ class const AlternativeLabels({
   required final NavigationStyle style,
   required final NavigationLabels labels,
   super.key,
+
+  /// Where the label of an alternative is.
+  final GeoPoint Function(RouteAlternative alternative) placeOf = placeAtFork,
 }) extends StatelessWidget {
   static const _size = Size(112, 48);
 
@@ -22,7 +25,7 @@ class const AlternativeLabels({
     markers: [
       for (final alternative in alternatives)
         Marker(
-          point: _placeOf(alternative).toGeographic(),
+          point: placeOf(alternative).toGeographic(),
           size: _size,
           child: _buildLabel(alternative),
         ),
@@ -31,7 +34,7 @@ class const AlternativeLabels({
 
   /// Close to the fork, to see it while the camera follows the user, but not on
   /// a road that another alternative has too.
-  static GeoPoint _placeOf(RouteAlternative alternative) {
+  static GeoPoint placeAtFork(RouteAlternative alternative) {
     final RouteAlternative(:route, :separateDistance) = alternative;
     final left = route.distance - separateDistance;
     return route.positionAt(separateDistance + min(left / 3, 300));

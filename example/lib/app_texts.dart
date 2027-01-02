@@ -48,6 +48,14 @@ class const AppTexts({
   required final String brake,
   required final String withoutRoute,
   required final String addStopHint,
+  required final String editRoute,
+  required final String stop,
+  required final String addStop,
+  required final String remove,
+  required final String debug,
+  required final String missTurn,
+  required final String leaveRoute,
+  required final String gpsOff,
 }) {
   /// The texts in the language of the app.
   static AppTexts of(BuildContext context) =>
@@ -143,7 +151,15 @@ const _english = AppTexts(
   gas: 'Gas',
   brake: 'Brake',
   withoutRoute: 'Drive without a route',
-  addStopHint: 'Press and hold the map to add a stop.',
+  addStopHint: 'Tap the map to add a stop.',
+  editRoute: 'Edit the route',
+  stop: 'Stop',
+  addStop: 'Add a stop',
+  remove: 'Remove',
+  debug: 'Test what goes wrong',
+  missTurn: 'Miss the next turn',
+  leaveRoute: 'Leave the route now',
+  gpsOff: 'No GPS',
 );
 
 const _german = AppTexts(
@@ -196,7 +212,15 @@ const _german = AppTexts(
   gas: 'Gas',
   brake: 'Bremse',
   withoutRoute: 'Ohne Route fahren',
-  addStopHint: 'Halte die Karte gedrückt, um einen Stopp hinzuzufügen.',
+  addStopHint: 'Tippe auf die Karte, um einen Stopp hinzuzufügen.',
+  editRoute: 'Route bearbeiten',
+  stop: 'Stopp',
+  addStop: 'Stopp hinzufügen',
+  remove: 'Entfernen',
+  debug: 'Fehler testen',
+  missTurn: 'Nächste Abzweigung verpassen',
+  leaveRoute: 'Route jetzt verlassen',
+  gpsOff: 'Kein GPS',
 );
 
 const _spanish = AppTexts(
@@ -249,7 +273,15 @@ const _spanish = AppTexts(
   gas: 'Gas',
   brake: 'Freno',
   withoutRoute: 'Conducir sin ruta',
-  addStopHint: 'Mantén pulsado el mapa para añadir una parada.',
+  addStopHint: 'Toca el mapa para añadir una parada.',
+  editRoute: 'Editar la ruta',
+  stop: 'Parada',
+  addStop: 'Añadir una parada',
+  remove: 'Quitar',
+  debug: 'Probar fallos',
+  missTurn: 'Saltarse el próximo giro',
+  leaveRoute: 'Salir de la ruta ahora',
+  gpsOff: 'Sin GPS',
 );
 
 const _french = AppTexts(
@@ -302,7 +334,15 @@ const _french = AppTexts(
   gas: 'Gaz',
   brake: 'Frein',
   withoutRoute: 'Rouler sans itinéraire',
-  addStopHint: 'Appuie longuement sur la carte pour ajouter une étape.',
+  addStopHint: 'Touche la carte pour ajouter une étape.',
+  editRoute: 'Modifier l’itinéraire',
+  stop: 'Étape',
+  addStop: 'Ajouter une étape',
+  remove: 'Supprimer',
+  debug: 'Tester les problèmes',
+  missTurn: 'Rater le prochain virage',
+  leaveRoute: 'Quitter l’itinéraire maintenant',
+  gpsOff: 'Pas de GPS',
 );
 
 const _italian = AppTexts(
@@ -355,7 +395,15 @@ const _italian = AppTexts(
   gas: 'Gas',
   brake: 'Freno',
   withoutRoute: 'Guida senza percorso',
-  addStopHint: 'Tieni premuto sulla mappa per aggiungere una tappa.',
+  addStopHint: 'Tocca la mappa per aggiungere una tappa.',
+  editRoute: 'Modifica il percorso',
+  stop: 'Tappa',
+  addStop: 'Aggiungi una tappa',
+  remove: 'Rimuovi',
+  debug: 'Prova i problemi',
+  missTurn: 'Salta la prossima svolta',
+  leaveRoute: 'Lascia ora il percorso',
+  gpsOff: 'Nessun GPS',
 );
 
 const _dutch = AppTexts(
@@ -408,7 +456,15 @@ const _dutch = AppTexts(
   gas: 'Gas',
   brake: 'Rem',
   withoutRoute: 'Rijden zonder route',
-  addStopHint: 'Houd de kaart ingedrukt om een stop toe te voegen.',
+  addStopHint: 'Tik op de kaart om een stop toe te voegen.',
+  editRoute: 'Route bewerken',
+  stop: 'Stop',
+  addStop: 'Stop toevoegen',
+  remove: 'Verwijderen',
+  debug: 'Problemen testen',
+  missTurn: 'Volgende afslag missen',
+  leaveRoute: 'Route nu verlaten',
+  gpsOff: 'Geen gps',
 );
 
 const _polish = AppTexts(
@@ -461,7 +517,15 @@ const _polish = AppTexts(
   gas: 'Gaz',
   brake: 'Hamulec',
   withoutRoute: 'Jedź bez trasy',
-  addStopHint: 'Przytrzymaj mapę, aby dodać przystanek.',
+  addStopHint: 'Dotknij mapy, aby dodać przystanek.',
+  editRoute: 'Edytuj trasę',
+  stop: 'Przystanek',
+  addStop: 'Dodaj przystanek',
+  remove: 'Usuń',
+  debug: 'Testuj problemy',
+  missTurn: 'Przegap następny skręt',
+  leaveRoute: 'Zjedź teraz z trasy',
+  gpsOff: 'Brak GPS',
 );
 
 const _portuguese = AppTexts(
@@ -514,7 +578,15 @@ const _portuguese = AppTexts(
   gas: 'Acelerar',
   brake: 'Travar',
   withoutRoute: 'Conduzir sem rota',
-  addStopHint: 'Mantenha o mapa premido para adicionar uma paragem.',
+  addStopHint: 'Toque no mapa para adicionar uma paragem.',
+  editRoute: 'Editar o percurso',
+  stop: 'Paragem',
+  addStop: 'Adicionar uma paragem',
+  remove: 'Remover',
+  debug: 'Testar problemas',
+  missTurn: 'Falhar a próxima viragem',
+  leaveRoute: 'Sair do percurso agora',
+  gpsOff: 'Sem GPS',
 );
 
 const _brazilian = AppTexts(
@@ -567,5 +639,13 @@ const _brazilian = AppTexts(
   gas: 'Acelerar',
   brake: 'Frear',
   withoutRoute: 'Dirigir sem rota',
-  addStopHint: 'Mantenha o mapa pressionado para adicionar uma parada.',
+  addStopHint: 'Toque no mapa para adicionar uma parada.',
+  editRoute: 'Editar a rota',
+  stop: 'Parada',
+  addStop: 'Adicionar uma parada',
+  remove: 'Remover',
+  debug: 'Testar problemas',
+  missTurn: 'Perder a próxima curva',
+  leaveRoute: 'Sair da rota agora',
+  gpsOff: 'Sem GPS',
 );

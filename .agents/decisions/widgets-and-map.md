@@ -15,6 +15,8 @@
 - **Other stops need a new request instead of a change of the route.** The services decide
   about the way to a stop. Until the answer arrives, the trip goes on, and there is no
   other request if the user leaves the route.
+- **The wait for a new route doubles from the second error in a row on.** The first error is
+  often only a bad connection. Later ones can mean that the server has too much to do.
 - **Errors of `changeWaypoints` go to its caller**, not to `onError`. The user waits for the
   answer, and the app knows where to show it.
 - **A drive without a route has no `TripState`**, as nearly all of it is about the route.
@@ -42,6 +44,9 @@
   decides if and when to speak between the instructions.
 - **An alternative starts where it is more than 15 m away from the route.** Two answers
   of a service can have slightly different lines for the same road.
+- **Before the trip, the label of a route is where it is farthest from the others**, as the
+  map shows the whole routes. During the trip, it is close to the fork, as the camera follows
+  the user.
 - **The location type is called `DeviceLocation`.** `maplibre` exports a
   `UserLocation`, and an app would have to hide one of them in each import.
 
@@ -49,6 +54,12 @@
 
 - **Parts to hide are a set of `NavigationPart`**, not a `bool` for each. One value
   goes through all widgets, and a new part needs no new parameter.
+- **Widgets of the app come in a sealed `PartDesign`**, `.standard()` or `.custom(…)`, so that
+  another kind can follow without a break. It has no `.hidden()`, as `NavigationPart` is the
+  one way to hide. All parts of a screen get the same data object, so there is only one to learn.
+- **A widget of the app tells its `height`.** With the measured one, the map would
+  move whenever the instruction gets a second line. The preview measures its panel, as its map
+  stands still.
 - **The speed is red by the rounded numbers that the user sees.** Otherwise, 50 of 50
   could be red.
 - **The translations are classes in Dart.** The widgets have about 30 short texts.
@@ -74,6 +85,10 @@
 - **The arrow of the user lies flat on the map**, also as on Android. The map turns an upright
   icon by the direction of east on the screen, which is up to 12 degrees off at a
   pitch of 50.
+- **The camera follows the arrow in a turn 0.8 seconds later**, as a spring without swinging.
+  Both together turned the whole map from one frame to the next: in a right-angled turn at
+  30 km/h, the camera sped up with 530 degrees/s², and with the delay with 33. The arrow is up
+  to 30 degrees away from the top then. A longer delay hides the road after the turn.
 - **The arrow of the user is a source and a layer of the style, with `synchronousTiling`.** The
   `layers` of a map show a change some frames late, so the camera would turn before
   the arrow does.
@@ -105,6 +120,13 @@
 - **The example has made-up traffic too, and none by default**, as the free servers
   have none, the autobahns are only in Germany, and nobody should take it for real. It depends on the place only, so that a
   new route has the same traffic on the same road.
+- **The first example is long enough for alternatives**, as Valhalla has none for short routes.
+- **The example shows errors in a card that stays until the user closes it**, and no toasts,
+  which disappear before one can read them.
+- **The stops of the example are changed in a card with its own button.** Nobody finds a
+  long press on the map. A tap adds a stop only while the card is open.
+- **The debug menu of the example has what goes wrong on a real trip**, as a simulation
+  never misses a turn or loses the GPS by itself.
 - **The car to drive is made of `fill-extrusion` blocks.** The map draws them with the
   right perspective and at the height of the terrain, which a widget or an icon can't
   do. They grow with the distance of the camera, as a car of the real size is too small.

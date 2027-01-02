@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:navigation_example/app_texts.dart';
+import 'package:navigation_example/debug_menu.dart';
 import 'package:navigation_example/drive/drive_view.dart';
+import 'package:navigation_example/message_card.dart';
+import 'package:navigation_example/route_editor.dart';
+import 'package:navigation_example/route_editor_card.dart';
 import 'package:navigation_example/routing.dart';
 import 'package:navigation_example/trip_options.dart';
+import 'package:navigation_example/trip_simulation.dart';
 import 'package:navigation_example/voice.dart';
 
 /// Navigates along a route, or follows the user without one.
@@ -37,6 +43,9 @@ class const NavigationPage({
 }
 
 class _NavigationPageState extends State<NavigationPage> {
+  /// Remembers which server failed.
+  late final RoutingService _routing = routingFor(widget.options);
+
   late final _voice = Voice(widget.options.language.tag);
   late final NavigationController _controller = NavigationController(
     requestRoute: _requestRoute,
@@ -44,37 +53,38 @@ class _NavigationPageState extends State<NavigationPage> {
     requestTrafficControls: _requestTrafficControls,
     onSpokenInstruction: (instruction) =>
         unawaited(_voice.speak(instruction.text)),
-    onError: (error, _) => _showMessage('$error'),
+    onError: (error, _) => _setMessage('$error'),
+    onEvent: (event) {
+      if (event is RouteChanged) _setMessage(null);
+    },
   );
 
-  /// Whether the user saw the hint about stops, which covers a part of the
-  /// screen.
-  static bool _hasShownHint = false;
+  late final _editor = RouteEditor(_controller);
+  bool _isEditing = false;
+
+  /// An error that the user has not closed yet.
+  String? _message;
 
   bool _wasMuted = false;
 
-  /// The drive along [_simulatedRoute], or the one of the user.
-  final _simulatedLocations = StreamController<DeviceLocation>();
-  StreamSubscription<DeviceLocation>? _simulation;
-  NavigationRoute? _simulatedRoute;
+  late final _simulation = TripSimulation(
+    _controller,
+    followsRoute: widget.locations == null && !widget.isDriving,
+    speedFactor: widget.speedFactor,
+  );
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onTrip);
-    final locations = widget.locations ?? _simulatedLocations.stream;
+    _editor.addListener(_onEdit);
+    final locations = widget.locations ?? _simulation.locations;
     if (widget.route case final route?) {
       _controller.start(
         widget.options.mode.createSession(route),
         locations,
         alternatives: widget.alternatives,
       );
-      if (!_hasShownHint) {
-        _hasShownHint = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _showMessage(AppTexts.of(context).addStopHint);
-        });
-      }
     } else {
       _controller.startFreeDrive(locations);
     }
@@ -82,9 +92,9 @@ class _NavigationPageState extends State<NavigationPage> {
 
   @override
   void dispose() {
-    unawaited(_simulation?.cancel());
+    _editor.dispose();
+    _simulation.dispose();
     _controller.dispose();
-    unawaited(_simulatedLocations.close());
     unawaited(_voice.stop());
     super.dispose();
   }
@@ -92,9 +102,7 @@ class _NavigationPageState extends State<NavigationPage> {
   Future<List<NavigationRoute>> _requestRoute(
     DeviceLocation from,
     List<RoutePoint> waypoints,
-  ) => createRouting(
-    widget.options,
-  ).reroute(from, waypoints, alternatives: 2);
+  ) => _routing.reroute(from, waypoints, alternatives: 2);
 
   Future<List<TrafficControl>> _requestTrafficControls(
     NavigationRoute route,
@@ -114,62 +122,25 @@ class _NavigationPageState extends State<NavigationPage> {
     }
   }
 
-  /// Drives along the route of the trip, also after the user chose another one.
-  void _simulate() {
-    final route = _controller.route;
-    if (widget.locations != null ||
-        widget.isDriving ||
-        route == null ||
-        // New traffic changes the speed.
-        (route.hasLineOf(_simulatedRoute) &&
-            route.duration == _simulatedRoute?.duration)) {
-      return;
-    }
-    _simulatedRoute = route;
-    unawaited(_simulation?.cancel());
-    _simulation = SimulatedDrive(
-      route,
-      speedFactor: widget.speedFactor,
-      startDistance: _controller.state?.distanceOnRoute ?? 0,
-    ).play().listen(_simulatedLocations.add);
-  }
-
   void _onTrip() {
-    _simulate();
+    if (_isEditing && _controller.state?.status == .arrived) {
+      setState(() => _isEditing = false);
+    }
     final isMuted = _controller.isMuted;
     if (isMuted && !_wasMuted) unawaited(_voice.stop());
     _wasMuted = isMuted;
   }
 
-  void _showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  /// Shows an error that comes after the user closed the editor.
+  void _onEdit() {
+    final error = _editor.error;
+    if (_isEditing || error == null) return;
+    _setMessage(error.describe(AppTexts.of(context)));
+    _editor.discardFailed();
   }
 
-  /// Drives over [position] next, before the other stops.
-  Future<void> _addStop(GeoPoint position) async {
-    final state = _controller.state;
-    if (state == null || state.status == .arrived) return;
-    final texts = AppTexts.of(context);
-    _showMessage(texts.loadingRoute);
-    if (_controller.isChangingWaypoints) return;
-    try {
-      final change = await _controller.changeWaypoints([
-        RoutePoint(position: position),
-        ...state.remainingWaypoints,
-      ]);
-      if (!mounted) return;
-      switch (change) {
-        case .noRoute:
-          _showMessage(texts.noRouteBetween);
-        case .changed || .canceled:
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      }
-    } on Exception catch (error) {
-      _showMessage('$error');
-    }
+  void _setMessage(String? message) {
+    if (mounted && message != _message) setState(() => _message = message);
   }
 
   @override
@@ -188,16 +159,20 @@ class _NavigationPageState extends State<NavigationPage> {
     void end() => Navigator.of(context).pop();
     final mapChildren = [
       MapChild(
-        onLongClick: (event) => _addStop(event.point.toGeoPoint()),
+        onClick: !_isEditing
+            ? null
+            : (event) => _editor.add(event.point.toGeoPoint()),
         child: const SizedBox.shrink(),
       ),
     ];
     return Scaffold(
-      body: widget.isDriving
-          ? DriveView(
+      body: Stack(
+        children: [
+          if (widget.isDriving)
+            DriveView(
               controller: _controller,
               start: widget.start,
-              onLocation: _simulatedLocations.add,
+              onLocation: _simulation.send,
               mapStyle: map.style,
               zoom: map.zoom,
               pitch: map.pitch,
@@ -207,7 +182,8 @@ class _NavigationPageState extends State<NavigationPage> {
               onEnd: end,
               mapChildren: mapChildren,
             )
-          : NavigationView(
+          else
+            NavigationView(
               controller: _controller,
               mapStyle: map.style,
               zoom: map.zoom,
@@ -218,6 +194,103 @@ class _NavigationPageState extends State<NavigationPage> {
               onEnd: end,
               mapChildren: mapChildren,
             ),
+          Positioned.fill(child: _buildTools(hidden)),
+        ],
+      ),
     );
   }
+
+  /// The buttons and cards of the app above the navigation.
+  Widget _buildTools(Set<NavigationPart> hidden) => LayoutBuilder(
+    builder: (context, constraints) {
+      const margin = 12.0;
+      final covered = NavigationOverlay.coveredBy(
+        constraints.biggest,
+        safeArea: MediaQuery.paddingOf(context),
+        hidden: hidden,
+        isFreeDrive: widget.route == null,
+      );
+      final safeArea = MediaQuery.paddingOf(context);
+      return Stack(
+        children: [
+          if (_isEditing)
+            Positioned(
+              left: safeArea.left + margin,
+              bottom: safeArea.bottom + margin,
+              width: min(380, constraints.maxWidth - 2 * margin),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: constraints.maxHeight * 0.5,
+                ),
+                child: RouteEditorCard(
+                  editor: _editor,
+                  controller: _controller,
+                  onClose: () {
+                    _editor.discardFailed();
+                    setState(() => _isEditing = false);
+                  },
+                ),
+              ),
+            )
+          else
+            Positioned(
+              left: covered.left + margin,
+              // Above the name of the road, or the joystick.
+              bottom: covered.bottom + (widget.isDriving ? 192 : 56),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: min(
+                    380,
+                    constraints.maxWidth - covered.left - 2 * margin,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: .start,
+                  spacing: margin,
+                  children: [
+                    if (_message case final message?)
+                      MessageCard(
+                        message: message,
+                        onClose: () => _setMessage(null),
+                      ),
+                    _buildButtons(),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  Widget _buildButtons() => ExcludeFocus(
+    // The keys are for the car.
+    excluding: widget.isDriving,
+    child: ListenableBuilder(
+      listenable: Listenable.merge([_controller, _simulation]),
+      builder: (context, _) => Row(
+        mainAxisSize: .min,
+        spacing: 4,
+        children: [
+          if (_controller.state case final state? when state.status != .arrived)
+            FloatingActionButton.small(
+              heroTag: null,
+              tooltip: AppTexts.of(context).editRoute,
+              onPressed: () => setState(() => _isEditing = true),
+              child: const Icon(Icons.edit_road),
+            ),
+          if (widget.locations == null)
+            DebugMenu(
+              isSimulation: !widget.isDriving,
+              onMissTurn: _simulation.canMissTurn ? _simulation.missTurn : null,
+              onLeaveRoute: _simulation.canLeaveRoute
+                  ? _simulation.leaveRoute
+                  : null,
+              isGpsOff: _simulation.isGpsOff,
+              onGpsOffChanged: (isOff) => _simulation.isGpsOff = isOff,
+            ),
+        ],
+      ),
+    ),
+  );
 }

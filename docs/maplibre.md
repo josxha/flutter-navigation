@@ -5,12 +5,50 @@
 
 ![Navigation on a wide screen](images/wide.webp)
 
+## Choose a route
+
+`RoutePreview` is the screen before the trip. It shows all routes, each with how much longer
+or shorter it takes than the selected one. A tap on a route selects it:
+
+```dart
+RoutePreview(
+  routes: routes,
+  mapStyle: mapStyle,
+  onStart: (route, alternatives) => controller.start(
+    NavigationSession(route),
+    locations,
+    alternatives: alternatives,
+  ),
+)
+```
+
+Show a `NavigationView` after that. `onSelected` tells when the user selects another route, for
+example to load its [`elevations`](routing.md#elevations).
+
+For a [panel of your own](widgets.md#your-own-widgets), pass a `panel`:
+
+```dart
+RoutePreview(
+  // …
+  panel: .custom(
+    builder: (context, data) => MyPanel(
+      route: data.selected,
+      onStart: data.onStart,
+    ),
+  ),
+)
+```
+
+On a map of your own, use `RouteSelectionLayer` in `MapLibreMap.children`, and
+[`RouteList`](widgets.md#widgets) for the panel.
+
 ## The whole screen
 
 `NavigationView` has the map and all [widgets](widgets.md#widgets) above it. Its
 [`zoom`](#zoom), `pitch` and `alignment` set the camera while it follows the user.
-[`hidden`](widgets.md#hide-parts) leaves out parts of it. `mapChildren` adds
-widgets and layers of your own to the map.
+[`hidden`](widgets.md#hide-parts) leaves out parts of it, and
+[`design`](widgets.md#your-own-widgets) replaces them. `mapChildren` adds widgets and layers of
+your own to the map.
 
 ### Zoom
 
@@ -27,6 +65,12 @@ next maneuver while it comes closer:
 
 `min` and `max` limit the dynamic zoom, and `lookAhead` is the time of the road ahead
 that it shows.
+
+### Turns
+
+In a turn, the arrow turns first, and the map follows gently. `turnDelay` is how long it stays
+behind, 0.8 seconds by default. With `Duration.zero`, both turn together, and the arrow always
+points up.
 
 ### Alternatives and traffic
 

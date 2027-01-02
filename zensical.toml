@@ -17,6 +17,7 @@ nav = [
 ]
 
 [project.theme]
+favicon = "images/icon.svg"
 features = [
   "content.action.edit",
   "content.code.copy",

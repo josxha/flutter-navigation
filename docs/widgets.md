@@ -34,6 +34,11 @@ request after 30 seconds. Change that with `rerouteInterval`, `rerouteDistance` 
 `rerouteTimeout`. Return an empty list to keep the
 current route.
 
+After two or more errors in a row, the wait doubles each time, up to 1 minute. Change that
+limit with `maxRerouteInterval`, or turn it off with `Duration.zero`. Call `retryReroute`
+when the connection is back, so that the user doesn't have to wait. For other servers
+after an error, see [backup servers](routing.md#backup-servers).
+
 `replaceRoute` changes the route at any time.
 
 ### Stops
@@ -182,6 +187,7 @@ covers. Its parts also work on their own:
 
 | Widget              | Shows                                                       |
 |---------------------|-------------------------------------------------------------|
+| `RouteList`         | The routes to choose from before the trip                   |
 | `InstructionBanner` | The next maneuver with its distance and lanes               |
 | `StepList`          | The maneuvers after it                                      |
 | `SpeedLimitSign`    | The speed limit of the road                                 |
@@ -246,8 +252,7 @@ The overlay shows the speed of the user, and the speed limit if the
 
 ### Hide parts
 
-`hidden` leaves out parts of the overlay and of the map, for example to replace them
-with your own:
+`hidden` leaves out parts of the overlay and of the map:
 
 ```dart
 NavigationOverlay(
@@ -257,3 +262,32 @@ NavigationOverlay(
 ```
 
 `NavigationPart` has all of them. Pass the same ones to `NavigationOverlay.coveredBy`.
+
+### Your own widgets
+
+`design` replaces parts of the overlay with your own widgets:
+
+```dart
+NavigationOverlay(
+  controller: controller,
+  design: NavigationDesign(
+    tripProgress: .custom(
+      height: 64,
+      builder: (context, data) => MyProgress(
+        meters: data.state?.distanceRemaining,
+        onEnd: data.onEnd,
+      ),
+    ),
+  ),
+)
+```
+
+The parts are `instructions`, `tripProgress`, `speeds`, `buttons` and `roadName`. The others stay
+as they are. `data` has the controller, the callbacks, the style and the labels, and your widget
+is built again when the trip changes.
+
+`height` tells the map how much of it your widget covers. Pass the same `design` to
+`NavigationOverlay.coveredBy`.
+
+To only change colors and texts, use [`style`](#colors) and [`labels`](#languages-and-units) instead. For
+another layout, build your own screen with the [single widgets](#widgets).

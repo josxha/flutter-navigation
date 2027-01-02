@@ -2,6 +2,9 @@
 
 - First version with `NavigationView` for a whole screen, and `NavigationLayer` for
   a map of your own.
+- The arrow turns first in a turn, and the camera follows gently, see `turnDelay`.
+- `RoutePreview` to choose a route before the trip, and `RouteSelectionLayer` for a map of
+  your own.
 - Other routes with their time, and the traffic on the route.
 - The traffic lights and signs ahead of the user.
 - An arrow on the route at the next maneuver.

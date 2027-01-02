@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:navigation_engine/src/device_location.dart';
+import 'package:navigation_engine/src/geo.dart';
 import 'package:navigation_engine/src/play_locations.dart';
 import 'package:navigation_engine/src/route.dart';
 import 'package:navigation_engine/src/segment_annotation.dart';
@@ -25,6 +26,19 @@ final class const SimulatedDrive(
   /// Whether the drive keeps to the speed limits that the route has. Services
   /// can expect more, as Valhalla often does.
   final bool followsSpeedLimits = true,
+
+  /// Where the driver leaves the route and goes straight on, in meters from
+  /// its start, for example to test a new route. Null to follow the
+  /// route to the end. A place before the [startDistance] changes nothing.
+  final double? leavesRouteAt,
+
+  /// How far the driver turns at [leavesRouteAt], in degrees clockwise. With 0,
+  /// it is straight on.
+  final double leavingTurn = 0,
+
+  /// How many meters the driver goes on after [leavesRouteAt], where the drive
+  /// ends.
+  final double leavingDistance = 300,
 }) {
   /// All locations of the drive. The time of the first one is [start].
   Iterable<DeviceLocation> locations({required DateTime start}) sync* {
@@ -37,8 +51,25 @@ final class const SimulatedDrive(
     double distanceAfter(double time) =>
         NavigationRoute.convert(time, times, distances);
     final begin = NavigationRoute.convert(startDistance, distances, times);
+    final exit = _createExit(distances, times);
     for (var i = 0; ; i++) {
       final driven = begin + i * seconds * speedFactor;
+      if (exit != null && driven >= exit.time) {
+        final beyond = min(
+          (driven - exit.time) * exit.speed,
+          leavingDistance,
+        );
+        final isEnd = beyond >= leavingDistance;
+        yield DeviceLocation(
+          position: exit.position.moved(exit.course, beyond),
+          accuracy: 5,
+          time: start.add(interval * i),
+          course: exit.course,
+          speed: isEnd ? 0 : exit.speed,
+        );
+        if (isEnd) return;
+        continue;
+      }
       final isEnd = driven >= duration;
       final distance = isEnd ? route.distance : distanceAfter(driven);
       final next = distanceAfter(driven + seconds * speedFactor);
@@ -55,6 +86,29 @@ final class const SimulatedDrive(
       );
       if (isEnd) return;
     }
+  }
+
+  /// When and where the driver leaves the route, with the direction and the
+  /// speed after that. Null if the driver stays on it.
+  ({double time, double speed, GeoPoint position, double course})? _createExit(
+    List<double> distances,
+    List<double> times,
+  ) {
+    final at = leavesRouteAt;
+    if (at == null || at < startDistance || at <= 0 || at >= route.distance) {
+      return null;
+    }
+    double timeAt(double distance) =>
+        NavigationRoute.convert(distance, distances, times);
+    final before = max<double>(0, at - 10);
+    final seconds = timeAt(at) - timeAt(before);
+    final position = route.positionAt(at);
+    return (
+      time: timeAt(at),
+      speed: seconds > 0 ? (at - before) / seconds : 10,
+      position: position,
+      course: (route.positionAt(before).courseTo(position) + leavingTurn) % 360,
+    );
   }
 
   /// The distance and the time at each point of the route.

@@ -43,13 +43,19 @@ class const NavigationView({
   /// Where the user is in the visible area of the map while following.
   final Alignment alignment = const Alignment(0, 0.6),
 
+  /// How long the camera is behind the user in a turn, see
+  /// [NavigationLayer.turnDelay].
+  final Duration turnDelay = const Duration(milliseconds: 800),
+
   /// Called with the alternative that the user taps, see
   /// [NavigationLayer.onAlternativeTap].
   final ValueChanged<RouteAlternative>? onAlternativeTap,
 
-  /// The parts to leave out, for example to replace them with your own in
-  /// [mapChildren].
+  /// The parts to leave out.
   final Set<NavigationPart> hidden = const {},
+
+  /// Widgets of your own in place of those of this package.
+  final NavigationDesign design = const NavigationDesign(),
 
   /// Further widgets and layers of the map, above the route.
   final List<Widget> mapChildren = const [],
@@ -131,6 +137,7 @@ class _NavigationViewState extends State<NavigationView> {
         constraints.biggest,
         safeArea: MediaQuery.paddingOf(context),
         hidden: widget.hidden,
+        design: widget.design,
         isFreeDrive: _isFreeDrive,
       );
       return Stack(
@@ -165,6 +172,7 @@ class _NavigationViewState extends State<NavigationView> {
                 onAlternativeTap: widget.onAlternativeTap,
                 pitch: widget.pitch,
                 alignment: widget.alignment,
+                turnDelay: widget.turnDelay,
                 hidden: widget.hidden,
               ),
               ...widget.mapChildren,
@@ -197,6 +205,7 @@ class _NavigationViewState extends State<NavigationView> {
               style: widget.style,
               labels: widget.labels,
               hidden: widget.hidden,
+              design: widget.design,
             ),
           ),
         ],

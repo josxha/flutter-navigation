@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:navigation_example/app_texts.dart';
+import 'package:navigation_example/message_card.dart';
 import 'package:navigation_example/trip_options.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -15,12 +16,20 @@ class const StartPanel({
   /// Called to set a point to the location of the device.
   required final ValueChanged<TripPoint> onUseDeviceLocation,
 
-  /// The route, or null if there is none or while it is loading.
+  /// The route to start, or null if there is none or while it is loading.
   required final NavigationRoute? route,
+
+  /// All ways to the destination, with the [route].
+  required final List<NavigationRoute> routes,
+  required final ValueChanged<NavigationRoute> onRouteSelected,
 
   /// The elevations of [route], or null if they are not known.
   required final ElevationProfile? elevations,
   required final bool isLoading,
+
+  /// What went wrong, or null.
+  required final String? message,
+  required final VoidCallback onCloseMessage,
   required final VoidCallback onStart,
 
   /// Called to start without a route.
@@ -39,14 +48,23 @@ class const StartPanel({
               padding: const .all(16),
               children: [
                 _Section(title: texts.route, child: _buildRoute(texts)),
+                if (route case final route?)
+                  Padding(
+                    padding: const .only(bottom: 20),
+                    child: RouteList(
+                      routes: routes,
+                      selected: route,
+                      onSelected: onRouteSelected,
+                      style: _styleOf(context),
+                      labels: settings.labels,
+                    ),
+                  ),
                 if (elevations case final elevations?)
                   _Section(
                     title: texts.elevations,
                     child: ElevationChart(
                       profile: elevations,
-                      style: Theme.of(context).brightness == .dark
-                          ? NavigationStyle.dark
-                          : const NavigationStyle(),
+                      style: _styleOf(context),
                       labels: settings.labels,
                     ),
                   ),
@@ -141,12 +159,19 @@ class const StartPanel({
               ],
             ),
           ),
+          if (message case final message?)
+            MessageCard(message: message, onClose: onCloseMessage),
           const Divider(height: 1),
           Padding(padding: const .all(16), child: _buildStart(context)),
         ],
       ),
     );
   }
+
+  static NavigationStyle _styleOf(BuildContext context) =>
+      Theme.of(context).brightness == .dark
+      ? NavigationStyle.dark
+      : const NavigationStyle();
 
   Widget _buildRoute(AppTexts texts) => Column(
     crossAxisAlignment: .stretch,
@@ -163,22 +188,51 @@ class const StartPanel({
             ),
         ],
       ),
-      if (settings.example == null)
-        for (final point in TripPoint.values) _buildPoint(texts, point)
-      else
-        Padding(
-          padding: const .only(top: 8),
-          child: Text(texts.tapMap),
+      if (settings.example == null) _buildPoint(texts, .start),
+      for (final (index, stop) in settings.stops.indexed)
+        ListTile(
+          contentPadding: const .only(left: 8),
+          leading: const Icon(Icons.more_vert),
+          title: Text('${texts.stop} ${index + 1}'),
+          subtitle: Text(_format(stop)),
+          trailing: IconButton(
+            onPressed: () => onChanged(
+              settings.withStops([...settings.stops]..removeAt(index)),
+            ),
+            icon: const Icon(Icons.delete_outline),
+            tooltip: texts.remove,
+          ),
         ),
+      if (settings.example == null) _buildPoint(texts, .destination),
+      Align(
+        alignment: .centerLeft,
+        child: TextButton.icon(
+          onPressed: () => onChanged(
+            settings.copyWith(
+              isAddingStop: !settings.isAddingStop,
+            ),
+          ),
+          icon: Icon(
+            settings.isAddingStop
+                ? Icons.close
+                : Icons.add_location_alt_outlined,
+          ),
+          label: Text(
+            settings.isAddingStop ? texts.addStopHint : texts.addStop,
+          ),
+        ),
+      ),
+      if (settings.example != null && !settings.isAddingStop)
+        Text(texts.tapMap),
     ],
   );
 
+  static String _format(GeoPoint point) =>
+      '${point.lat.toStringAsFixed(5)}, ${point.lon.toStringAsFixed(5)}';
+
   Widget _buildPoint(AppTexts texts, TripPoint point) {
-    final coordinate = switch (point) {
-      .start => settings.start,
-      .destination => settings.destination,
-    };
-    final isNext = point == settings.nextPoint;
+    final coordinate = point == .start ? settings.start : settings.destination;
+    final isNext = !settings.isAddingStop && point == settings.nextPoint;
     return ListTile(
       contentPadding: const .only(left: 8),
       leading: Icon(point == .start ? Icons.trip_origin : Icons.place),
@@ -186,13 +240,13 @@ class const StartPanel({
       subtitle: Text(
         switch (coordinate) {
           _ when isNext => texts.tapHere,
-          final c? =>
-            '${c.lat.toStringAsFixed(5)}, ${c.lon.toStringAsFixed(5)}',
+          final coordinate? => _format(coordinate),
           null => texts.notChosen,
         },
       ),
       selected: isNext,
-      onTap: () => onChanged(settings.copyWith(nextPoint: point)),
+      onTap: () =>
+          onChanged(settings.copyWith(nextPoint: point, isAddingStop: false)),
       trailing: IconButton(
         onPressed: () => onUseDeviceLocation(point),
         icon: const Icon(Icons.my_location),

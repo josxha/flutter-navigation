@@ -5,12 +5,17 @@
   simulated drives.
 - Without GPS, the position goes on with the last speed or the one of the road, or stays.
 - Requests to Valhalla, OSRM, GraphHopper and MapTiler, with an optional cache.
+- Backup servers if a routing service fails, and longer waits after repeated errors.
+  `retryReroute` ends the wait when the connection is back.
+- `RouteList` to choose a route before the trip, and `RouteAlternative.of` to compare them.
+- `NavigationDesign` with widgets of your own in place of those of the package.
 - `NavigationController` with new routes, alternatives, voice instructions and estimates.
 - Notices when the user drives in the wrong direction, and when the GPS is weak or lost.
 - Events for reached stops, new routes, the GPS signal and alerts.
 - Alerts for traffic jams, incidents and places of your own ahead.
 - The time of arrival follows new traffic during a trip.
 - Traffic jams, road works, closures and warnings on the autobahns in Germany, without a key. `addTrafficReports` puts reports from another source on a route.
+- Simulated drives that miss a turn.
 - Drives without a route, and stops to add or remove during a trip.
 - Widgets for the instructions, lanes, speed, speed limit and progress of a trip. Each
   part can be hidden.

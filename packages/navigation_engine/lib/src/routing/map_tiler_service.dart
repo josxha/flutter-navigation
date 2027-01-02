@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:navigation_engine/src/map_tiler.dart';
 import 'package:navigation_engine/src/route.dart';
+import 'package:navigation_engine/src/routing/http_routing_service.dart';
 import 'package:navigation_engine/src/routing/routing_exception.dart';
-import 'package:navigation_engine/src/routing/routing_service.dart';
 
 /// Requests routes from the
 /// [Directions API](https://docs.maptiler.com/cloud/api/routing/) of MapTiler.
@@ -13,7 +13,7 @@ import 'package:navigation_engine/src/routing/routing_service.dart';
 /// instruction of each maneuver shortly before it.
 ///
 /// {@category Routing services}
-class MapTilerService extends RoutingService {
+class MapTilerService extends HttpRoutingService {
   /// Creates the service with the API [key] of MapTiler.
   const new({
     required this.key,

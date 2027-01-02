@@ -208,6 +208,7 @@ void main() {
       Future<void> show({
         bool isFollowing = true,
         Set<NavigationPart> hidden = const {},
+        NavigationDesign design = const NavigationDesign(),
       }) => tester.pumpWidget(
         Directionality(
           textDirection: .ltr,
@@ -219,6 +220,7 @@ void main() {
               onFollowingChanged: (_) {},
               onEnd: controller.stop,
               hidden: hidden,
+              design: design,
             ),
           ),
         ),
@@ -247,12 +249,110 @@ void main() {
       await show(hidden: const {.gpsSignal});
       expect(find.text('Weak GPS signal'), findsNothing);
 
+      // The user can end the drive without the other buttons.
+      const others = {NavigationPart.cameraButton, NavigationPart.zoomButtons};
+      final design = NavigationDesign(
+        buttons: .custom(builder: (_, _) => const Text('buttons')),
+      );
+      await show(hidden: others, design: design);
+      expect(find.text('buttons'), findsOne);
+      await show(hidden: {...others, .tripProgress}, design: design);
+      expect(find.text('buttons'), findsNothing);
+      await show(hidden: others);
       await tester.tap(find.bySemanticsLabel(const NavigationLabels().end));
       await tester.pump();
       expect(controller.isFreeDrive, isFalse);
       expect(find.byType(InstructionBanner), findsOne);
     });
   }
+
+  testWidgets('shows widgets of the app in its places', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final locations = StreamController<DeviceLocation>();
+    final controller = NavigationController()
+      ..start(NavigationSession(northAndEast), locations.stream);
+    addTearDown(() {
+      controller.dispose();
+      unawaited(locations.close());
+    });
+    var ends = 0;
+    PartDesign<NavigationData> custom(String name) => .custom(
+      height: 50,
+      builder: (context, data) => GestureDetector(
+        onTap: data.onEnd,
+        child: SizedBox(
+          height: 50,
+          child: Text('$name ${data.state?.distanceRemaining.round()}'),
+        ),
+      ),
+    );
+    Future<void> show({
+      required NavigationDesign design,
+      Set<NavigationPart> hidden = const {},
+    }) => tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: MediaQuery.fromView(
+          view: tester.view,
+          child: NavigationOverlay(
+            controller: controller,
+            onEnd: () => ends++,
+            design: design,
+            hidden: hidden,
+          ),
+        ),
+      ),
+    );
+    final design = NavigationDesign(
+      instructions: custom('a'),
+      tripProgress: custom('b'),
+      speeds: custom('c'),
+      buttons: custom('d'),
+      roadName: custom('e'),
+    );
+    await show(design: design);
+    locations.add(location(at(0, 0), speed: 10));
+    await tester.pump();
+    await tester.pump();
+    for (final name in ['a', 'b', 'c', 'd', 'e']) {
+      expect(find.text('$name 2000'), findsOne);
+    }
+    expect(find.byType(InstructionBanner), findsNothing);
+    expect(find.byType(TripProgressBar), findsNothing);
+    await tester.tap(find.text('b 2000'));
+    expect(ends, 1);
+    expect(
+      NavigationOverlay.coveredBy(const Size(360, 640), design: design),
+      const EdgeInsets.only(top: 62, bottom: 62),
+    );
+
+    await show(design: design, hidden: const {.speed, .muteButton});
+    expect(find.text('c 2000'), findsOne);
+    expect(find.text('d 2000'), findsOne);
+    await show(
+      design: design,
+      hidden: const {
+        .speed,
+        .speedLimit,
+        .muteButton,
+        .cameraButton,
+        .zoomButtons,
+      },
+    );
+    expect(find.text('c 2000'), findsNothing);
+    expect(find.text('d 2000'), findsNothing);
+
+    await show(
+      design: NavigationDesign(tripProgress: custom('b')),
+      hidden: const {.tripProgress},
+    );
+    expect(find.text('b 2000'), findsNothing);
+    expect(find.byType(InstructionBanner), findsOne);
+    controller.stop();
+  });
 
   testWidgets('has the layout of coveredBy next to a notch', (tester) async {
     const size = Size(592, 360);

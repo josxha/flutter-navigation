@@ -300,6 +300,41 @@ void main() {
     );
   });
 
+  test('simulates a missed turn', () {
+    final route = routeOf([
+      [at(0, 0), at(0, 100)],
+      [at(0, 100), at(100, 100)],
+    ]);
+    List<DeviceLocation> drive({
+      double startDistance = 0,
+      double leavingTurn = 0,
+    }) => SimulatedDrive(
+      route,
+      leavingTurn: leavingTurn,
+      interval: const Duration(seconds: 2),
+      startDistance: startDistance,
+      leavesRouteAt: 100,
+      leavingDistance: 50,
+    ).locations(start: start).toList();
+    final locations = drive();
+    expect(
+      [for (final l in locations) l.position.distanceTo(at(0, 0)).round()],
+      [0, 20, 40, 60, 80, 100, 120, 140, 150],
+    );
+    expect(locations.last.position.distanceTo(at(0, 150)), lessThan(1));
+    expect(locations[6].course, closeTo(0, 0.1));
+    expect(locations[6].speed, closeTo(10, 0.1));
+    expect(locations.last.speed, 0);
+    final west = drive(leavingTurn: -90).last;
+    expect(west.position.distanceTo(at(-50, 100)), lessThan(1));
+    expect(west.course, closeTo(270, 0.1));
+    // The turn is behind the driver.
+    expect(
+      drive(startDistance: 120).last.position.distanceTo(at(100, 100)),
+      lessThan(1),
+    );
+  });
+
   test('simulates a drive within the speed limits', () {
     // The service expects 10 m/s everywhere, and the first 50 m allow 5.
     final route = routeOf(

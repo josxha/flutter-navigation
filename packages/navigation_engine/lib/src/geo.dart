@@ -44,6 +44,18 @@ final class const GeoPoint({
     );
   }
 
+  /// The point [meters] away in the direction [course], on a flat map around
+  /// this point. Only exact for points nearby.
+  @internal
+  GeoPoint moved(double course, double meters) {
+    final degrees = meters / _earthRadius / _radians;
+    final east = degrees * sin(course * _radians) / cos(lat * _radians);
+    return GeoPoint(
+      lat: lat + degrees * cos(course * _radians),
+      lon: (lon + east + 540) % 360 - 180,
+    );
+  }
+
   /// The point between this one and [other], where [t] goes from 0 to 1.
   GeoPoint lerp(GeoPoint other, double t) {
     final lonDelta = (other.lon - lon + 540) % 360 - 180;

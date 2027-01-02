@@ -5,7 +5,7 @@
 Plans a route and navigates along it. Before the start, choose:
 
 - an example route, or your own start and destination. The start can be your
-  location.
+  location. Add stops on the way if you like.
 - car, bicycle or walking
 - a simulation with its speed, a car that you drive yourself with a joystick and
   pedals or the arrow keys, or GPS
@@ -14,6 +14,9 @@ Plans a route and navigates along it. Before the start, choose:
   Mapterhorn on 3D terrain
 - the routing service: Valhalla or OSRM
 - the language of the app and the voice. By default, it is the one of your device.
+
+Tap one of the other routes on the map to take that one. On the way, edit the stops of the route. In a simulation, a debug menu lets the driver miss
+a turn or leave the route, and turns off the GPS.
 
 [Try it in your browser](https://josxha.github.io/flutter-navigation/demo/), or run
 `flutter run` in this folder.

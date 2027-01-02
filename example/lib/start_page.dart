@@ -27,16 +27,19 @@ class _StartPageState extends State<StartPage> {
   MapController? _map;
   var _settings = const TripSettings();
 
-  NavigationRoute? _route;
+  /// All ways to the destination, with the one that the service prefers first.
+  List<NavigationRoute> _routes = const [];
 
-  /// The [_route] with the traffic, once it is loaded.
-  NavigationRoute? _busyRoute;
+  /// The index of the route to navigate along.
+  int _selected = 0;
 
-  /// The parts of [_busyRoute] with traffic.
-  Map<Congestion, List<List<GeoPoint>>> _traffic = const {};
-  List<NavigationRoute> _alternatives = const [];
+  /// The [_routes] with the traffic, once it is loaded.
+  List<NavigationRoute>? _busyRoutes;
   ElevationProfile? _elevations;
   bool _isLoading = true;
+
+  /// What went wrong, until the user changes something or closes it.
+  String? _message;
 
   /// Ignores a second tap while the GPS starts.
   bool _isStarting = false;
@@ -61,12 +64,15 @@ class _StartPageState extends State<StartPage> {
     if (isFirst || _settings.routeKey != routeKey) unawaited(_loadRoute());
   }
 
+  NavigationRoute? get _route => _routes.elementAtOrNull(_selected);
+
   AppTexts get _texts => AppTexts.of(context);
 
   void _change(TripSettings settings) {
     final old = _settings;
     setState(() {
       _settings = settings;
+      _message = null;
     });
     if (settings.traffic != old.traffic) unawaited(_loadTraffic());
     if (settings.locationSource == .gps &&
@@ -78,24 +84,28 @@ class _StartPageState extends State<StartPage> {
     if (settings.routeKey != old.routeKey) unawaited(_loadRoute());
   }
 
-  void _clearTraffic() {
-    _busyRoute = null;
-    _traffic = const {};
+  void _selectRoute(NavigationRoute route) {
+    final index = (_busyRoutes ?? _routes).indexOf(route);
+    if (index < 0 || index == _selected) return;
+    setState(() {
+      _selected = index;
+      _elevations = null;
+    });
+    unawaited(_loadElevations(_route!));
   }
 
   Future<void> _loadTraffic() async {
-    setState(_clearTraffic);
-    final route = _route;
+    setState(() => _busyRoutes = null);
+    final routes = _routes;
     final source = _settings.traffic;
     final service = source.service;
-    if (route == null || service == null) return;
+    if (routes.isEmpty || service == null) return;
     try {
-      final busy = await service.addTraffic(route);
-      if (!mounted || route != _route || source != _settings.traffic) return;
-      setState(() {
-        _busyRoute = busy;
-        _traffic = createTrafficLines(busy);
-      });
+      final busy = [
+        for (final route in routes) await service.addTraffic(route),
+      ];
+      if (!mounted || routes != _routes || source != _settings.traffic) return;
+      setState(() => _busyRoutes = busy);
     } on Object catch (error) {
       if (mounted) _showMessage('$error');
     }
@@ -107,13 +117,14 @@ class _StartPageState extends State<StartPage> {
     final points = settings.points;
     final texts = _texts;
     setState(() {
-      _route = null;
-      _clearTraffic();
+      _routes = const [];
+      _selected = 0;
+      _busyRoutes = null;
       _elevations = null;
       _isLoading = points != null;
     });
     if (points != null) {
-      final routing = createRouting(settings.options);
+      final routing = routingFor(settings.options);
       // The servers take one request per second.
       if (!settings.isBundled && !routing.isCached(points, alternatives: 2)) {
         await Future<void>.delayed(const .new(seconds: 1));
@@ -123,7 +134,7 @@ class _StartPageState extends State<StartPage> {
       String? error;
       try {
         routes = settings.isBundled
-            ? [await loadExampleRoute()]
+            ? await loadExampleRoutes()
             : await routing.requestRoutes(points, alternatives: 2);
       } on RoutingException catch (e) {
         error = e.isNoRoute
@@ -136,8 +147,7 @@ class _StartPageState extends State<StartPage> {
       final route = routes.firstOrNull;
       setState(() {
         _isLoading = false;
-        _route = route;
-        _alternatives = routes.skip(1).toList();
+        _routes = routes;
       });
       unawaited(_loadTraffic());
       if (error != null) _showMessage(error);
@@ -162,11 +172,11 @@ class _StartPageState extends State<StartPage> {
   }
 
   Future<void> _showRoute() async {
-    final route = _route;
-    if (route == null) return;
+    if (_routes.isEmpty) return;
     await _map?.animateCamera(
       .points([
-        for (final point in route.geometry) point.toGeographic(),
+        for (final route in _routes)
+          for (final point in route.geometry) point.toGeographic(),
       ], margin: const .all(48)),
     );
   }
@@ -200,9 +210,11 @@ class _StartPageState extends State<StartPage> {
   /// Navigates along [route], or just follows the user without one.
   Future<void> _navigate(NavigationRoute? route) async {
     final settings = _settings;
-    final alternatives = route == null
-        ? const <NavigationRoute>[]
-        : _alternatives;
+    final alternatives = [
+      if (route != null)
+        for (final other in _routes)
+          if (other != route) other,
+    ];
     final Stream<DeviceLocation>? locations;
     try {
       locations = settings.locationSource == .gps
@@ -237,23 +249,25 @@ class _StartPageState extends State<StartPage> {
   }
 
   void _showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) setState(() => _message = message);
   }
 
   @override
   Widget build(BuildContext context) {
     final map = _buildMap(context);
+    final routes = _busyRoutes ?? _routes;
     final panel = StartPanel(
       settings: _settings,
       onChanged: _change,
       onLanguageChanged: widget.onLanguageChanged,
       onUseDeviceLocation: _useDeviceLocation,
-      route: _busyRoute ?? _route,
+      route: routes.elementAtOrNull(_selected),
+      routes: routes,
+      onRouteSelected: _selectRoute,
       elevations: _elevations,
       isLoading: _isLoading,
+      message: _message,
+      onCloseMessage: () => setState(() => _message = null),
       onStart: () => _start(_route),
       onStartFreeDrive: () => _start(null),
     );
@@ -293,47 +307,11 @@ class _StartPageState extends State<StartPage> {
         _map = controller;
         unawaited(_showRoute());
       },
-      onClick: (event) => _change(
-        _settings.withPoint(
-          _settings.nextPoint,
-          event.point.toGeoPoint(),
-        ),
-      ),
+      onClick: (event) => _change(_settings.withTap(event.point.toGeoPoint())),
       layers: [
-        PolylineLayer(
-          polylines: [
-            if (_route case final route?)
-              Feature(
-                geometry: LineString.from([
-                  for (final point in route.geometry) point.toGeographic(),
-                ]),
-              ),
-          ],
-          color: const .literal(Color(0xFF2F7DF6)),
-          width: const .literal(6),
-          anchor: const .belowLabels(),
-        ),
-        for (final (congestion, color) in [
-          (Congestion.moderate, style.moderateTrafficColor),
-          (Congestion.heavy, style.heavyTrafficColor),
-          (Congestion.severe, style.severeTrafficColor),
-        ])
-          PolylineLayer(
-            polylines: [
-              for (final line
-                  in _traffic[congestion] ?? const <List<GeoPoint>>[])
-                Feature(
-                  geometry: LineString.from([
-                    for (final point in line) point.toGeographic(),
-                  ]),
-                ),
-            ],
-            color: .literal(color),
-            width: const .literal(6),
-            anchor: const .belowLabels(),
-          ),
         for (final (point, color) in [
           (_settings.start, colors.primary),
+          for (final stop in _settings.stops) (stop, colors.tertiary),
           (_settings.destination, const Color(0xFFC62828)),
         ])
           CircleLayer(
@@ -347,6 +325,14 @@ class _StartPageState extends State<StartPage> {
           ),
       ],
       children: [
+        if (_routes.isNotEmpty)
+          RouteSelectionLayer(
+            routes: _busyRoutes ?? _routes,
+            selected: (_busyRoutes ?? _routes)[_selected],
+            onSelected: _selectRoute,
+            style: style,
+            labels: _settings.labels,
+          ),
         SourceAttribution(
           backgroundColor: colors.surface,
           iconColor: colors.onSurface,

@@ -1,16 +1,24 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maplibre_navigation/maplibre_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:navigation_example/app_texts.dart';
 import 'package:navigation_example/start_panel.dart';
 import 'package:navigation_example/trip_options.dart';
 
 void main() {
+  final route = NavigationRoute(
+    geometry: const [
+      GeoPoint(lat: 47.80, lon: 13.04),
+      GeoPoint(lat: 47.81, lon: 13.05),
+    ],
+    steps: const [RouteStep(startIndex: 0, endIndex: 1, duration: 300)],
+  );
   for (final language in AppLanguage.values) {
     testWidgets('the options fit on a phone in ${language.label}', (
       tester,
     ) async {
       tester.view
-        ..physicalSize = const Size(360, 1600)
+        ..physicalSize = const Size(360, 2000)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       AppLanguage? chosen;
@@ -29,9 +37,13 @@ void main() {
               onChanged: (_) {},
               onLanguageChanged: (language) => chosen = language,
               onUseDeviceLocation: (_) {},
-              route: null,
+              route: route,
+              routes: [route],
+              onRouteSelected: (_) {},
               elevations: null,
               isLoading: false,
+              message: null,
+              onCloseMessage: () {},
               onStart: () {},
               onStartFreeDrive: () {},
             ),

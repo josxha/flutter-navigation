@@ -102,7 +102,8 @@ enum ExampleRoute {
   sanFrancisco(
     'San Francisco',
     GeoPoint(lat: 37.79555, lon: -122.3935),
-    GeoPoint(lat: 37.8075, lon: -122.475),
+    // Far enough for alternatives.
+    GeoPoint(lat: 37.7599, lon: -122.5107),
     units: .imperial,
   ),
   salzburg(
@@ -266,11 +267,17 @@ class const TripSettings({
   final GeoPoint? _start,
   final GeoPoint? _destination,
 
+  /// Where the route goes on the way, also for an [example].
+  final List<GeoPoint> stops = const [],
+
   /// The units of the last example, as own points are usually close to it.
   final DistanceUnits units = .imperial,
 
   /// The point that the next tap on the map sets.
   final TripPoint nextPoint = .start,
+
+  /// Whether the next tap on the map adds a stop instead.
+  final bool isAddingStop = false,
   final RoutingServer service = .valhalla,
   final TravelMode mode = .car,
   final AppLanguage language = .english,
@@ -291,10 +298,12 @@ class const TripSettings({
   GeoPoint? get start => example?.start ?? _start;
   GeoPoint? get destination => example?.destination ?? _destination;
 
-  /// The start and the destination, or null until both are chosen.
+  /// The start, the [stops] and the destination, or null until both ends are
+  /// chosen.
   List<RoutePoint>? get points => switch ((start, destination)) {
     (final start?, final destination?) => [
       RoutePoint(position: start),
+      for (final stop in stops) RoutePoint(position: stop),
       RoutePoint(position: destination),
     ],
     _ => null,
@@ -308,6 +317,8 @@ class const TripSettings({
   /// What the route depends on.
   Object get routeKey => (
     start,
+    // A new list if they change.
+    stops,
     destination,
     service,
     mode,
@@ -317,16 +328,34 @@ class const TripSettings({
   /// Whether the app has the response for this route.
   bool get isBundled =>
       example == .sanFrancisco &&
+      stops.isEmpty &&
       service == .valhalla &&
       mode == .car &&
       language == .english;
+
+  /// The route after a tap on the map at [coordinate].
+  TripSettings withTap(GeoPoint coordinate) => isAddingStop
+      ? withStops([...stops, coordinate])
+      : withPoint(nextPoint, coordinate);
 
   /// A route between own points, with [point] at [coordinate].
   TripSettings withPoint(TripPoint point, GeoPoint coordinate) => _copyWith(
     example: null,
     start: point == .start ? coordinate : _start,
     destination: point == .destination ? coordinate : _destination,
+    // Those of an example are elsewhere.
+    stops: example == null ? stops : const [],
     nextPoint: point == .start ? .destination : .start,
+    isAddingStop: false,
+  );
+
+  /// The same route with other stops.
+  TripSettings withStops(List<GeoPoint> stops) => _copyWith(
+    example: example,
+    start: _start,
+    destination: _destination,
+    stops: stops,
+    isAddingStop: false,
   );
 
   /// The route [example], or one between own points if it is null.
@@ -334,11 +363,13 @@ class const TripSettings({
     example: example,
     start: _start,
     destination: _destination,
+    stops: const [],
     units: example?.units,
   );
 
   TripSettings copyWith({
     TripPoint? nextPoint,
+    bool? isAddingStop,
     RoutingServer? service,
     TravelMode? mode,
     AppLanguage? language,
@@ -350,7 +381,9 @@ class const TripSettings({
     example: example,
     start: _start,
     destination: _destination,
+    stops: stops,
     nextPoint: nextPoint,
+    isAddingStop: isAddingStop,
     service: service,
     mode: mode,
     language: language,
@@ -364,8 +397,10 @@ class const TripSettings({
     required ExampleRoute? example,
     required GeoPoint? start,
     required GeoPoint? destination,
+    required List<GeoPoint> stops,
     DistanceUnits? units,
     TripPoint? nextPoint,
+    bool? isAddingStop,
     RoutingServer? service,
     TravelMode? mode,
     AppLanguage? language,
@@ -377,8 +412,10 @@ class const TripSettings({
     example: example,
     start: start,
     destination: destination,
+    stops: stops,
     units: units ?? this.units,
     nextPoint: nextPoint ?? this.nextPoint,
+    isAddingStop: isAddingStop ?? this.isAddingStop,
     service: service ?? this.service,
     mode: mode ?? this.mode,
     language: language ?? this.language,

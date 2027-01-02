@@ -5,6 +5,10 @@
   platform has another HTTP client. `package:http` works on all of ours.
 - **A new route comes from a function.** `RoutingService.reroute` has the right
   signature, and a function also allows to ask the user.
+- **A backup is a routing service made of others**, so that the controller and the app use it
+  like any other. `RoutingService` has no HTTP for that reason, and `HttpRoutingService`
+  is the base of the classes for servers. A service without a route has not failed: the
+  others use the same roads, and would only cost another request.
 - **No default server.** The public ones are for light use, and an app would rely on
   one without knowing it.
 - **The options of a service are plain maps.** They differ between the services and

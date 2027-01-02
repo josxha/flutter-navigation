@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:navigation_engine/src/trip_state.dart';
+import 'package:navigation_engine/src/widgets/arrival_time.dart';
 import 'package:navigation_engine/src/widgets/navigation_button.dart';
 import 'package:navigation_engine/src/widgets/navigation_labels.dart';
 import 'package:navigation_engine/src/widgets/navigation_style.dart';
@@ -52,15 +52,6 @@ class const TripProgressBar({
     ),
   );
 
-  bool _uses24HourFormat(BuildContext context) {
-    final isSet = MediaQuery.alwaysUse24HourFormatOf(context);
-    if (isSet || kIsWeb) return isSet || labels.uses24HourFormat;
-    return switch (defaultTargetPlatform) {
-      .android || .iOS => false,
-      _ => labels.uses24HourFormat,
-    };
-  }
-
   Widget _content(BuildContext context) {
     final state = this.state;
     if (state == null || state.status == .arrived) {
@@ -70,10 +61,7 @@ class const TripProgressBar({
       );
     }
     final left = Duration(seconds: state.durationRemaining.round());
-    final arrival = labels.time(
-      .now().add(left),
-      use24HourFormat: _uses24HourFormat(context),
-    );
+    final arrival = arrivalTime(context, left, labels);
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .start,
