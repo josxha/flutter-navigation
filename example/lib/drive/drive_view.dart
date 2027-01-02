@@ -221,8 +221,8 @@ class _DriveViewState extends State<DriveView>
       final hidden = {
         ...widget.hidden,
         NavigationPart.user,
-        // The gas needs their place on a phone in landscape.
-        if (constraints.maxHeight < 440) NavigationPart.zoomButtons,
+        // The gas needs their place on a small phone or in landscape.
+        if (constraints.maxHeight < 600) NavigationPart.zoomButtons,
       };
       final covered = NavigationOverlay.coveredBy(
         constraints.biggest,
