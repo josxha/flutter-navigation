@@ -199,7 +199,7 @@ class _NavigationLayerState extends State<NavigationLayer>
     final hadLocation = _shown.value != null;
     final route = _route;
     setState(_readTrip);
-    final isNewRoute = route != _route;
+    final isNewRoute = !identical(route?.geometry, _route?.geometry);
     if ((!hadLocation && _shown.value != null) ||
         (isNewRoute && widget.camera == .overview)) {
       _moveCamera();
@@ -209,15 +209,10 @@ class _NavigationLayerState extends State<NavigationLayer>
   void _readTrip() {
     final controller = widget.controller;
     final route = controller.route;
-    final isNewRoute = route != _route;
-    if (isNewRoute) {
+    // The same way with other times or traffic keeps what depends on the way.
+    final isNewRoute = !identical(route?.geometry, _route?.geometry);
+    if (isNewRoute || route != _route) {
       _route = route;
-      _current = null;
-      _traveled = _traveledEnd = const [];
-      _traveledPoints = 0;
-      _turnArrow = const [];
-      _turnArrowStep = null;
-      _line = route == null ? const [] : [_feature(route.geometry)];
       _traffic = {
         if (route != null)
           for (final MapEntry(:key, :value) in createTrafficLines(
@@ -225,6 +220,14 @@ class _NavigationLayerState extends State<NavigationLayer>
           ).entries)
             key: [for (final line in value) _feature(line)],
       };
+    }
+    if (isNewRoute) {
+      _current = null;
+      _traveled = _traveledEnd = const [];
+      _traveledPoints = 0;
+      _turnArrow = const [];
+      _turnArrowStep = null;
+      _line = route == null ? const [] : [_feature(route.geometry)];
       _stops = [
         if (route != null) ...[
           for (final Waypoint(:index, :isStop) in route.waypoints)

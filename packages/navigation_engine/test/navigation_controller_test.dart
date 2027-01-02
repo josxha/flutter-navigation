@@ -10,12 +10,14 @@ void main() {
   late List<String> spoken;
   late List<(DeviceLocation, List<RoutePoint>)> requests;
   late List<Object> errors;
+  late List<NavigationEvent> events;
 
   setUp(() {
     locations = StreamController(sync: true);
     spoken = [];
     requests = [];
     errors = [];
+    events = [];
   });
   tearDown(() => unawaited(locations.close()));
 
@@ -24,7 +26,10 @@ void main() {
     Duration rerouteInterval = const Duration(seconds: 10),
     Duration? alternativesInterval,
     bool followsAlternatives = true,
+    bool updatesTraffic = true,
   }) => NavigationController(
+    onEvent: events.add,
+    updatesTraffic: updatesTraffic,
     followsAlternatives: followsAlternatives,
     rerouteInterval: rerouteInterval,
     alternativesInterval: alternativesInterval,
@@ -461,7 +466,7 @@ void main() {
       send(0, 210);
       await tester.pump();
       expect(requests, hasLength(1));
-      expect(controller.route, northAndEast);
+      expect(controller.route!.geometry, same(northAndEast.geometry));
       expect(controller.alternatives.single.route, other);
       send(0, 600);
       expect(controller.alternatives, isEmpty);
@@ -742,5 +747,173 @@ void main() {
       expect(controller.route, isNull);
       controller.dispose();
     });
+  });
+
+  group('events', () {
+    testWidgets('tell about waypoints and the destination', (tester) async {
+      final route = routeOf(
+        [
+          [at(0, 0), at(0, 500)],
+          [at(0, 500), at(0, 1000)],
+        ],
+        stops: [0],
+      );
+      final controller = create()
+        ..start(NavigationSession(route), locations.stream);
+      for (var north = 0.0; north <= 1000; north += 50) {
+        send(0, north);
+      }
+      expect(events, [
+        isA<GpsSignalChanged>().having(
+          (e) => e.signal,
+          'signal',
+          GpsSignal.good,
+        ),
+        isA<WaypointReached>()
+            .having((e) => e.index, 'index', 1)
+            .having((e) => e.waypoint, 'waypoint', route.waypoints[1]),
+        isA<DestinationReached>(),
+      ]);
+      controller.dispose();
+    });
+
+    testWidgets('tell why the route changed', (tester) async {
+      final other = routeOf([
+        [at(0, 0), at(0, 500), at(1000, 500), at(1000, 1000)],
+      ]);
+      final controller = create(requestRoute: () async => [other]);
+      start(controller, alternatives: [other]);
+      send(0, 0);
+      controller
+        ..chooseAlternative(controller.alternatives.single)
+        ..replaceRoute(northAndEast);
+      await controller.changeWaypoints([RoutePoint(position: at(1000, 1000))]);
+      send(-500, 0);
+      await tester.pump();
+      expect(
+        [for (final event in events.whereType<RouteChanged>()) event.reason],
+        const <RouteChangeReason>[
+          .alternative,
+          .replaced,
+          .waypoints,
+          .offRoute,
+        ],
+      );
+      controller.dispose();
+    });
+
+    testWidgets('come after the state, and can end the trip', (tester) async {
+      late final NavigationController controller;
+      final statuses = <TripStatus?>[];
+      controller = NavigationController(
+        onEvent: (event) {
+          statuses.add(controller.state?.status);
+          controller.stop();
+        },
+      );
+      start(controller);
+      send(0, 0);
+      expect(statuses, [TripStatus.onRoute]);
+      expect(controller.route, isNull);
+      controller.dispose();
+    });
+  });
+
+  group('the traffic', () {
+    NavigationRoute busy(NavigationRoute route, {double factor = 3}) =>
+        route.copyWith(
+          annotations: const [
+            SegmentAnnotation(congestion: .low),
+            SegmentAnnotation(congestion: .severe),
+          ],
+          steps: [
+            for (final step in route.steps)
+              step.copyWith(duration: step.duration * factor),
+          ],
+        );
+
+    testWidgets('updates the time of arrival', (tester) async {
+      for (final updatesTraffic in [true, false]) {
+        unawaited(locations.close());
+        locations = StreamController(sync: true);
+        final controller = create(
+          requestRoute: () async => [busy(northAndEast)],
+          alternativesInterval: const Duration(seconds: 1),
+          updatesTraffic: updatesTraffic,
+        );
+        start(controller);
+        await tester.pump(const Duration(seconds: 2));
+        send(0, 500);
+        final before = controller.state!.durationRemaining;
+        final step = controller.state!.step.instruction;
+        await tester.pump();
+        expect(before, closeTo(150, 1));
+        final state = controller.state!;
+        expect(
+          state.durationRemaining,
+          closeTo(updatesTraffic ? 450 : 150, 2),
+        );
+        expect(state.distanceOnRoute, closeTo(500, 1));
+        expect(state.step.instruction, step);
+        expect(controller.alerts, hasLength(updatesTraffic ? 1 : 0));
+        controller.dispose();
+      }
+    });
+
+    testWidgets('can come from the app', (tester) async {
+      final controller = create();
+      expect(() => controller.updateRoute(northAndEast), throwsStateError);
+      start(controller);
+      send(0, 100);
+      expect(controller.currentAlert, isNull);
+      final lights = [const TrafficControl(type: .trafficLight, distance: 400)];
+      controller.updateRoute(
+        busy(northAndEast).copyWith(trafficControls: lights),
+      );
+      expect(controller.currentAlert, isA<TrafficAlert>());
+      expect(controller.trafficControls, lights);
+      expect(events.whereType<AlertAhead>(), hasLength(1));
+      // The same traffic jam in newer data is no news.
+      controller.updateRoute(busy(northAndEast, factor: 2));
+      expect(events.whereType<AlertAhead>(), hasLength(1));
+      expect(
+        () => controller.updateRoute(
+          routeOf([
+            [at(0, 0), at(0, 1000)],
+          ]),
+        ),
+        throwsArgumentError,
+      );
+      controller.dispose();
+    });
+  });
+
+  testWidgets('alerts are those of the app', (tester) async {
+    final controller = NavigationController(
+      onEvent: events.add,
+      alertDistance: 200,
+      findAlerts: (route) => const [
+        CustomAlert(distance: 800, endDistance: 900, text: 'School'),
+        CustomAlert(distance: 500, text: 'Ferry'),
+      ],
+    );
+    start(controller);
+    String? alertAt(double north) {
+      send(0, north);
+      return switch (controller.currentAlert) {
+        CustomAlert(:final text) => text,
+        _ => null,
+      };
+    }
+
+    expect(alertAt(200), isNull);
+    expect(alertAt(350), 'Ferry');
+    expect(alertAt(450), 'Ferry');
+    expect(alertAt(550), isNull);
+    expect(alertAt(850), 'School');
+    expect(alertAt(950), isNull);
+    expect(controller.alerts, isEmpty);
+    expect(events.whereType<AlertAhead>(), hasLength(2));
+    controller.dispose();
   });
 }

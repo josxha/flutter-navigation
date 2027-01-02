@@ -339,4 +339,42 @@ void main() {
     expect(find.text('Arrive'), findsOne);
     controller.stop();
   });
+
+  testWidgets('shows what is ahead in place of the road', (tester) async {
+    final locations = StreamController<DeviceLocation>(sync: true);
+    final controller = NavigationController(
+      findAlerts: (_) => const [
+        CustomAlert(distance: 600, endDistance: 800, text: 'Ferry'),
+      ],
+    )..start(NavigationSession(northAndEast), locations.stream);
+    addTearDown(() {
+      controller.dispose();
+      unawaited(locations.close());
+    });
+    Future<void> show({Set<NavigationPart> hidden = const {}}) =>
+        tester.pumpWidget(
+          Directionality(
+            textDirection: .ltr,
+            child: MediaQuery.fromView(
+              view: tester.view,
+              child: NavigationOverlay(controller: controller, hidden: hidden),
+            ),
+          ),
+        );
+    locations.add(location(at(0, 100), speed: 10));
+    await show();
+    expect(find.text('Ferry · 500 m'), findsOne);
+    expect(find.bySemanticsLabel('Ferry'), findsOne);
+    expect(find.text('North Road'), findsNothing);
+    await show(hidden: const {.alerts});
+    expect(find.text('North Road'), findsOne);
+    await show();
+    locations.add(location(at(0, 700), speed: 10));
+    await tester.pump();
+    expect(find.text('Ferry'), findsOne);
+    locations.add(location(at(0, 700), accuracy: 80));
+    await tester.pump();
+    expect(find.text('Weak GPS signal'), findsOne);
+    controller.stop();
+  });
 }

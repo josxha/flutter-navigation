@@ -158,7 +158,7 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
             style: style,
             labels: labels,
           );
-    final roadName = _buildGpsSignal() ?? _buildRoadName();
+    final roadName = _buildGpsSignal() ?? _buildAlert() ?? _buildRoadName();
 
     if (isWide) {
       return Row(
@@ -379,6 +379,28 @@ class _NavigationOverlayState extends State<NavigationOverlay> {
         text,
         color: style.surfaceColor,
         textColor: style.onSurfaceColor,
+      ),
+    );
+  }
+
+  /// The traffic jam or incident ahead, with the distance until the user is
+  /// there.
+  Widget? _buildAlert() {
+    final NavigationOverlay(:controller, :style, :labels) = widget;
+    final alert = controller.currentAlert;
+    final state = controller.state;
+    if (!_shows(.alerts) || alert == null || state == null) return null;
+    final text = labels.alert(alert);
+    final distance = alert.distance - state.distanceOnRoute;
+    return Semantics(
+      liveRegion: true,
+      // Without the distance, as screen readers say each change.
+      label: text,
+      excludeSemantics: true,
+      child: _label(
+        distance > 0 ? '$text · ${labels.distance(distance)}' : text,
+        color: style.alertColor,
+        textColor: style.onAlertColor,
       ),
     );
   }

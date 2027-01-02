@@ -77,6 +77,58 @@ turns that off.
 
 With `alternativesInterval`, the controller also asks for new ones during the trip.
 
+### New traffic
+
+If one of these answers has the current route, the route gets its times, traffic, speed
+limits and incidents. So the time of arrival follows the traffic. `updatesTraffic: false`
+keeps the old ones.
+
+`updateRoute` does the same with [data of your own](routing.md#data-from-other-sources):
+
+```dart
+controller.updateRoute(
+  controller.route!.copyWith(annotations: await loadTraffic()),
+);
+```
+
+### Alerts
+
+`controller.alerts` has the traffic jams and incidents ahead. The overlay shows the next
+one in place of the name of the road, from 1000 m before it until the user has passed it.
+`alertDistance` changes that, and `NavigationPart.alerts` hides it.
+
+`findAlerts` decides what there is to say about a route. For example, only about
+traffic that stands still, and about places of your own:
+
+```dart
+NavigationController(
+  findAlerts: (route) => [
+    ...RouteAlert.trafficOf(route, minCongestion: .severe),
+    for (final school in schools)
+      if (route.distanceOf(school) case final distance?)
+        CustomAlert(distance: distance, text: 'School'),
+  ],
+)
+```
+
+### Events
+
+`onEvent` tells what happened during the trip:
+
+```dart
+NavigationController(
+  onEvent: (event) => switch (event) {
+    WaypointReached(:final waypoint) => showStop(waypoint),
+    DestinationReached() => showArrival(),
+    AlertAhead(:final alert) => myVoice.speak(labels.alert(alert)),
+    RouteChanged() || GpsSignalChanged() => null,
+  },
+)
+```
+
+`RouteChanged` has the reason, such as `offRoute`. Each alert comes once.
+`isMuted` only silences the instructions, so check it before you speak an alert.
+
 ### Without a route
 
 `startFreeDrive` only follows the user, for example until they choose a destination:

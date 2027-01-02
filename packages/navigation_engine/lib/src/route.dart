@@ -79,15 +79,19 @@ final class NavigationRoute {
   /// The same route with other data along it, for example with speed limits of
   /// another service.
   ///
+  /// The time left comes from the durations of the [steps], and the durations
+  /// of the [annotations] only tell how it spreads over a step.
+  ///
   /// Throws an [ArgumentError] if the number of [annotations] is not the one of
-  /// the segments.
+  /// the segments, or if the [steps] don't cover the [geometry].
   NavigationRoute copyWith({
+    List<RouteStep>? steps,
     List<SegmentAnnotation>? annotations,
     List<Incident>? incidents,
     List<TrafficControl>? trafficControls,
   }) => NavigationRoute(
     geometry: geometry,
-    steps: steps,
+    steps: steps ?? this.steps,
     waypoints: waypoints,
     annotations: annotations ?? this.annotations,
     incidents: incidents ?? this.incidents,
@@ -340,7 +344,23 @@ final class const RouteStep({
   /// What to say along the step, in order. It is about the maneuver at the end
   /// of the step.
   final List<SpokenInstruction> spokenInstructions = const [],
-});
+}) {
+  /// The same step with another [duration], for example because of the traffic.
+  RouteStep copyWith({required double duration}) => RouteStep(
+    startIndex: startIndex,
+    endIndex: endIndex,
+    duration: duration,
+    instruction: instruction,
+    maneuverType: maneuverType,
+    maneuverModifier: maneuverModifier,
+    roundaboutExit: roundaboutExit,
+    roadName: roadName,
+    exits: exits,
+    drivingSide: drivingSide,
+    visualInstructions: visualInstructions,
+    spokenInstructions: spokenInstructions,
+  );
+}
 
 /// A place that a route goes to, for a request to a routing service.
 ///

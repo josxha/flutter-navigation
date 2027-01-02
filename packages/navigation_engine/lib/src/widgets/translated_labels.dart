@@ -1,3 +1,4 @@
+import 'package:navigation_engine/src/incident.dart';
 import 'package:navigation_engine/src/instruction.dart';
 import 'package:navigation_engine/src/widgets/navigation_labels.dart';
 
@@ -56,6 +57,26 @@ class const GermanLabels({
 
   @override
   String get wrongWay => 'Falsche Richtung';
+
+  @override
+  String get trafficJam => 'Stau';
+
+  @override
+  String get heavyTraffic => 'Dichter Verkehr';
+
+  @override
+  String incident(IncidentType type) => switch (type) {
+    .accident => 'Unfall',
+    .congestion => heavyTraffic,
+    .construction => 'Baustelle',
+    .disabledVehicle => 'Pannenfahrzeug',
+    .laneRestriction => 'Spur gesperrt',
+    .plannedEvent => 'Veranstaltung',
+    .roadClosure => 'Straße gesperrt',
+    .roadHazard => 'Gefahr auf der Straße',
+    .weather => 'Schlechtes Wetter',
+    .massTransit || .miscellaneous || .otherNews => 'Störung',
+  };
 
   @override
   String get weakGps => 'Schwaches GPS-Signal';
@@ -173,6 +194,26 @@ class const SpanishLabels({
   String get wrongWay => 'Dirección equivocada';
 
   @override
+  String get trafficJam => 'Atasco';
+
+  @override
+  String get heavyTraffic => 'Tráfico denso';
+
+  @override
+  String incident(IncidentType type) => switch (type) {
+    .accident => 'Accidente',
+    .congestion => heavyTraffic,
+    .construction => 'Obras',
+    .disabledVehicle => 'Vehículo averiado',
+    .laneRestriction => 'Carril cerrado',
+    .plannedEvent => 'Evento',
+    .roadClosure => 'Carretera cortada',
+    .roadHazard => 'Peligro en la carretera',
+    .weather => 'Mal tiempo',
+    .massTransit || .miscellaneous || .otherNews => 'Incidencia',
+  };
+
+  @override
   String get weakGps => 'Señal GPS débil';
 
   @override
@@ -286,6 +327,26 @@ class const FrenchLabels({
 
   @override
   String get wrongWay => 'Mauvaise direction';
+
+  @override
+  String get trafficJam => 'Bouchon';
+
+  @override
+  String get heavyTraffic => 'Circulation dense';
+
+  @override
+  String incident(IncidentType type) => switch (type) {
+    .accident => 'Accident',
+    .congestion => heavyTraffic,
+    .construction => 'Travaux',
+    .disabledVehicle => 'Véhicule en panne',
+    .laneRestriction => 'Voie fermée',
+    .plannedEvent => 'Événement',
+    .roadClosure => 'Route fermée',
+    .roadHazard => 'Danger sur la route',
+    .weather => 'Mauvais temps',
+    .massTransit || .miscellaneous || .otherNews => 'Perturbation',
+  };
 
   @override
   String get weakGps => 'Signal GPS faible';
@@ -403,6 +464,26 @@ class const ItalianLabels({
   String get wrongWay => 'Direzione sbagliata';
 
   @override
+  String get trafficJam => 'Coda';
+
+  @override
+  String get heavyTraffic => 'Traffico intenso';
+
+  @override
+  String incident(IncidentType type) => switch (type) {
+    .accident => 'Incidente',
+    .congestion => heavyTraffic,
+    .construction => 'Lavori in corso',
+    .disabledVehicle => 'Veicolo in panne',
+    .laneRestriction => 'Corsia chiusa',
+    .plannedEvent => 'Evento',
+    .roadClosure => 'Strada chiusa',
+    .roadHazard => 'Pericolo sulla strada',
+    .weather => 'Maltempo',
+    .massTransit || .miscellaneous || .otherNews => 'Disagi',
+  };
+
+  @override
   String get weakGps => 'Segnale GPS debole';
 
   @override
@@ -516,6 +597,26 @@ class const DutchLabels({
 
   @override
   String get wrongWay => 'Verkeerde richting';
+
+  @override
+  String get trafficJam => 'File';
+
+  @override
+  String get heavyTraffic => 'Druk verkeer';
+
+  @override
+  String incident(IncidentType type) => switch (type) {
+    .accident => 'Ongeval',
+    .congestion => heavyTraffic,
+    .construction => 'Wegwerkzaamheden',
+    .disabledVehicle => 'Voertuig met pech',
+    .laneRestriction => 'Rijstrook dicht',
+    .plannedEvent => 'Evenement',
+    .roadClosure => 'Weg afgesloten',
+    .roadHazard => 'Gevaar op de weg',
+    .weather => 'Slecht weer',
+    .massTransit || .miscellaneous || .otherNews => 'Hinder',
+  };
 
   @override
   String get weakGps => 'Zwak gps-signaal';
@@ -633,6 +734,26 @@ class const PolishLabels({
   String get wrongWay => 'Zły kierunek';
 
   @override
+  String get trafficJam => 'Korek';
+
+  @override
+  String get heavyTraffic => 'Duży ruch';
+
+  @override
+  String incident(IncidentType type) => switch (type) {
+    .accident => 'Wypadek',
+    .congestion => heavyTraffic,
+    .construction => 'Roboty drogowe',
+    .disabledVehicle => 'Uszkodzony pojazd',
+    .laneRestriction => 'Zamknięty pas',
+    .plannedEvent => 'Wydarzenie',
+    .roadClosure => 'Droga zamknięta',
+    .roadHazard => 'Zagrożenie na drodze',
+    .weather => 'Zła pogoda',
+    .massTransit || .miscellaneous || .otherNews => 'Utrudnienia',
+  };
+
+  @override
   String get weakGps => 'Słaby sygnał GPS';
 
   @override
@@ -748,6 +869,26 @@ class const PortugueseLabels({
   String get wrongWay => 'Direção errada';
 
   @override
+  String get trafficJam => 'Engarrafamento';
+
+  @override
+  String get heavyTraffic => 'Trânsito intenso';
+
+  @override
+  String incident(IncidentType type) => switch (type) {
+    .accident => 'Acidente',
+    .congestion => heavyTraffic,
+    .construction => 'Obras na estrada',
+    .disabledVehicle => 'Veículo avariado',
+    .laneRestriction => 'Via fechada',
+    .plannedEvent => 'Evento',
+    .roadClosure => 'Estrada cortada',
+    .roadHazard => 'Perigo na estrada',
+    .weather => 'Mau tempo',
+    .massTransit || .miscellaneous || .otherNews => 'Perturbação',
+  };
+
+  @override
   String get weakGps => 'Sinal GPS fraco';
 
   @override
@@ -840,6 +981,26 @@ class const BrazilianLabels({
 
   @override
   String get wrongWay => 'Direção errada';
+
+  @override
+  String get trafficJam => 'Congestionamento';
+
+  @override
+  String get heavyTraffic => 'Trânsito intenso';
+
+  @override
+  String incident(IncidentType type) => switch (type) {
+    .accident => 'Acidente',
+    .congestion => heavyTraffic,
+    .construction => 'Obras na pista',
+    .disabledVehicle => 'Veículo quebrado',
+    .laneRestriction => 'Faixa fechada',
+    .plannedEvent => 'Evento',
+    .roadClosure => 'Via interditada',
+    .roadHazard => 'Perigo na pista',
+    .weather => 'Mau tempo',
+    .massTransit || .miscellaneous || .otherNews => 'Transtorno',
+  };
 
   @override
   String get weakGps => 'Sinal de GPS fraco';

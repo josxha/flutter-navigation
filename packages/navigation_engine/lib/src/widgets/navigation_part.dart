@@ -26,6 +26,9 @@ enum NavigationPart {
   /// The note that the GPS is weak or lost, in place of the name of the road.
   gpsSignal,
 
+  /// The traffic jam or the incident ahead, in place of the name of the road.
+  alerts,
+
   /// The button for the voice.
   muteButton,
 

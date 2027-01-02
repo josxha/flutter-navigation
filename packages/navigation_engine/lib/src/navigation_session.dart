@@ -80,6 +80,18 @@ final class NavigationSession {
     );
   }
 
+  /// Goes on with other data along the same route, such as new traffic. Create
+  /// it with [NavigationRoute.copyWith].
+  ///
+  /// Throws an [ArgumentError] if the line of [route] is another one.
+  void updateRoute(NavigationRoute route) {
+    if (!identical(route.geometry, _route.geometry) ||
+        route.steps.length != _route.steps.length) {
+      throw ArgumentError.value(route, 'route', 'is not the same route');
+    }
+    _route = route;
+  }
+
   /// Moves the user to [location], and returns the new state.
   TripState update(DeviceLocation location) {
     final trip = _trip;
